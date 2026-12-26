@@ -305,6 +305,11 @@ Without a Mac, push a `ci/ios…` branch: `ios.yml` builds, tries in light and d
 five days. On a private repository, one Mac minute at GitHub counts ten times as much as one Linux minute: a line
 `Essais : test4Ile` in the commit message only runs that test.
 
+The app is built once, then eight groups of tests share it. These Macs only have three cores and a simulator keeps them all
+busy: `try.sh` multiplies the waits by four there and reports every step slower than expected (`LENT`). Before running a
+failed test again, read its logs: `blocages-*.log` gives the app's stack each time its screen froze for more than a second
+and a half, `charge-*.log` what kept the Mac busy.
+
 ## Troubleshoot
 
 | What the app says | What to do |

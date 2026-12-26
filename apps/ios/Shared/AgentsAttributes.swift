@@ -33,7 +33,8 @@ nonisolated extension AgentsAttributes.ContentState {
   var live: Live? { try? Vault.seal(link)?.open(sealed) }
 }
 
-/// L'activité affichée par le système, vue de l'app.
+/// L'activité affichée par le système, vue de l'app. ActivityKit interroge iOS et attend sa réponse : jusqu'à
+/// dix secondes mesurées sur une machine chargée. Tout passe donc par ici, hors du fil qui dessine l'écran.
 nonisolated enum Island {
   /// Au-delà, l'état affiché se présente comme ancien.
   static let staleAfter: TimeInterval = 12 * 60
@@ -44,17 +45,43 @@ nonisolated enum Island {
     }
   }
 
-  static func activities(_ link: String) -> [Activity<AgentsAttributes>] {
-    Activity<AgentsAttributes>.activities.filter { $0.attributes.link == link && ($0.activityState == .active || $0.activityState == .stale) }
+  /// En essai, un appel depuis le fil principal arrête l'app : tous les parcours échouent.
+  private static func leaveMain() { assert(!Thread.isMainThread, "ActivityKit fait attendre l'écran") }
+
+  private static func system() -> [Activity<AgentsAttributes>] {
+    leaveMain()
+    return Activity<AgentsAttributes>.activities
   }
 
-  static func update(_ live: Live, _ link: String, reply: AgentsAttributes.Reply? = nil) async {
+  private static func activities(_ link: String) -> [Activity<AgentsAttributes>] {
+    system().filter { $0.attributes.link == link && ($0.activityState == .active || $0.activityState == .stale) }
+  }
+
+  private static func allowed() -> Bool {
+    leaveMain()
+    return ActivityAuthorizationInfo().areActivitiesEnabled
+  }
+
+  private static func request(_ content: ActivityContent<AgentsAttributes.ContentState>, _ link: String, pushes: Bool) {
+    leaveMain()
+    _ = try? Activity.request(attributes: AgentsAttributes(link: link), content: content, pushType: pushes ? .token : nil)
+  }
+
+  @concurrent static func isAllowed() async -> Bool { allowed() }
+  @concurrent static func isShown(_ link: String) async -> Bool { !activities(link).isEmpty }
+  @concurrent static func all() async -> [Activity<AgentsAttributes>] { system() }
+
+  @concurrent static func begin(_ live: Live, _ link: String, pushes: Bool) async {
+    if let content = content(live, link) { request(content, link, pushes: pushes) }
+  }
+
+  @concurrent static func update(_ live: Live, _ link: String, reply: AgentsAttributes.Reply? = nil) async {
     guard let content = content(live, link, reply: reply) else { return }
     for activity in activities(link) { await activity.update(content) }
   }
 
   /// Annote l'état affiché, sans attendre le serveur.
-  static func note(_ reply: AgentsAttributes.Reply?, _ link: String) async {
+  @concurrent static func note(_ reply: AgentsAttributes.Reply?, _ link: String) async {
     for activity in activities(link) {
       var state = activity.content.state
       state.reply = reply
@@ -62,9 +89,13 @@ nonisolated enum Island {
     }
   }
 
-  static func end(_ link: String, live: Live? = nil, after: TimeInterval = 0) async {
+  @concurrent static func end(_ link: String, live: Live? = nil, after: TimeInterval = 0) async {
     for activity in activities(link) {
       await activity.end(live.flatMap { content($0, link) }, dismissalPolicy: after == 0 ? .immediate : .after(.now.addingTimeInterval(after)))
     }
+  }
+
+  @concurrent static func endAll() async {
+    for activity in system() { await activity.end(nil, dismissalPolicy: .immediate) }
   }
 }

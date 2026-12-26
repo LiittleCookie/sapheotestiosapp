@@ -5,6 +5,9 @@ import UserNotifications
 /// Ce que seul un délégué reçoit : le jeton des notifications, leurs boutons et les réveils silencieux.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
   func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+    #if DEBUG && targetEnvironment(simulator)
+    Stall.watch()
+    #endif
     let center = UNUserNotificationCenter.current()
     center.delegate = self
     center.setNotificationCategories(Notice.categories)

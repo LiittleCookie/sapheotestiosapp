@@ -66,6 +66,8 @@
 
 - iPhone : la barre d'onglets ne reste plus repliée au retour d'une conversation.
   / iPhone: the tab bar no longer stays collapsed when you come back from a conversation.
+- iPhone : l'écran n'attend plus la réponse d'iOS pour la Dynamic Island. Sur un appareil très occupé, il pouvait se figer.
+  / iPhone: the screen no longer waits for iOS to answer about the Dynamic Island. On a very busy device it could freeze.
 - Mac et iPhone : une image dans une pull request, un commentaire ou une réponse s'affiche comme un lien. Celles collées sur
   GitHub disparaissaient sans rien dire.
   / Mac and iPhone: an image in a pull request, a comment or a reply shows as a link. The ones pasted on GitHub used to

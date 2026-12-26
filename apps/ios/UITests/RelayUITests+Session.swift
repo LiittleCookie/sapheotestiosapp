@@ -177,7 +177,7 @@ extension RelayUITests {
       XCTAssertFalse(app.buttons["Retirer l’image 1"].exists, "le message emporte l’image")
 
       // À la fin de la réponse, le bouton d'arrêt part et le micro se décale : l'essai toucherait à côté.
-      XCTAssertTrue(app.buttons["Arrêter"].waitForNonExistence(timeout: 15), "la réponse est finie")
+      XCTAssertTrue(app.buttons["Arrêter"].waitForNonExistence(timeout: 15 * Self.patience), "la réponse est finie")
       settle()
       app.buttons["Dicter un message"].tap()
       expect(app.buttons["Terminer la dictée"], "l’enregistrement")

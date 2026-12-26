@@ -17,7 +17,7 @@ extension RelayUITests {
     app.launch()
     let demo = app.buttons["Essayer la démonstration"]
     if demo.waitForExistence(timeout: 8) { demo.tap() }
-    XCTAssertTrue(title.waitForExistence(timeout: 12), "la feuille s'ouvre\n\(app.debugDescription.prefix(6000))")
+    XCTAssertTrue(title.waitForExistence(timeout: 12 * Self.patience), "la feuille s'ouvre\n\(app.debugDescription.prefix(6000))")
     Thread.sleep(forTimeInterval: 1)
     keep("120 nouveautés")
     app.swipeUp()
@@ -26,21 +26,21 @@ extension RelayUITests {
     let done = app.buttons["Continuer"]
     XCTAssertTrue(done.isHittable, "le bouton reste en bas")
     done.tap()
-    XCTAssertTrue(title.waitForNonExistence(timeout: 8), "la feuille se ferme")
+    XCTAssertTrue(title.waitForNonExistence(timeout: 8 * Self.patience), "la feuille se ferme")
 
     // Lancée de nouveau, la version est connue : la feuille ne revient pas.
     app.terminate()
     app.launchArguments = language
     app.launch()
     let settings = app.navigationBars.buttons["Réglages"]
-    XCTAssertTrue(settings.waitForExistence(timeout: 12), "l'accueil\n\(app.debugDescription.prefix(6000))")
+    XCTAssertTrue(settings.waitForExistence(timeout: 12 * Self.patience), "l'accueil\n\(app.debugDescription.prefix(6000))")
     XCTAssertFalse(title.waitForExistence(timeout: 3), "elle ne s'ouvre qu'une fois")
 
     settings.tap()
     let entry = app.buttons["Nouveautés"]
     for _ in 0..<5 where !(entry.exists && entry.isHittable) { app.swipeUp() }
     entry.tap()
-    XCTAssertTrue(title.waitForExistence(timeout: 8), "relues depuis les Réglages")
+    XCTAssertTrue(title.waitForExistence(timeout: 8 * Self.patience), "relues depuis les Réglages")
     Thread.sleep(forTimeInterval: 1)
     keep("122 nouveautés, depuis les réglages")
   }

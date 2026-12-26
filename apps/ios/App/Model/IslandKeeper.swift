@@ -13,8 +13,7 @@ final class IslandKeeper {
   private var watched: Set<String> = []
   private var alertToken: String?
   private var startToken: String?
-
-  var isAllowed: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+  private var turn: Task<Void, Never>?
 
   /// À l'ouverture : suit les activités que le serveur a pu lancer pendant que l'app était fermée.
   func start() {
@@ -25,7 +24,7 @@ final class IslandKeeper {
       }
     }
     Task { for await activity in Activity<AgentsAttributes>.activityUpdates { watch(activity) } }
-    for activity in Activity<AgentsAttributes>.activities { watch(activity) }
+    Task { for activity in await Island.all() { watch(activity) } }
   }
 
   func received(alertToken token: Data) {
@@ -35,34 +34,50 @@ final class IslandKeeper {
 
   // MARK: Affichage
 
-  func show(_ live: Live, _ server: Server) async {
+  func show(_ live: Live, _ server: Server) async { await inTurn { await self.place(live, server) } }
+
+  func hideAll() async { await inTurn { await Island.endAll() } }
+
+  /// iOS répond quand il peut : sans file, deux états arrivés de près lanceraient deux îles.
+  private func inTurn(_ work: @escaping () async -> Void) async {
+    let before = turn
+    let mine = Task {
+      await before?.value
+      await work()
+    }
+    turn = mine
+    await mine.value
+  }
+
+  private func place(_ live: Live, _ server: Server) async {
     let link = server.id
     defer { last[link] = live }
-    guard Choice.isOn(Choice.island), isAllowed else { return }
-    let shown = Island.activities(link)
+    guard Choice.isOn(Choice.island), await Island.isAllowed() else { return }
+    let isShown = await Island.isShown(link)
     if live.isQuiet {
-      guard !shown.isEmpty, ending[link] == nil else { return }
+      guard isShown, ending[link] == nil else { return }
       await Island.update(live, link)
       // Le résultat reste lisible un moment, puis l'île se libère.
       ending[link] = Task {
         try? await Task.sleep(for: .seconds(90))
-        if !Task.isCancelled { await Island.end(link, live: self.last[link] ?? live, after: 4 * 60) }
-        ending[link] = nil
+        guard !Task.isCancelled else { return }
+        await inTurn {
+          // Un agent a pu reprendre pendant que la fin attendait son tour.
+          guard let quiet = self.last[link], quiet.isQuiet else { return }
+          await Island.end(link, live: quiet, after: 4 * 60)
+          self.ending[link] = nil
+        }
       }
       return
     }
     ending[link]?.cancel()
     ending[link] = nil
-    if !shown.isEmpty {
+    if isShown {
       if last[link].map({ $0.isSame(as: live) }) != true { await Island.update(live, link) }
-    } else if UIApplication.shared.applicationState == .active, let content = Island.content(live, link) {
+    } else if UIApplication.shared.applicationState == .active {
       // iOS ne laisse lancer une activité que depuis une app ouverte, ou par un envoi du serveur.
-      _ = try? Activity.request(attributes: AgentsAttributes(link: link), content: content, pushType: server.isDemo || Phone.isSimulator || Phone.pushEnvironment == nil ? nil : .token)
+      await Island.begin(live, link, pushes: !server.isDemo && !Phone.isSimulator && Phone.pushEnvironment != nil)
     }
-  }
-
-  func hideAll() async {
-    for activity in Activity<AgentsAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
   }
 
   // MARK: Inscription auprès du serveur
@@ -78,7 +93,7 @@ final class IslandKeeper {
     Task {
       for await state in activity.activityStateUpdates where state == .ended || state == .dismissed {
         // Une autre activité a pu prendre la suite : ne pas l'effacer.
-        if Island.activities(activity.attributes.link).isEmpty {
+        if await !Island.isShown(activity.attributes.link) {
           try? await Access.api(activity.attributes.link)?.showing(PushActivity(startedAtMs: started))
         }
         return
@@ -89,6 +104,7 @@ final class IslandKeeper {
   /// Dit à chaque serveur comment joindre cet iPhone, et pour quoi.
   func register() async {
     guard alertToken != nil || startToken != nil, let environment = Phone.pushEnvironment, let bundle = Bundle.main.bundleIdentifier else { return }
+    let isAllowed = await Island.isAllowed()
     let preferences = PushPreferences(
       activity: Choice.isOn(Choice.island) && isAllowed, asks: Choice.isOn(Choice.asks), done: Choice.isOn(Choice.done), limits: Choice.isOn(Choice.limits))
     for server in Vault.servers {

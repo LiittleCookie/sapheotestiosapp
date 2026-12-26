@@ -76,7 +76,7 @@ extension RelayUITests {
     show.tap()
     expect(annotation, "la capture à annoter")
     close.tap()
-    XCTAssertTrue(annotation.waitForNonExistence(timeout: 5), "sans dessin, elle se ferme sans question")
+    XCTAssertTrue(annotation.waitForNonExistence(timeout: 5 * Self.patience), "sans dessin, elle se ferme sans question")
 
     show.tap()
     expect(annotation, "la capture à annoter, de nouveau")
@@ -109,7 +109,7 @@ extension RelayUITests {
     shoot("84 abandonner")
     // Toucher à côté : rester.
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
-    XCTAssertTrue(leave.waitForNonExistence(timeout: 5), "la question se referme")
+    XCTAssertTrue(leave.waitForNonExistence(timeout: 5 * Self.patience), "la question se referme")
     XCTAssertEqual(annotation.value as? String, "2\u{a0}traits", "le dessin est resté")
     app.buttons["Tout effacer"].tap()
     XCTAssertEqual(annotation.value as? String, "Aucun trait")

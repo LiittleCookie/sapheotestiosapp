@@ -272,7 +272,8 @@ private final class SilentMouth: TalkMouth {
   private var speaking: Task<Void, Never>?
 
   func say(_ text: String) async {
-    speaking = Task { try? await Task.sleep(for: .milliseconds(min(12_000, 3000 + text.count * 45))) }
+    // Assez long pour qu'un essai sur un Mac débordé voie encore la phrase.
+    speaking = Task { try? await Task.sleep(for: .milliseconds(min(16_000, 9000 + text.count * 45))) }
     await speaking?.value
   }
 

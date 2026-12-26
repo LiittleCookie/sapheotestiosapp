@@ -14,7 +14,7 @@ extension RelayUITests {
     settle(1.2)
     shoot("21 île étendue")
     let approve = home.buttons["Autoriser"].firstMatch
-    XCTAssertTrue(approve.waitForExistence(timeout: 3), "l'île propose d'autoriser")
+    XCTAssertTrue(approve.waitForExistence(timeout: 3 * Self.patience), "l'île propose d'autoriser")
     approve.tap()
     settle(2.5)
     shoot("22 île après réponse")
@@ -51,7 +51,7 @@ extension RelayUITests {
     home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 32)).press(forDuration: 1.2)
     settle(1.2)
     shoot("28 île protégée")
-    XCTAssertTrue(find("Lire et répondre", in: home).waitForExistence(timeout: 3), "l'île mène à l'app")
+    XCTAssertTrue(find("Lire et répondre", in: home).waitForExistence(timeout: 3 * Self.patience), "l'île mène à l'app")
     XCTAssertTrue(home.buttons["Refuser"].firstMatch.exists, "le refus reste possible")
     XCTAssertFalse(home.buttons["Autoriser"].firstMatch.exists, "rien ne s'autorise hors de l'app")
     XCUIDevice.shared.press(.home)
@@ -79,7 +79,7 @@ extension RelayUITests {
     openDemo()
     // Les widgets montrent ce que l'app a lu en dernier : comptes et limites compris.
     app.tabBars.buttons["Consommation"].tap()
-    XCTAssertTrue(app.staticTexts["Atelier"].firstMatch.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Atelier"].firstMatch.waitForExistence(timeout: 5 * Self.patience))
     settle(2)
     try gallery(61)
   }

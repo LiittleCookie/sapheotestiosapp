@@ -9,6 +9,7 @@ import XCTest
   override func setUp() async throws {
     continueAfterFailure = false
     app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
+    app.launchEnvironment["RELAY_TRY"] = "1"
   }
 
   func shoot(_ name: String) {
@@ -24,8 +25,17 @@ import XCTest
     (root ?? app).descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch
   }
 
+  /// Un Mac de GitHub débordé fige l'app jusqu'à quinze secondes : `try.sh` y allonge les attentes. Une étape plus
+  /// lente que prévu n'échoue pas, mais se signale (« LENT ») : l'essai juge ce qui s'affiche, le journal dit en combien de temps.
+  static let patience = ProcessInfo.processInfo.environment["RELAY_PATIENCE"].flatMap(Double.init) ?? 1
+
   func expect(_ element: XCUIElement, _ why: String, within seconds: TimeInterval = 12, line: UInt = #line) {
-    guard !element.waitForExistence(timeout: seconds) else { return }
+    let from = Date.now
+    if element.waitForExistence(timeout: seconds * Self.patience) {
+      let spent = Date.now.timeIntervalSince(from)
+      if spent > seconds { print("LENT \(name) : \(why), \(Int(spent)) s au lieu de \(Int(seconds))") }
+      return
+    }
     shoot("ECHEC \(why)")
     XCTFail("\(why)\n\(app.debugDescription.prefix(6000))", line: line)
   }
@@ -37,7 +47,10 @@ import XCTest
     app.launch()
     Self.opened = Self.opened ?? .now
     let demo = app.buttons["Essayer la démonstration"]
-    if demo.waitForExistence(timeout: 8) {
+    let inside = app.navigationBars.buttons["Nouvelle session"]
+    let limit = Date.now.addingTimeInterval(8 * Self.patience)
+    while !demo.exists, !inside.exists, Date.now < limit { settle(0.5) }
+    if demo.exists {
       shoot("01 accueil")
       demo.tap()
     }

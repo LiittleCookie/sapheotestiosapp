@@ -99,7 +99,7 @@ extension RelayUITests {
     app.navigationBars.buttons.element(boundBy: 0).tap()
     settle()
     shoot("69 retour d’une conversation")
-    XCTAssertTrue(app.tabBars.buttons["Projets"].waitForExistence(timeout: 3), "la barre d’onglets est rouverte au retour")
+    XCTAssertTrue(app.tabBars.buttons["Projets"].waitForExistence(timeout: 3 * Self.patience), "la barre d’onglets est rouverte au retour")
     for tab in ["Projets", "Relectures", "Consommation"] {
       app.tabBars.buttons[tab].tap()
       settle(1.2)

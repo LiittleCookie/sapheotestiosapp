@@ -79,7 +79,27 @@ jobs:
             apps/ios/build/captures
           retention-days: 5
 
+  # Une seule compilation pour les huit groupes : compiler juste avant d'essayer occupait un Mac déjà trop petit.
+  simulateur:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compiler pour le simulateur
+        run: bash apps/ios/scripts/build.sh simulateur
+      # Une archive : les liens et les droits des apps ne survivent pas à un envoi fichier par fichier.
+      - name: Ranger l'app et ses essais
+        run: tar -czf app.tgz -C apps/ios/build/derived/Build Products
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: simulateur
+          path: app.tgz
+          retention-days: 1
+
   essais:
+    needs: simulateur
     strategy:
       fail-fast: false
       matrix:
@@ -113,11 +133,15 @@ jobs:
             [ -z "$only" ] || [[ " $only " = *" $name "* ]] || continue
             part+=("$name")
           done
-          echo "Parcours : ${part[*]:-aucun ici, rien à compiler}"
+          echo "Parcours : ${part[*]:-aucun ici}"
           echo "noms=${part[*]:-}" >> "$GITHUB_OUTPUT"
-      - name: Compiler pour le simulateur
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: steps.choix.outputs.noms != ''
-        run: bash apps/ios/scripts/build.sh simulateur
+        with:
+          name: simulateur
+      - name: Déballer l'app
+        if: steps.choix.outputs.noms != ''
+        run: mkdir -p apps/ios/build/derived/Build && tar -xzf app.tgz -C apps/ios/build/derived/Build
       - name: Essayer
         if: steps.choix.outputs.noms != ''
         env:

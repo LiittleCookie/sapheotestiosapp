@@ -307,6 +307,11 @@ Sans Mac, poussez une branche `ci/ios…` : `ios.yml` compile, essaie en clair e
 cinq jours. Sur un dépôt privé, une minute de Mac chez GitHub compte dix fois plus qu'une minute de Linux : une ligne
 `Essais : test4Ile` dans le message du commit ne lance que cet essai.
 
+L'app se compile une fois, puis huit groupes d'essais se la partagent. Ces Mac n'ont que trois cœurs et un simulateur les
+occupe tous : `try.sh` y multiplie les attentes par quatre et signale chaque étape plus lente que prévu (`LENT`). Avant
+de relancer un essai qui échoue, lisez ses journaux : `blocages-*.log` donne la pile de l'app chaque fois que son écran
+s'est figé plus d'une seconde et demie, `charge-*.log` ce qui occupait le Mac.
+
 ## Dépanner
 
 | Ce que dit l'app | Que faire |
