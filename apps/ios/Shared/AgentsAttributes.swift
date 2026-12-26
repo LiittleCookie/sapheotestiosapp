@@ -70,26 +70,34 @@ nonisolated enum Island {
 
   @concurrent static func isAllowed() async -> Bool { allowed() }
   @concurrent static func isShown(_ link: String) async -> Bool { !activities(link).isEmpty }
-  @concurrent static func all() async -> [Activity<AgentsAttributes>] { system() }
+
+  /// De quoi désigner une activité. L'objet d'ActivityKit, lui, ne passe pas d'un fil à l'autre.
+  struct Shown: Sendable {
+    var id: String
+    var link: String
+    init(_ activity: Activity<AgentsAttributes>) { (id, link) = (activity.id, activity.attributes.link) }
+  }
+
+  @concurrent static func all() async -> [Shown] { system().map(Shown.init) }
 
   @concurrent static func startTokens(_ heard: @MainActor @Sendable (Data) async -> Void) async {
     leaveMain()
     for await token in Activity<AgentsAttributes>.pushToStartTokenUpdates { await heard(token) }
   }
 
-  @concurrent static func newcomers(_ found: @MainActor @Sendable (Activity<AgentsAttributes>) -> Void) async {
+  @concurrent static func newcomers(_ found: @MainActor @Sendable (Shown) -> Void) async {
     leaveMain()
-    for await activity in Activity<AgentsAttributes>.activityUpdates { await found(activity) }
+    for await activity in Activity<AgentsAttributes>.activityUpdates { await found(Shown(activity)) }
   }
 
-  @concurrent static func tokens(of activity: Activity<AgentsAttributes>, _ heard: @MainActor @Sendable (Data) async -> Void) async {
-    leaveMain()
+  @concurrent static func tokens(of shown: Shown, _ heard: @MainActor @Sendable (Data) async -> Void) async {
+    guard let activity = system().first(where: { $0.id == shown.id }) else { return }
     for await token in activity.pushTokenUpdates { await heard(token) }
   }
 
-  /// Vrai quand l'activité s'est terminée, faux si iOS cesse d'en parler.
-  @concurrent static func hasEnded(_ activity: Activity<AgentsAttributes>) async -> Bool {
-    leaveMain()
+  /// Vrai quand l'activité s'est terminée, même avant qu'on la suive ; faux si iOS cesse d'en parler.
+  @concurrent static func hasEnded(_ shown: Shown) async -> Bool {
+    guard let activity = system().first(where: { $0.id == shown.id }) else { return true }
     for await state in activity.activityStateUpdates where state == .ended || state == .dismissed { return true }
     return false
   }

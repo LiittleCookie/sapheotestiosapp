@@ -1,4 +1,3 @@
-import ActivityKit
 import RelayKit
 import SwiftUI
 import UIKit
@@ -82,10 +81,10 @@ final class IslandKeeper {
 
   // MARK: Inscription auprès du serveur
 
-  private func watch(_ activity: Activity<AgentsAttributes>) {
-    guard activity.attributes.link != Server.demo.id, watched.insert(activity.id).inserted else { return }
+  private func watch(_ activity: Island.Shown) {
+    let link = activity.link
+    guard link != Server.demo.id, watched.insert(activity.id).inserted else { return }
     let started = Format.ms(.now)
-    let link = activity.attributes.link
     Task {
       await Island.tokens(of: activity) { token in
         try? await Access.api(link)?.showing(PushActivity(startedAtMs: started, token: token.hex))
