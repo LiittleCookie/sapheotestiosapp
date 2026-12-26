@@ -40,7 +40,10 @@ extension RelayUITests {
     openDemo()
     protect()
     defer {
+      // Rouverte pendant le retour à l'accueil, l'app bouge encore : l'appui sur « Réglages » ouvrait la recherche.
+      settle(2)
       app.activate()
+      settle(2)
       protect()
     }
     XCUIDevice.shared.press(.home)
