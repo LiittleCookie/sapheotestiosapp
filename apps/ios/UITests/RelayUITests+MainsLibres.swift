@@ -7,11 +7,22 @@ extension RelayUITests {
     openDemo()
     // Sa ligne, ou l'en-tête de sa demande : une cellule qui contient seulement son nom peut être la pile des demandes.
     let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", session)).firstMatch
-    for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
+    // `isHittable` arrête l'essai quand la ligne bouge encore : sa place à l'écran suffit.
+    for _ in 0..<6 where !isShown(row) {
+      app.swipeUp()
+      settle(1.2)
+    }
     expect(row, "la session \(session)")
     row.tap()
     expect(app.navigationBars.staticTexts[session], "la conversation")
     settle(1.5)
+  }
+
+  /// Entre la barre du haut et celle des onglets.
+  private func isShown(_ element: XCUIElement) -> Bool {
+    guard element.exists else { return false }
+    let (place, screen) = (element.frame, app.frame)
+    return !place.isEmpty && place.minY > 110 && place.maxY < screen.maxY - 100
   }
 
   /// Un tour complet : écouter, envoyer, attendre, lire, réécouter, puis se mettre en pause au lieu d'écouter sans fin.
