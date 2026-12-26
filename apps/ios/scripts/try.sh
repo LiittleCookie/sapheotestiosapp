@@ -51,14 +51,34 @@ while true; do
 done > "build/logs/charge-$look.log" &
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
 for _ in $(seq 50); do [ -s build/link ] && break; sleep 0.1; done
-only=()
-for name in "$@"; do only+=("-only-testing:RelayUITests/RelayUITests/$name"); done
-status=0
-rm -rf "build/$look.xcresult"
 [ -z "${CI:-}" ] || export TEST_RUNNER_RELAY_PATIENCE=4
-TEST_RUNNER_RELAY_LINK="$(cat build/link)" xcodebuild test-without-building -xctestrun "$(ls build/derived/Build/Products/*.xctestrun | head -1)" -destination "id=$device" \
-  -resultBundlePath "build/$look.xcresult" ${only[@]+"${only[@]}"} > "build/logs/essai-$look.log" 2>&1 || status=$?
-grep -E "^Test Case .*(passed|failed|skipped)|error: |^LENT " "build/logs/essai-$look.log" | cut -c1-400 | sort -u | head -40 || true
+export TEST_RUNNER_RELAY_LINK
+TEST_RUNNER_RELAY_LINK="$(cat build/link)"
+essayer() { # résultat, puis les noms
+  local result="$1" only=()
+  shift
+  for name in "$@"; do only+=("-only-testing:RelayUITests/RelayUITests/$name"); done
+  rm -rf "$result"
+  xcodebuild test-without-building -xctestrun "$(ls build/derived/Build/Products/*.xctestrun | head -1)" -destination "id=$device" \
+    -resultBundlePath "$result" ${only[@]+"${only[@]}"} >> "build/logs/essai-$look.log" 2>&1
+}
+status=0
+: > "build/logs/essai-$look.log"
+essayer "build/$look.xcresult" "$@" || status=$?
+# Le simulateur lui-même en panne : l'essai n'a rien vérifié, il repasse une fois, et c'est dit. Un parcours qui
+# échoue sur ce que montre l'app ne repasse jamais.
+if [ "$status" -ne 0 ]; then
+  panne='Failed to (get launch progress|terminate|launch|get background assertion|initialize for UI testing)|Timed out while (requesting screenshot|enabling automation mode)'
+  failed="$(sed -nE "s/^Test Case .*RelayUITests (test[A-Za-z0-9]+)\]' failed.*/\1/p" "build/logs/essai-$look.log" | sort -u || true)"
+  broken="$(grep -E "error: -\[" "build/logs/essai-$look.log" | grep -E "$panne" | sed -nE "s/.*RelayUITests (test[A-Za-z0-9]+)\] : .*/\1/p" | sort -u || true)"
+  if [ -n "$failed" ] && [ "$failed" = "$broken" ]; then
+    echo "REJOUÉ, simulateur en panne : $(tr '\n' ' ' <<< "$broken")" | tee -a "build/logs/essai-$look.log"
+    status=0
+    # shellcheck disable=SC2086
+    essayer "build/$look-rejoue.xcresult" $broken || status=$?
+  fi
+fi
+grep -E "^Test Case .*(passed|failed|skipped)|error: |^(LENT|APPUI PERDU|REJOUÉ)" "build/logs/essai-$look.log" | cut -c1-400 | sort -u | head -40 || true
 cp /tmp/relay-fil-principal.log "build/logs/blocages-$look.log" 2>/dev/null || true
 xcrun xcresulttool export attachments --path "build/$look.xcresult" --output-path "build/captures/$look" > /dev/null || true
 xcrun simctl spawn "$device" log show --last 8m --style compact --predicate 'process IN {"Relay", "RelayIsland", "RelayNotice"}' 2>/dev/null \

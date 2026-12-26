@@ -33,8 +33,9 @@ nonisolated extension AgentsAttributes.ContentState {
   var live: Live? { try? Vault.seal(link)?.open(sealed) }
 }
 
-/// L'activité affichée par le système, vue de l'app. ActivityKit interroge iOS et attend sa réponse : jusqu'à
-/// dix secondes mesurées sur une machine chargée. Tout passe donc par ici, hors du fil qui dessine l'écran.
+/// L'activité affichée par le système, vue de l'app. ActivityKit interroge iOS et attend sa réponse, même pour
+/// s'abonner : jusqu'à trente-neuf secondes mesurées sur une machine chargée. Tout passe donc par ici, hors du
+/// fil qui dessine l'écran.
 nonisolated enum Island {
   /// Au-delà, l'état affiché se présente comme ancien.
   static let staleAfter: TimeInterval = 12 * 60
@@ -70,6 +71,28 @@ nonisolated enum Island {
   @concurrent static func isAllowed() async -> Bool { allowed() }
   @concurrent static func isShown(_ link: String) async -> Bool { !activities(link).isEmpty }
   @concurrent static func all() async -> [Activity<AgentsAttributes>] { system() }
+
+  @concurrent static func startTokens(_ heard: @MainActor @Sendable (Data) async -> Void) async {
+    leaveMain()
+    for await token in Activity<AgentsAttributes>.pushToStartTokenUpdates { await heard(token) }
+  }
+
+  @concurrent static func newcomers(_ found: @MainActor @Sendable (Activity<AgentsAttributes>) -> Void) async {
+    leaveMain()
+    for await activity in Activity<AgentsAttributes>.activityUpdates { await found(activity) }
+  }
+
+  @concurrent static func tokens(of activity: Activity<AgentsAttributes>, _ heard: @MainActor @Sendable (Data) async -> Void) async {
+    leaveMain()
+    for await token in activity.pushTokenUpdates { await heard(token) }
+  }
+
+  /// Vrai quand l'activité s'est terminée, faux si iOS cesse d'en parler.
+  @concurrent static func hasEnded(_ activity: Activity<AgentsAttributes>) async -> Bool {
+    leaveMain()
+    for await state in activity.activityStateUpdates where state == .ended || state == .dismissed { return true }
+    return false
+  }
 
   @concurrent static func begin(_ live: Live, _ link: String, pushes: Bool) async {
     if let content = content(live, link) { request(content, link, pushes: pushes) }

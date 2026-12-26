@@ -6,7 +6,7 @@ extension RelayUITests {
   func openInvoices() {
     let cell = app.cells.containing(NSPredicate(format: "label CONTAINS 'Totaux de facture'")).firstMatch
     for _ in 0..<5 where !(cell.exists && cell.isHittable) { app.swipeUp() }
-    cell.tap()
+    tap({ cell.tap() }, "la conversation s'ouvre") { app.buttons["Ajouter"].exists }
     expect(app.buttons["Ajouter"], "la conversation s'ouvre")
     settle()
   }

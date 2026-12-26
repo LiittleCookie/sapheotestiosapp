@@ -40,6 +40,17 @@ import XCTest
     XCTFail("\(why)\n\(app.debugDescription.prefix(6000))", line: line)
   }
 
+  /// Sur un Mac débordé, le simulateur perd parfois un appui : l'app n'en voit rien. Un second suffit, et le journal
+  /// le dit (« APPUI PERDU ») : répété au même endroit, c'est l'app qu'il faut regarder.
+  func tap(_ press: () -> Void, _ why: String, until isDone: () -> Bool) {
+    press()
+    let limit = Date.now.addingTimeInterval(3 * Self.patience)
+    while !isDone(), Date.now < limit { settle(0.5) }
+    guard !isDone() else { return }
+    print("APPUI PERDU \(name) : \(why)")
+    press()
+  }
+
   /// La première ouverture : l'app vient d'être installée.
   static var opened: Date?
 

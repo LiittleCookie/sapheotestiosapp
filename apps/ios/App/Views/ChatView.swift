@@ -208,6 +208,7 @@ struct PassageView: View {
         UserBubble(text: said.text, images: said.images, isWaiting: false)
           .contextMenu {
             Button("Copier", systemImage: "doc.on.doc") { UIPasteboard.general.string = said.text }
+            ShareLink(item: said.text) { Label("Partager", systemImage: "square.and.arrow.up") }
             if let rewind { Button("Revenir avant cette demande", systemImage: "arrow.uturn.backward") { rewind() } }
           }
       case .assistant(let said):
@@ -231,7 +232,9 @@ private struct UserBubble: View {
   var body: some View {
     VStack(alignment: .trailing, spacing: 4) {
       if !text.isEmpty {
-        Text(text).textSelection(.enabled).padding(.horizontal, 15).padding(.vertical, 10)
+        // Le menu de sélection d'iOS répond au même appui long que celui de Relay et le remplaçait parfois : plus de
+        // « Revenir avant cette demande ». Il ne reste que sur un message en attente, qui n'a pas de menu.
+        Group { if isWaiting { Text(text).textSelection(.enabled) } else { Text(text) } }.padding(.horizontal, 15).padding(.vertical, 10)
           .background(Ink.accent.opacity(0.15), in: .rect(cornerRadii: .init(topLeading: 20, bottomLeading: 20, bottomTrailing: 6, topTrailing: 20)))
           .opacity(isWaiting ? 0.65 : 1)
       }

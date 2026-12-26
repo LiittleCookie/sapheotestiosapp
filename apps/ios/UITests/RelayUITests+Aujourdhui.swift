@@ -28,7 +28,9 @@ extension RelayUITests {
     for _ in 0..<5 where !(reminder.exists && reminder.isHittable) { app.swipeUp() }
     XCTAssertEqual(reminder.value as? String, "0", "arrêté au départ")
     XCTAssertFalse(app.datePickers.firstMatch.exists, "pas d'heure tant qu'il est arrêté")
-    reminder.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    tap({ reminder.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }, "le rappel s'allume") {
+      reminder.value as? String == "1" || home.buttons["Allow"].exists
+    }
     // L'autorisation n'est demandée qu'ici.
     let allow = home.buttons["Allow"]
     if allow.waitForExistence(timeout: 5) { allow.tap() }

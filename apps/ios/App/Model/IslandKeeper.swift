@@ -18,12 +18,12 @@ final class IslandKeeper {
   /// À l'ouverture : suit les activités que le serveur a pu lancer pendant que l'app était fermée.
   func start() {
     Task {
-      for await token in Activity<AgentsAttributes>.pushToStartTokenUpdates {
-        startToken = token.hex
-        await register()
+      await Island.startTokens { token in
+        self.startToken = token.hex
+        await self.register()
       }
     }
-    Task { for await activity in Activity<AgentsAttributes>.activityUpdates { watch(activity) } }
+    Task { await Island.newcomers { self.watch($0) } }
     Task { for activity in await Island.all() { watch(activity) } }
   }
 
@@ -85,19 +85,16 @@ final class IslandKeeper {
   private func watch(_ activity: Activity<AgentsAttributes>) {
     guard activity.attributes.link != Server.demo.id, watched.insert(activity.id).inserted else { return }
     let started = Format.ms(.now)
+    let link = activity.attributes.link
     Task {
-      for await token in activity.pushTokenUpdates {
-        try? await Access.api(activity.attributes.link)?.showing(PushActivity(startedAtMs: started, token: token.hex))
+      await Island.tokens(of: activity) { token in
+        try? await Access.api(link)?.showing(PushActivity(startedAtMs: started, token: token.hex))
       }
     }
     Task {
-      for await state in activity.activityStateUpdates where state == .ended || state == .dismissed {
-        // Une autre activité a pu prendre la suite : ne pas l'effacer.
-        if await !Island.isShown(activity.attributes.link) {
-          try? await Access.api(activity.attributes.link)?.showing(PushActivity(startedAtMs: started))
-        }
-        return
-      }
+      // Une autre activité a pu prendre la suite : ne pas l'effacer.
+      guard await Island.hasEnded(activity), await !Island.isShown(link) else { return }
+      try? await Access.api(link)?.showing(PushActivity(startedAtMs: started))
     }
   }
 

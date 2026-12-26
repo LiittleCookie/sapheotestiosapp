@@ -66,6 +66,10 @@
 
 - iPhone : la barre d'onglets ne reste plus repliée au retour d'une conversation.
   / iPhone: the tab bar no longer stays collapsed when you come back from a conversation.
+- iPhone : un appui long sur votre message ouvre toujours le menu de Relay. Celui d'iOS le remplaçait parfois, sans « Revenir
+  avant cette demande ».
+  / iPhone: a long press on your message always opens Relay's menu. The iOS one sometimes replaced it, without "Revenir avant
+  cette demande" (rewind to before this request).
 - iPhone : l'écran n'attend plus la réponse d'iOS pour la Dynamic Island. Sur un appareil très occupé, il pouvait se figer.
   / iPhone: the screen no longer waits for iOS to answer about the Dynamic Island. On a very busy device it could freeze.
 - Mac et iPhone : une image dans une pull request, un commentaire ou une réponse s'affiche comme un lien. Celles collées sur

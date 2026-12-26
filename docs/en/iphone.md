@@ -306,7 +306,8 @@ five days. On a private repository, one Mac minute at GitHub counts ten times as
 `Essais : test4Ile` in the commit message only runs that test.
 
 The app is built once, then eight groups of tests share it. These Macs only have three cores and a simulator keeps them all
-busy: `try.sh` multiplies the waits by four there and reports every step slower than expected (`LENT`). Before running a
+busy: `try.sh` multiplies the waits by four there and reports every step slower than expected (`LENT`). A tap the simulator lost (`APPUI PERDU`) and a test stopped by a simulator
+breakdown (`REJOUÉ`) run once more; a test that fails on what the app shows never does. Before running a
 failed test again, read its logs: `blocages-*.log` gives the app's stack each time its screen froze for more than a second
 and a half, `charge-*.log` what kept the Mac busy.
 
