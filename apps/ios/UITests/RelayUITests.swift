@@ -107,8 +107,8 @@ import XCTest
     // Juste après une liaison, un premier appui peut se perdre.
     if !app.wait(for: .runningBackground, timeout: 3) { XCUIDevice.shared.press(.home) }
     settle(1.5)
-    home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(forDuration: 2)
     let edit = home.buttons["Edit"]
+    tap({ home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(forDuration: 2) }, "l'écran d'accueil se modifie") { edit.exists }
     guard edit.waitForExistence(timeout: 5) else { shoot("ECHEC édition"); throw XCTSkip("L'écran d'accueil a changé") }
     edit.tap()
     home.buttons["Add Widget"].firstMatch.tap()
