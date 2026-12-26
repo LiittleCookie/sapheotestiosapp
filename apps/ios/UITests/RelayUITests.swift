@@ -40,7 +40,7 @@ import XCTest
     XCTFail("\(why)\n\(app.debugDescription.prefix(6000))", line: line)
   }
 
-  /// Sur un Mac débordé, le simulateur perd parfois un appui : l'app n'en voit rien. Un second suffit, et le journal
+  /// Sur un Mac débordé, le simulateur perd parfois un appui ou un glissement : l'app n'en voit rien. Un second suffit, et le journal
   /// le dit (« APPUI PERDU ») : répété au même endroit, c'est l'app qu'il faut regarder.
   func tap(_ press: () -> Void, _ why: String, until isDone: () -> Bool) {
     press()

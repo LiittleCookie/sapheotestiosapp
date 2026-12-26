@@ -88,7 +88,7 @@ extension RelayUITests {
     openDemo()
     audit("agents")
     // Descendre replie la barre d'onglets ; au retour d'une conversation, elle doit être rouverte.
-    app.swipeUp()
+    tap({ app.swipeUp() }, "descendre replie la barre") { !app.tabBars.buttons["Projets"].exists }
     settle()
     XCTAssertFalse(app.tabBars.buttons["Projets"].exists, "descendre replie la barre")
     let cell = app.cells.containing(NSPredicate(format: "label CONTAINS 'Refonte des tarifs'")).firstMatch
