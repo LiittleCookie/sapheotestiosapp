@@ -59,10 +59,12 @@ interface World {
   pulse?: { server: string; session: string; mood: string }[];
   /** Routes qui échouent, avec leur méthode. */
   broken?: string[];
+  /** Ce que la liste des outils attend avant d'arriver. */
+  tools?: Promise<void>;
 }
 
 /** Le cœur, vu par la page : ce qu'elle lit et ce qu'elle lui demande d'écrire. */
-function world({ servers, sessions, chats = {}, pulse = [], broken = [] }: World) {
+function world({ servers, sessions, chats = {}, pulse = [], broken = [], tools }: World) {
   const written: { method: string; path: string; body: unknown }[] = [];
   const shell: { command: string; args: unknown }[] = [];
   const called: string[] = [];
@@ -94,7 +96,9 @@ function world({ servers, sessions, chats = {}, pulse = [], broken = [] }: World
       if (path === "/v1/projects") {
         return Promise.resolve([{ id: "p", name: "atelier", path: "/home/camille/atelier" }] as T);
       }
-      if (path === "/v1/tools") return Promise.resolve([{ id: "claude", installed: true }] as T);
+      if (path === "/v1/tools") {
+        return Promise.resolve(tools).then(() => [{ id: "claude", installed: true }] as T);
+      }
       return Promise.reject(new Failure("not_found"));
     }) as never,
     onEvent: () => () => undefined,
@@ -345,6 +349,38 @@ test("une nouvelle demande ouvre la session puis y dépose le texte", async () =
     path: "/v1/sessions/neuve/queue",
     body: { text: "Range" },
   });
+});
+
+test("Entrée pendant que les outils se lisent : la demande part dès qu'ils sont là, une seule fois", async () => {
+  let arrive: () => void = () => undefined;
+  const tools = new Promise<void>((resolve) => (arrive = resolve));
+  const seen = world({ servers: [server("a", "Atelier")], sessions: { a: [] }, tools });
+  open([server("a", "Atelier")]);
+  await userEvent.click((await screen.findAllByRole("button", { name: "Nouvelle demande" }))[0]!);
+  await userEvent.type(screen.getByRole("textbox"), "Range");
+  await userEvent.keyboard("{Enter}");
+  expect(screen.queryByText(t.panel.new.noTool)).toBeNull();
+  expect(seen.written).toHaveLength(0);
+  arrive();
+  await waitFor(() => expect(seen.written).toHaveLength(2));
+  await act(guard);
+  expect(seen.written.map(({ path }) => path)).toEqual([
+    "/v1/sessions",
+    "/v1/sessions/neuve/queue",
+  ]);
+});
+
+test("Entrée puis une retouche avant l'arrivée des outils : rien ne part sans un nouvel envoi", async () => {
+  let arrive: () => void = () => undefined;
+  const tools = new Promise<void>((resolve) => (arrive = resolve));
+  const seen = world({ servers: [server("a", "Atelier")], sessions: { a: [] }, tools });
+  open([server("a", "Atelier")]);
+  await userEvent.click((await screen.findAllByRole("button", { name: "Nouvelle demande" }))[0]!);
+  await userEvent.type(screen.getByRole("textbox"), "Range{Enter} tout");
+  arrive();
+  await screen.findByRole("combobox", { name: "Outil" });
+  await act(guard);
+  expect(seen.written).toHaveLength(0);
 });
 
 test("cachée, la page ne relit rien ; au retour, elle rattrape", async () => {

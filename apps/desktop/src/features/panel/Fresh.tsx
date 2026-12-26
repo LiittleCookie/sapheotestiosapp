@@ -1,7 +1,9 @@
 import { useQueries } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useChoices } from "@/app/NewSession";
 import { prepare } from "@/features/chat/Composer";
+import { useAccounts } from "@/features/tools/signIn";
+import { useTools } from "@/features/tools/ToolList";
 import type { Project, Server, Session } from "@/lib/api";
 import { api, client, useAction, useLink, useLinks } from "@/lib/server";
 import { t } from "@/lib/text";
@@ -42,8 +44,15 @@ export function Fresh({
   const [picked, setPicked] = useState(() => localStorage.getItem(TOOL));
   const chosen = choices.find(({ key }) => key === picked) ?? choices[0];
   const offline = useLink(server?.id ?? "").state !== "online";
+  // Tant que les outils et les comptes se lisent, on ne sait pas encore sous lequel envoyer.
+  const tools = useTools(server?.id ?? "");
+  const accounts = useAccounts(server?.id ?? "");
+  const loading = tools.isPending || accounts.isPending;
+  /** Envoi demandé pendant cette lecture : il part dès qu'elle est finie. */
+  const [wanted, setWanted] = useState(false);
 
   const start = useAction(async () => {
+    setWanted(false);
     if (!server || !chosen) return;
     const session = await api<Session>(server.id, "POST", "/v1/sessions", {
       kind: chosen.kind,
@@ -69,11 +78,18 @@ export function Fresh({
     }
     onOpen(server, session, unsent);
   });
-  const nothing = !value.trim() || !chosen || offline;
+  const nothing = !value.trim() || offline || (!loading && !chosen);
   const send = (event?: FormEvent) => {
     event?.preventDefault();
-    if (!nothing && !start.isPending) start.mutate(undefined);
+    if (nothing || start.isPending) return;
+    if (loading) setWanted(true);
+    else start.mutate(undefined);
   };
+  // Coupé, ou aucun outil au bout de la lecture : l'écran le dit, et rien ne part plus tard sans être redemandé.
+  if (wanted && nothing) setWanted(false);
+  useEffect(() => {
+    if (wanted && !loading && !nothing && !start.isPending) start.mutate(undefined);
+  }, [wanted, loading, nothing, start]);
 
   return (
     <form className={css.fresh} data-new onSubmit={send}>
@@ -112,7 +128,10 @@ export function Fresh({
         aria-label={text.text}
         placeholder={text.placeholder}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          setWanted(false);
+          onChange(event.target.value);
+        }}
         onKeyDown={(event) => {
           if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
           event.preventDefault();
@@ -122,10 +141,12 @@ export function Fresh({
       {offline ? (
         <Notice tone="warn" title={t.panel.offline} />
       ) : (
-        choices.length === 0 && <p role="status">{text.noTool}</p>
+        !loading &&
+        choices.length === 0 &&
+        (tools.error ? <FailureNotice failure={tools.error} /> : <p role="status">{text.noTool}</p>)
       )}
       {start.error && <FailureNotice failure={start.error} />}
-      <Button variant="primary" type="submit" busy={start.isPending} disabled={nothing}>
+      <Button variant="primary" type="submit" busy={start.isPending || wanted} disabled={nothing}>
         {text.send}
       </Button>
     </form>
