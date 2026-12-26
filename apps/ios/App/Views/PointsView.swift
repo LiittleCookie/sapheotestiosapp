@@ -144,8 +144,8 @@ private struct PointView: View {
   }
 
   private func shared(_ ids: [String]) -> String {
-    let names = ids.map { store.session($0)?.name ?? "Une autre session" }
-    let rest = names.count == 1 ? "travaille dans le même dossier : ce qu’elle y a changé depuis sera aussi défait." : "travaillent dans le même dossier : ce qu’elles y ont changé depuis sera aussi défait."
+    let names = ids.map { id in store.session(id).map { "« \($0.name) »" } ?? "Une autre session" }
+    let rest = names.count == 1 ? "travaille dans le même dossier. Ses changements depuis cette demande seront aussi défaits." : "travaillent dans le même dossier. Leurs changements depuis cette demande seront aussi défaits."
     return "\(Format.list(names)) \(rest)"
   }
 
@@ -189,7 +189,7 @@ private struct RestoredView: View {
     List {
       if let refused { Refused(failure: refused) }
       VStack(alignment: .leading, spacing: 8) {
-        Text(files == 1 ? "1 fichier est revenu à l’état d’avant." : "\(files) fichiers sont revenus à l’état d’avant.").font(.headline)
+        Text(files == 1 ? "1 fichier est revenu à l’état d’avant" : "\(files) fichiers sont revenus à l’état d’avant").font(.headline)
         Text("Un message pour prévenir l’agent attend dans la saisie de la conversation. Il ne part que si vous l’envoyez.").font(.subheadline).foregroundStyle(Ink.soft)
       }
       .bare()
@@ -199,7 +199,7 @@ private struct RestoredView: View {
     .listStyle(.insetGrouped).page()
     .navigationTitle("Retour en arrière").toolbarTitleDisplayMode(.inline)
     .navigationBarBackButtonHidden()
-    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fermer") { close() } } }
+    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer", systemImage: "xmark") { close() } } }
   }
 
   private func cancel() {
@@ -229,6 +229,6 @@ private struct UndoneView: View {
     .listStyle(.insetGrouped).page()
     .navigationTitle("Retour en arrière").toolbarTitleDisplayMode(.inline)
     .navigationBarBackButtonHidden()
-    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fermer") { close() } } }
+    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer", systemImage: "xmark") { close() } } }
   }
 }

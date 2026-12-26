@@ -70,7 +70,7 @@ struct IssueView: View {
             Text(issue.title).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
             Text("Écrit par \(issue.author ?? "un compte supprimé")").font(.subheadline)
             Group {
-              Text("Ticket #\(issue.number) de \(store.projects?.first { $0.id == project }?.name ?? issue.repository)\(issue.createdAtMs.map { ", ouvert \(Format.when(ms: $0))" } ?? "")")
+              Text("\(store.projects?.first { $0.id == project }?.name ?? issue.repository)\(issue.createdAtMs.map { ", ouvert \(Format.when(ms: $0))" } ?? "")")
               if !issue.labels.isEmpty { Text("Libellés : \(Format.list(issue.labels.map(\.name)))") }
               if !issue.assignees.isEmpty { Text("Confié à \(Format.list(issue.assignees))") }
               if !issue.open { Text("Ce ticket est fermé.") }

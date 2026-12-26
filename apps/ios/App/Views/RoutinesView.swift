@@ -318,7 +318,7 @@ struct RoutineForm: View {
       lines.append("Cette tâche suit le fuseau \(routine.timezone). En enregistrant, ses heures seront celles de cet appareil, \(TimeZone.current.identifier).")
     }
     if routine == nil { lines.append("Comme dans une session ordinaire, les autorisations de l’outil attendront votre réponse.") }
-    return lines.joined(separator: "\n")
+    return lines.joined(separator: "\n\n")
   }
 
   /// Sept boutons en ligne ; en très grands caractères, une liste.

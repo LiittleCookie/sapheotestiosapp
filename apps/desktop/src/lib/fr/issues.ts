@@ -28,7 +28,7 @@ export const issues = {
     `GitHub ne montre pas les tickets de ${list.format(names)}. Ils sont fermés sur ce dépôt, ou ce compte n’y a pas accès.`,
 
   opened: (number: number, project: string, when: string | undefined) =>
-    [`Ticket #${number} de ${project}`, when && `ouvert ${when}`].filter(Boolean).join(", "),
+    [`Ticket #${number}`, project, when && `ouvert ${when}`].filter(Boolean).join(", "),
   author: (name: string) => `Écrit par ${name}`,
   labels: (names: string[]) => `Libellés : ${list.format(names)}`,
   assignees: (names: string[]) => `Confié à ${list.format(names)}`,

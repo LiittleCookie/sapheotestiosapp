@@ -33,7 +33,7 @@
         "kind": "new",
         "on": ["mac", "iphone"],
         "title": "Confier un ticket GitHub",
-        "body": "Un agent le traite dans une copie du projet et prépare une pull request. Ouvrez l’onglet Tickets.",
+        "body": "Un agent le traite dans une copie du projet et prépare une pull request. Vos tickets sont à côté des pull requests.",
         "open": "issues"
       },
       {

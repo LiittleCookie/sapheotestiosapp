@@ -165,6 +165,7 @@ private func parcel(_ action: WristParcel.Action = .say("continue")) -> WristPar
 
   @Test func readsWithoutMarks() {
     #expect(WristState.plain("## Fait\n\n**12 tests** passent sur `main`\n```\nok\n```") == "Fait\n\n12 tests passent sur main\nok")
+    #expect(WristState.plain("Reste :\n- le prix\n  * l'heure\n2 - 1 = 1") == "Reste :\n• le prix\n  • l'heure\n2 - 1 = 1")
     #expect(WristState.cut("abcdefgh", 5) == "abcd…")
   }
 }

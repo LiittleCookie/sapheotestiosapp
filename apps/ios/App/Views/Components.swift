@@ -236,7 +236,8 @@ struct FileChangeRow: View {
         HStack(spacing: 8) {
           VStack(alignment: .leading, spacing: 1) {
             Text(Format.name(of: file.path)).font(.subheadline.weight(.medium)).lineLimit(1)
-            Text(file.path).font(.caption).foregroundStyle(Ink.soft).lineLimit(1).truncationMode(.head)
+            // À la racine du projet, le chemin n'est que le nom.
+            if file.path.contains("/") { Text(file.path).font(.caption).foregroundStyle(Ink.soft).lineLimit(1).truncationMode(.head) }
           }
           Spacer(minLength: 8)
           Lines(added: file.added, removed: file.removed)

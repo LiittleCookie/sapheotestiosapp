@@ -64,6 +64,7 @@ extension WristState {
       .map { line in
         var text = String(line.drop { $0 == "#" }).replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
         if line.hasPrefix("#") { text = text.trimmingCharacters(in: .whitespaces) }
+        text = text.replacing(/^(\s*)[-*]\s/) { match -> String in "\(match.output.1)• " }
         return text
       }
       .joined(separator: "\n")

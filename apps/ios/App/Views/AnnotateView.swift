@@ -54,16 +54,19 @@ struct AnnotateView: View {
         .navigationTitle("Annoter")
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
-          ToolbarItem(placement: .cancellationAction) { Button("Fermer", systemImage: "xmark") { if hasWork || dictation.isActive { isLeaving = true } else { dismiss() } }.disabled(isSending) }
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Fermer", systemImage: "xmark") { if hasWork || dictation.isActive { isLeaving = true } else { dismiss() } }
+              .disabled(isSending)
+              .confirmationDialog("Abandonner cette annotation ?", isPresented: $isLeaving, titleVisibility: .visible) {
+                Button("Abandonner", role: .destructive) {
+                  dictation.cancel()
+                  dismiss()
+                }
+              }
+          }
           ToolbarItemGroup(placement: .topBarTrailing) {
             Button("Annuler le dernier trait", systemImage: "arrow.uturn.backward") { _ = strokes.popLast() }.disabled(strokes.isEmpty)
             Button("Tout effacer", systemImage: "trash") { strokes = [] }.disabled(strokes.isEmpty)
-          }
-        }
-        .confirmationDialog("Abandonner cette annotation ?", isPresented: $isLeaving, titleVisibility: .visible) {
-          Button("Abandonner", role: .destructive) {
-            dictation.cancel()
-            dismiss()
           }
         }
     }

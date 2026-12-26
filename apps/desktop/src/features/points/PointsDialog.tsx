@@ -196,7 +196,7 @@ function Changes({ server, detail }: { server: string; detail: PointDetail }) {
   );
   const shared = detail.shared_with.map((id) => {
     const other = sessions.find((one) => one.id === id);
-    return other ? labelOf(other) : text.otherSession;
+    return other ? text.quoted(labelOf(other)) : text.otherSession;
   });
   return (
     <>

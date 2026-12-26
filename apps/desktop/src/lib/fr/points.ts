@@ -44,8 +44,8 @@ export const points = {
   commitsUnknown: "Nombre de commits faits depuis : indisponible.",
   shared: (names: string[]) =>
     names.length === 1
-      ? `${list.format(names)} travaille dans le même dossier : ce qu’elle y a changé depuis sera aussi défait.`
-      : `${list.format(names)} travaillent dans le même dossier : ce qu’elles y ont changé depuis sera aussi défait.`,
+      ? `${list.format(names)} travaille dans le même dossier. Ses changements depuis cette demande seront aussi défaits.`
+      : `${list.format(names)} travaillent dans le même dossier. Leurs changements depuis cette demande seront aussi défaits.`,
   otherSession: "Une autre session",
   quoted: (words: string) => `«\u00a0${words}\u00a0»`,
   conversation: "La conversation, elle, ne recule pas : l’agent se souvient de ce qu’il a fait.",
