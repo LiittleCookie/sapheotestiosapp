@@ -1,5 +1,124 @@
 [
   {
+    "version": "0.5.0",
+    "date": "2026-12-26",
+    "title": "Programmez vos agents, revenez en arrière et retrouvez chaque conversation",
+    "items": [
+      {
+        "kind": "new",
+        "on": ["mac"],
+        "title": "Répondre depuis la barre de menus",
+        "body": "Cliquez sur l’icône de Relay : répondez, écrivez ou lancez une demande sans quitter ce que vous faites."
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Programmer une tâche",
+        "body": "Le serveur envoie votre demande à l’heure dite, vos appareils éteints. Essayez une relecture chaque lundi matin.",
+        "open": "routines"
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Revenir en arrière",
+        "body": "Vos fichiers reviennent à l’état d’avant une demande. Vous voyez d’abord ce qui change. La conversation ne recule pas."
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Retrouver une conversation",
+        "body": "Cherchez quelques mots (⌘⇧F sur le Mac, page Agents sur l’iPhone), puis rouvrez la conversation."
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Confier un ticket GitHub",
+        "body": "Un agent le traite dans une copie du projet et prépare une pull request. Ouvrez l’onglet Tickets.",
+        "open": "issues"
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Revoir votre journée",
+        "body": "Conversations, commits et consommation réunis par journée. L’iPhone peut aussi vous le rappeler le soir.",
+        "open": "today"
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Garder vos demandes favorites",
+        "body": "Enregistrez les phrases qui reviennent, puis ajoutez-les depuis le champ du message.",
+        "open": "prompts"
+      },
+      {
+        "kind": "new",
+        "on": ["iphone"],
+        "title": "Vos agents au poignet",
+        "body": "Sur Apple Watch, dictez un message, répondez à une question, autorisez quand les règles le permettent."
+      },
+      {
+        "kind": "new",
+        "on": ["iphone"],
+        "title": "Continuer depuis la notification",
+        "body": "Quand un agent a fini, écrivez ou dictez la suite sans ouvrir Relay."
+      },
+      {
+        "kind": "new",
+        "on": ["iphone"],
+        "title": "Annoter avant de montrer",
+        "body": "« Montrer à l’agent » ouvre la capture : entourez l’endroit, ajoutez une remarque, envoyez."
+      },
+      {
+        "kind": "new",
+        "on": ["iphone"],
+        "title": "Parler en mains libres",
+        "body": "Dites votre demande, écoutez la réponse, enchaînez. Menu d’une session, puis Mains libres."
+      },
+      {
+        "kind": "new",
+        "on": ["iphone"],
+        "title": "Demander à Siri",
+        "body": "Dites « Demander à un agent avec Relay » ou « Dernière réponse de Relay », sans ouvrir l’app."
+      },
+      {
+        "kind": "better",
+        "on": ["mac"],
+        "title": "Un menu d’icône plus court",
+        "body": "Le clic droit propose d’ouvrir ou de quitter Relay. Les sessions sont désormais dans le panneau."
+      },
+      {
+        "kind": "better",
+        "on": ["mac"],
+        "title": "Des différences plus lisibles",
+        "body": "Chaque ligne ajoutée ou retirée porte son signe, dans le chat, les relectures et le retour en arrière."
+      },
+      {
+        "kind": "security",
+        "on": ["iphone"],
+        "title": "La voix n’autorise rien",
+        "body": "En mains libres, une autorisation est lue puis attend votre doigt. Siri refuse si le verrou Face ID de Relay est actif."
+      },
+      {
+        "kind": "security",
+        "on": ["mac", "iphone"],
+        "title": "Tickets traités comme des données",
+        "body": "Le texte d’un ticket est isolé de vos consignes. Le risque est réduit, pas supprimé : relisez-le avant de le confier."
+      },
+      {
+        "kind": "fixed",
+        "on": ["iphone"],
+        "title": "La barre d’onglets revient",
+        "body": "Elle ne reste plus repliée au retour d’une conversation."
+      },
+      {
+        "kind": "fixed",
+        "on": ["mac", "iphone"],
+        "title": "Les captures des pull requests",
+        "body": "Celles collées dans une description ou un commentaire GitHub s’ouvrent par un lien. Elles disparaissaient."
+      }
+    ]
+  },
+  {
     "version": "0.4.0",
     "date": "2026-12-26",
     "title": "Montrez des images, dictez vos demandes et faites travailler plusieurs agents",

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0, 26/12/2026
 
 ### Ajouté / Added
 
@@ -59,11 +59,17 @@
 
 - Mac : un clic sur l'icône de la barre de menus ouvre le panneau. Son menu, au clic droit, ne liste plus les sessions.
   / Mac: clicking the menu bar icon opens the panel. Its menu, on right-click, no longer lists sessions.
+- Mac : dans une différence, les lignes ajoutées et retirées portent « + » et « − », en plus de la couleur.
+  / Mac: in a diff, added and removed lines carry "+" and "−", in addition to the colour.
 
 ### Corrigé / Fixed
 
 - iPhone : la barre d'onglets ne reste plus repliée au retour d'une conversation.
   / iPhone: the tab bar no longer stays collapsed when you come back from a conversation.
+- Mac et iPhone : une image dans une pull request, un commentaire ou une réponse s'affiche comme un lien. Celles collées sur
+  GitHub disparaissaient sans rien dire.
+  / Mac and iPhone: an image in a pull request, a comment or a reply shows as a link. The ones pasted on GitHub used to
+  disappear silently.
 
 ## 0.4.0, 26/12/2026
 

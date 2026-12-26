@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import notes from "../../../releases/notes.json" with { type: "json" };
 import { core, setup, test } from "./app";
 
 const SHOTS = process.env.SHOTS;
@@ -40,7 +41,10 @@ test.describe("nouveautés", () => {
 
     await page.getByRole("button", { name: "Réglages" }).click();
     await page.getByRole("button", { name: "Nouveautés" }).click();
-    await dialog.getByRole("button", { name: "Essayer : Donner une copie à chaque agent" }).click();
-    await expect(page.getByRole("dialog", { name: "Nouvelle session" })).toBeVisible();
+    // Le bouton suit les notes de la version en cours ; `news.test.tsx` vérifie où mène chacun.
+    const tried = notes[0]?.items.find((item) => "open" in item && item.on.includes("mac"));
+    await dialog.getByRole("button", { name: `Essayer : ${tried?.title}` }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("button", { name: "Nouveautés" })).toBeHidden();
   });
 });
