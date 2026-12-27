@@ -1,6 +1,6 @@
 # Piloter l'agent depuis un autre programme
 
-[English](driving.md) · [Index](README.md) · [L'agent](agent.md) · [Contrat](../../api/openapi.json)
+[English](../en/driving.md) · [Index](README.md) · [L'agent](agent.md) · [Contrat](../../api/openapi.json)
 
 Un programme installé sur le même serveur, sous le même utilisateur, passe par la socket locale, sans jeton :
 
