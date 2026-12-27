@@ -77,9 +77,10 @@ nonisolated enum Vault {
   /// La démonstration n'a rien à cacher : sa clé n'ouvre que ses propres données inventées.
   private static let demoKey = Data(repeating: 7, count: 32).base64EncodedString()
 
+  /// Sans nom de service : une version précédente en écrivait un autre, et l'identifiant du serveur suffit.
   private static func query(_ id: String) -> [CFString: Any] {
     [
-      kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: id,
+      kSecClass: kSecClassGenericPassword, kSecAttrAccount: id,
       // Un groupe d'apps sert aussi de groupe de Trousseau.
       kSecAttrAccessGroup: group, kSecUseDataProtectionKeychain: true,
     ]
@@ -92,6 +93,7 @@ nonisolated enum Vault {
     #else
     SecItemDelete(query(id) as CFDictionary)
     var item = query(id)
+    item[kSecAttrService] = service
     item[kSecValueData] = data
     // L'île et les notifications se lisent téléphone verrouillé, une fois déverrouillé depuis son démarrage.
     item[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
