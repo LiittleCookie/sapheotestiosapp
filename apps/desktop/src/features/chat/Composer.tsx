@@ -22,14 +22,16 @@ import { added, usePrompts } from "@/features/prompts/prompts";
 import { insert, useDictation, useVoice } from "@/features/voice/dictation";
 import { VoiceBar } from "@/features/voice/VoiceBar";
 import { VoiceDialog } from "@/features/voice/VoiceDialog";
+import { useCan } from "@/app/data";
 import type { ChatCommand } from "@/lib/api";
+import { weight } from "@/lib/format";
 import { useAction, useLink } from "@/lib/server";
 import { t } from "@/lib/text";
 import { Button, FailureNotice, IconButton, Spinner } from "@/ui";
 import { claimFocus } from "@/ui/focus";
 import css from "./chat.module.css";
 import { useCommands } from "./data";
-import { pictures, useTray, type Attachment } from "./images";
+import { dropped, useTray, type Attachment } from "./images";
 import { Comeback, Waiting, type Line, type Queued } from "./Queue";
 
 const text = t.chat.composer;
@@ -118,6 +120,7 @@ export function Composer({
   const [picked, setPicked] = useState(0);
   const [closed, setClosed] = useState(false);
   const offline = useLink(server).state !== "online";
+  const anyFile = useCan(server)("sessions.files");
   const typed = /^\/(\S*)$/.exec(value)?.[1];
   const commands = useCommands(server, session, value.startsWith("/")).data;
   const found = typed === undefined || closed || !commands ? undefined : matching(commands, typed);
@@ -125,7 +128,9 @@ export function Composer({
   const send = useAction(onSend);
   const stop = useAction(onInterrupt);
   const failure = send.error ?? stop.error ?? refused;
-  const sending = images.some((image) => !image.id);
+  const sending = images.some((image) => !image.id && !image.failure);
+  // Un fichier en échec ne doit pas manquer au message sans qu'on le sache.
+  const broken = images.some((image) => image.failure);
   // Validé pendant qu'une image monte : le message part dès qu'elle est arrivée.
   const held = useRef<{ later: boolean }>(undefined);
   const nothing = !value.trim() && images.length === 0;
@@ -213,7 +218,7 @@ export function Composer({
     });
   const submit = (message = value, later = false) => {
     const content = message.trim();
-    if ((!content && images.length === 0) || offline) return;
+    if ((!content && images.length === 0) || offline || broken) return;
     held.current = sending ? { later } : undefined;
     if (sending) return;
     const command = commands?.find(({ name }) => content.split(/\s/)[0] === `/${name}`);
@@ -232,11 +237,11 @@ export function Composer({
     const { later } = held.current;
     held.current = undefined;
     // Une image refusée ne laisse pas partir le message sans elle.
-    if (!refused) submit(value, later);
+    if (!refused && !broken) submit(value, later);
   });
   const edit = (item: Queued) => {
     write([item.text, value].filter((part) => part.trim()).join("\n\n"));
-    tray.restore(tray.known(item.images));
+    tray.restore(tray.known(item.images, item.files));
     field.current?.focus();
   };
   const complete = (command: ChatCommand) => {
@@ -334,7 +339,11 @@ export function Composer({
         tool={tool}
         onEdit={edit}
         onSend={(item) =>
-          deliver({ text: item.text, images: tray.known(item.images), later: false })
+          deliver({
+            text: item.text,
+            images: tray.known(item.images, item.files),
+            later: false,
+          })
         }
       />
       {limit && <Comeback line={line} until={limit.until} />}
@@ -356,18 +365,12 @@ export function Composer({
       )}
       {offline && value && <p className={css.faint}>{text.offline}</p>}
       {images.length > 0 && (
-        <ul className={css.tray} aria-label={text.images}>
-          {images.map(({ key, thumb, id }, index) => (
-            <li key={key} data-sending={!id || undefined}>
-              {thumb ? (
-                <img src={thumb} alt={text.image(index + 1)} />
-              ) : (
-                <ImageSquare size={26} role="img" aria-label={text.image(index + 1)} />
-              )}
-              {!id && <Spinner />}
+        <ul className={css.tray} aria-label={anyFile ? text.files : text.images}>
+          {images.map(({ key, thumb, id, file, failure }, index) => {
+            const remove = (
               <button
                 type="button"
-                aria-label={text.removeImage(index + 1)}
+                aria-label={file ? text.removeFile(file.name) : text.removeImage(index + 1)}
                 onClick={() => {
                   held.current = undefined;
                   tray.remove(key);
@@ -376,25 +379,56 @@ export function Composer({
               >
                 <X size={11} weight="bold" aria-hidden="true" />
               </button>
-            </li>
-          ))}
+            );
+            if (file) {
+              const why = failure && t.failure(failure.code);
+              return (
+                <li key={key} className={css.file} data-failed={failure ? true : undefined}>
+                  <span>
+                    <strong title={file.name}>{file.name}</strong>
+                    <small role={why ? "alert" : "status"} title={why?.fix}>
+                      {why ? why.what : !id ? text.sending : ""}
+                      {!why && file.size !== undefined && ` ${weight(file.size)}`}
+                    </small>
+                  </span>
+                  {!id && !failure && <Spinner />}
+                  {remove}
+                </li>
+              );
+            }
+            return (
+              <li key={key} data-sending={!id || undefined}>
+                {thumb ? (
+                  <img src={thumb} alt={text.image(index + 1)} />
+                ) : (
+                  <ImageSquare size={26} role="img" aria-label={text.image(index + 1)} />
+                )}
+                {!id && <Spinner />}
+                {remove}
+              </li>
+            );
+          })}
         </ul>
       )}
       <div className={css.write} data-speaking={speaking || undefined}>
         <input
           ref={picker}
           type="file"
-          accept="image/*"
+          accept={anyFile ? undefined : "image/*"}
           multiple
           hidden
           onChange={(event) => {
-            void tray.add([...(event.target.files ?? [])]);
+            void tray.add([...(event.target.files ?? [])], anyFile);
             event.target.value = "";
             field.current?.focus();
           }}
         />
         {!speaking && (
-          <IconButton label={text.attach} side="top" onClick={() => picker.current?.click()}>
+          <IconButton
+            label={anyFile ? text.attachFile : text.attach}
+            side="top"
+            onClick={() => picker.current?.click()}
+          >
             <Paperclip size={17} />
           </IconButton>
         )}
@@ -419,10 +453,10 @@ export function Composer({
           }}
           onKeyDown={press}
           onPaste={(event) => {
-            const files = pictures(event.clipboardData);
+            const files = dropped(event.clipboardData, anyFile);
             if (files.length === 0) return;
             event.preventDefault();
-            void tray.add(files);
+            void tray.add(files, anyFile);
           }}
         />
         {speaking && <VoiceBar state={speech} onFinish={finish} onCancel={dictation.cancel} />}
@@ -476,7 +510,7 @@ export function Composer({
             side="top"
             variant="primary"
             busy={sending}
-            disabled={nothing || offline}
+            disabled={nothing || offline || broken}
             onClick={() => submit()}
           >
             <ArrowUp size={16} weight="bold" />

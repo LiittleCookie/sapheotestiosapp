@@ -405,6 +405,12 @@
   color: var(--accent);
 }
 
+/* Impossible ici : grisée, mais toujours là pour dire pourquoi. */
+.modes button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* Le survol voilerait la goutte : le mode choisi paraîtrait éteint juste après le clic. */
 .modes button[aria-checked="true"]:hover::before {
   opacity: 0;

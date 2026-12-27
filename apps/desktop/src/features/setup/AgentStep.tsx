@@ -21,7 +21,15 @@ export function AgentStep({ server, onNext }: { server: Server; onNext: () => Pr
   const install = useMutation<string[], Failure>({
     mutationFn: () => {
       clear();
-      return call<string[]>("install_run", { server: server.id });
+      // Le clic sur « Remplacer » est l'accord : rien n'est remplacé autrement.
+      return call<string[]>("install_run", {
+        server: server.id,
+        ...(plan.data?.replaces && { replace: true }),
+      });
+    },
+    // Une autre version est apparue entre-temps : le plan le dira.
+    onError: (failure) => {
+      if (failure.code === "agent_version_differs") void plan.refetch();
     },
   });
 
@@ -44,7 +52,7 @@ export function AgentStep({ server, onNext }: { server: Server; onNext: () => Pr
     );
   }
 
-  const { steps, notes, size } = plan.data;
+  const { steps, notes, size, replaces } = plan.data;
   const check = states(STEPS, progress, install.isPending, install.isError);
   const typed = steps.flatMap((step) => step.commands).join("\n\n");
   const then = steps.flatMap((step) => step.details).join("\n");
@@ -62,6 +70,11 @@ export function AgentStep({ server, onNext }: { server: Server; onNext: () => Pr
           )
         );
       })}
+      {replaces && !install.isSuccess && (
+        <Notice tone="warn" title={text.replaceTitle}>
+          {text.replaceBody(replaces.installed, replaces.proposed)}
+        </Notice>
+      )}
       {install.isSuccess && <NeedsNotice server={server.id} />}
       <Checks
         items={STEPS.map((id) => ({
@@ -97,7 +110,11 @@ export function AgentStep({ server, onNext }: { server: Server; onNext: () => Pr
             busy={install.isPending}
             onClick={() => install.mutate()}
           >
-            {install.isError ? text.again : text.submit}
+            {replaces
+              ? text.replace(replaces.proposed)
+              : install.isError
+                ? text.again
+                : text.submit}
           </Button>
         )}
       </div>

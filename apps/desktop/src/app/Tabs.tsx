@@ -4,7 +4,7 @@ import { KindIcon } from "@/features/tools/icons";
 import type { Project, Session } from "@/lib/api";
 import { t } from "@/lib/text";
 import { Drop } from "@/ui/Water";
-import { homeOf, labelOf } from "./layout";
+import { homeOf, isVisitor, labelOf } from "./layout";
 import css from "./shell.module.css";
 
 const text = t.shell.session;
@@ -53,6 +53,9 @@ export function Tabs({
         <Drop selector="[data-selected]" />
         {sessions.map((session) => {
           const project = homeOf(session, projects);
+          // Le nom de l'agent reconnu, quand l'onglet ne le dit pas déjà.
+          const agent = isVisitor(session) ? session.agent?.name : undefined;
+          const detail = [agent !== labelOf(session) && agent, project?.name].filter(Boolean);
           return (
             <div
               key={session.id}
@@ -72,7 +75,7 @@ export function Tabs({
                 <KindIcon of={session} size={15} />
                 <span className={css.name}>
                   {labelOf(session)}
-                  {project && <small>{project.name}</small>}
+                  {detail.length > 0 && <small>{detail.join(" · ")}</small>}
                 </span>
               </button>
               <button

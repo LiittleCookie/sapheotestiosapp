@@ -15,7 +15,7 @@ import type { Session } from "@/lib/api";
 import { api, useAction } from "@/lib/server";
 import { t } from "@/lib/text";
 import { useCan, useProjects } from "./data";
-import { homeOf, labelOf } from "./layout";
+import { homeOf, isVisitor, labelOf } from "./layout";
 import { Button, Dialog, FailureNotice, Field, Menu, MenuItem, MenuSeparator } from "@/ui";
 
 const text = t.shell.session;
@@ -37,7 +37,10 @@ export function SessionMenu({
   const points = useCan(server)("sessions.points") && keepsPoints(session);
   const close = () => setDialog(undefined);
   const accounts = useAccounts(server).data?.accounts;
-  const several = (accounts?.filter((account) => account.tool === session.kind).length ?? 0) > 1;
+  // Changer de compte relance l'outil : seulement pour celui que Relay a lancé.
+  const several =
+    !isVisitor(session) &&
+    (accounts?.filter((account) => account.tool === session.kind).length ?? 0) > 1;
   return (
     <>
       <Menu align="end" trigger={trigger}>
@@ -79,7 +82,10 @@ interface DialogProps {
 
 function Rename({ server, session, onClose }: DialogProps) {
   const [name, setName] = useState(labelOf(session));
-  const rename = useAction((next: string) =>
+  // Vidé, le nom redevient automatique : un agent plus ancien ne sait pas le faire.
+  const automatic = useCan(server)("sessions.title");
+  const missing = !automatic && !name.trim();
+  const rename = useAction((next: string | null) =>
     api(server, "PATCH", `/v1/sessions/${session.id}`, { name: next }),
   );
   return (
@@ -100,7 +106,9 @@ function Rename({ server, session, onClose }: DialogProps) {
         id="rename-session"
         onSubmit={(event) => {
           event.preventDefault();
-          if (name.trim() && !rename.isPending) rename.mutate(name.trim(), { onSuccess: onClose });
+          if (!missing && !rename.isPending) {
+            rename.mutate(name.trim() || null, { onSuccess: onClose });
+          }
         }}
       >
         <Field
@@ -108,7 +116,8 @@ function Rename({ server, session, onClose }: DialogProps) {
           value={name}
           autoFocus
           onFocus={(event) => event.target.select()}
-          error={name.trim() ? null : text.nameMissing}
+          error={missing ? text.nameMissing : null}
+          hint={automatic ? text.nameAutomatic : undefined}
           onChange={(event) => setName(event.target.value)}
         />
       </form>

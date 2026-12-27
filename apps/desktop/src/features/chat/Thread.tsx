@@ -1,6 +1,7 @@
 import {
   ArrowBendDownRight,
   ClockCounterClockwise,
+  File,
   Prohibit,
   Scissors,
   WarningCircle,
@@ -9,6 +10,7 @@ import { memo, useMemo } from "react";
 import type { Chat, ChatItem } from "@/lib/api";
 import { t } from "@/lib/text";
 import { Pulse } from "@/ui/Water";
+import { attached } from "./attached";
 import css from "./chat.module.css";
 import type { Outgoing } from "./data";
 import { Markdown } from "./MarkdownView";
@@ -26,6 +28,21 @@ const NOTICES = {
   error: WarningCircle,
 } as const;
 
+/** Fichiers joints à un message, par leur nom. */
+function Files({ names }: { names: string[] }) {
+  if (names.length === 0) return null;
+  return (
+    <ul className={css.files} aria-label={text.composer.files}>
+      {names.map((name, index) => (
+        <li key={index}>
+          <File size={14} aria-hidden="true" />
+          {name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const Entry = memo(function Entry({
   item: { content },
   point,
@@ -37,10 +54,12 @@ const Entry = memo(function Entry({
   onBack?: ((point: string) => void) | undefined;
 }) {
   if (content.type === "user") {
+    const said = attached(content.text);
     const bubble = (
       <div className={css.mine} data-selectable>
         <span className="visually-hidden">{text.you} : </span>
-        {content.text}
+        {said.text}
+        <Files names={said.files} />
         {content.images > 0 && <small>{text.images(content.images)}</small>}
       </div>
     );
@@ -138,6 +157,7 @@ export function Thread({
               ))}
             </span>
           )}
+          <Files names={message.images.flatMap(({ file }) => file?.name ?? [])} />
           {message.text}
           {busy && <small>{text.waiting}</small>}
         </div>

@@ -1,7 +1,8 @@
 import { DotsThree } from "@phosphor-icons/react";
 import { useState } from "react";
 import { ServerToggle } from "@/features/settings/Toggle";
-import type { Account, Tool } from "@/lib/api";
+import { useCan } from "@/app/data";
+import type { Account, Schemas, Tool } from "@/lib/api";
 import { api, useAction, useApi, useLink } from "@/lib/server";
 import { t } from "@/lib/text";
 import { Button, Dialog, FailureNotice, Field, Menu, MenuItem, Notice, Spinner } from "@/ui";
@@ -54,6 +55,7 @@ export function ToolList({ server, full = false }: { server: string; full?: bool
             server={server}
             tool={tool}
             accounts={accounts.data?.accounts.filter((account) => account.tool === tool.id)}
+            detected={accounts.data?.detected.filter((account) => account.tool === tool.id)}
             full={full}
           />
         ))}
@@ -85,11 +87,14 @@ function ToolRow({
   server,
   tool,
   accounts,
+  detected,
   full,
 }: {
   server: string;
   tool: Tool;
   accounts: Account[] | undefined;
+  /** Dossiers de comptes repérés sur le serveur, pas encore ajoutés. */
+  detected: Schemas["DetectedAccount"][] | undefined;
   full: boolean;
 }) {
   const [adding, setAdding] = useState(false);
@@ -148,6 +153,13 @@ function ToolRow({
           ))}
         </ul>
       )}
+      {full && detected && detected.length > 0 && (
+        <ul className={css.accounts}>
+          {detected.map((account) => (
+            <DetectedRow key={account.config_dir} server={server} account={account} />
+          ))}
+        </ul>
+      )}
       {adding && <AddAccount server={server} tool={tool} onClose={() => setAdding(false)} />}
     </li>
   );
@@ -173,6 +185,28 @@ function SignIn({ server, account }: { server: string; account: Account }) {
   );
 }
 
+/** Un compte déjà présent sur le serveur s'ajoute en un geste. */
+function DetectedRow({
+  server,
+  account: { tool, label, config_dir },
+}: {
+  server: string;
+  account: Schemas["DetectedAccount"];
+}) {
+  const add = useAction(() => api(server, "POST", "/v1/accounts", { tool, label, config_dir }));
+  return (
+    <li className={css.account}>
+      <div>
+        {label} <small>{text.found(config_dir)}</small>
+        {add.error && <FailureNotice failure={add.error} />}
+      </div>
+      <Button busy={add.isPending} aria-label={text.adopt(label)} onClick={() => add.mutate()}>
+        {text.addFound}
+      </Button>
+    </li>
+  );
+}
+
 function AccountRow({
   server,
   account,
@@ -184,6 +218,9 @@ function AccountRow({
 }) {
   const signIn = useSignIn(server);
   const remove = useAction(() => api(server, "DELETE", `/v1/accounts/${account.id}`));
+  const renames = useCan(server)("accounts.rename");
+  const [renaming, setRenaming] = useState(false);
+  const plain = account.default && account.label === t.shell.session.kinds[account.tool];
   const connected = account.login === "logged_in";
   const ending = daysLeft(account) !== undefined;
   const who = [account.identity, account.plan].filter(Boolean).join(", ");
@@ -192,9 +229,9 @@ function AccountRow({
     <li className={css.account}>
       <div>
         {/* Le compte d'origine porte le nom de l'outil : son adresse le désigne mieux. */}
-        {account.default && who ? who : account.label}{" "}
+        {plain && who ? who : account.label}{" "}
         <small data-ok={(connected && !ending) || undefined}>
-          {connected && !ending ? (!account.default && who) || text.connected : loginText(account)}
+          {connected && !ending ? (!plain && who) || text.connected : loginText(account)}
         </small>
         {failure && <FailureNotice failure={failure} />}
       </div>
@@ -215,6 +252,7 @@ function AccountRow({
           <MenuItem onSelect={() => signIn.start(account)}>
             {connected ? text.signInAgain : text.signIn}
           </MenuItem>
+          {renames && <MenuItem onSelect={() => setRenaming(true)}>{text.rename}</MenuItem>}
           {!account.default && (
             <MenuItem tone="danger" onSelect={() => remove.mutate()}>
               {text.removeAccount}
@@ -223,7 +261,61 @@ function AccountRow({
         </Menu>
       )}
       {signIn.terminal}
+      {renaming && (
+        <RenameAccount server={server} account={account} onClose={() => setRenaming(false)} />
+      )}
     </li>
+  );
+}
+
+function RenameAccount({
+  server,
+  account,
+  onClose,
+}: {
+  server: string;
+  account: Account;
+  onClose: () => void;
+}) {
+  const [label, setLabel] = useState(account.label);
+  const rename = useAction((next: string) =>
+    api(server, "PATCH", `/v1/accounts/${account.id}`, { label: next }),
+  );
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={text.renameTitle}
+      footer={
+        <>
+          <Button onClick={onClose}>{t.common.cancel}</Button>
+          <Button variant="primary" type="submit" form="rename-account" busy={rename.isPending}>
+            {t.shell.session.save}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="rename-account"
+        className={css.add}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (label.trim() && !rename.isPending) {
+            rename.mutate(label.trim(), { onSuccess: onClose });
+          }
+        }}
+      >
+        <Field
+          label={text.accountName}
+          value={label}
+          autoFocus
+          onFocus={(event) => event.target.select()}
+          error={label.trim() ? null : text.accountMissing}
+          onChange={(event) => setLabel(event.target.value)}
+        />
+        {rename.error && <FailureNotice failure={rename.error} />}
+      </form>
+    </Dialog>
   );
 }
 

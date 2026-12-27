@@ -238,6 +238,10 @@ const failures: Record<string, { what: string; fix: string }> = {
     what: "Une question attend votre réponse",
     fix: "Répondez-y avant d’envoyer un nouveau message.",
   },
+  message_left: {
+    what: "Une demande est apparue pendant la saisie",
+    fix: "Votre message est resté dans le terminal, sans être envoyé. Ouvrez le terminal pour l’envoyer ou l’effacer.",
+  },
   route_not_found: {
     what: "L’agent de ce serveur ne sait pas encore faire cela",
     fix: "Mettez-le à jour dans les réglages, puis réessayez.",
@@ -894,6 +898,10 @@ export const fr = {
       typed: "Commandes exécutées par Relay",
       then: "Ce que fait l’installateur",
       submit: "Installer l’agent",
+      replaceTitle: "Une autre version de l’agent est déjà installée",
+      replaceBody: (installed: string | null, proposed: string) =>
+        `${installed ? `En place : version ${installed}.` : "Version en place inconnue."} Proposée par ce Mac : version ${proposed}. Rien n’est remplacé sans votre accord.`,
+      replace: (version: string) => `Remplacer par la version ${version}`,
       again: "Relancer l’installation",
       undone: "Le serveur a été remis dans son état d’origine.",
       done: "L’agent est installé",
@@ -1029,6 +1037,11 @@ export const fr = {
     accountMissing: "Donnez un nom, par exemple Travail",
     accountActions: (label: string) => `Actions du compte ${label}`,
     removeAccount: "Retirer le compte de Relay",
+    rename: "Renommer",
+    renameTitle: "Renommer le compte",
+    found: (folder: string) => `trouvé dans ${folder}`,
+    addFound: "Ajouter",
+    adopt: (label: string) => `Ajouter le compte ${label}`,
     loginTitle: (label: string) => `Connexion du compte ${label}`,
     loginHelp: "Suivez les instructions du terminal. Les liens s’ouvrent sur ce Mac.",
     loginDone: "Compte connecté",

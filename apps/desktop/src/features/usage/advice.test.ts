@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { advise, limitOf, rank, readingOf, type Candidate } from "./advice";
+import { why } from "./quotas";
 
 const NOW = Date.UTC(2026, 0, 10, 12);
 const MIN = 60_000;
@@ -132,5 +133,30 @@ describe("le compte conseillé", () => {
       best(account("a", [10, 200]), account("b", [0, 9], undefined, { login: "logged_out" })),
     ).toBeUndefined();
     expect(best(account("a"), account("b"))).toBeUndefined();
+  });
+});
+
+/** Le but du conseil : ne rien laisser perdre. */
+describe("rien ne se perd", () => {
+  const b = account("b", [0, 240], [10, 5000]);
+
+  test("A, renouvelé dans 50 minutes, passe devant B pourtant neuf", () => {
+    const a = account("a", [30, 50], [20, 5000]);
+    const advice = best(b, a)!;
+    expect(advice).toMatchObject({ accountId: "a", reason: { kind: "expiring", rest: 70 } });
+    expect(why(advice, NOW)).toBe("Conseillé : sur 5 heures, 70 % seraient perdus dans 50 min");
+  });
+
+  test("A n'a presque plus rien sur 7 jours : B", () => {
+    expect(best(account("a", [30, 50], [96, 5000]), b)?.accountId).toBe("b");
+  });
+
+  test("un compte à sa limite passe en dernier, avec son heure de retour", () => {
+    const full = account("full", [100, 30]);
+    const ranked = rank([full, b, account("c", [50, 200])], NOW);
+    expect(ranked.at(-1)).toEqual({
+      accountId: "full",
+      reason: { kind: "blocked", resetsAt: NOW + 30 * MIN },
+    });
   });
 });

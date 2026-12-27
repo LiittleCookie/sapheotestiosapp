@@ -30,7 +30,7 @@ import { Shore } from "@/ui/Water";
 import { AccountLine } from "./AccountLine";
 import { Agents } from "./Agents";
 import { useCan } from "./data";
-import { families, homeOf, isActive, labelOf, shelve, type View } from "./layout";
+import { type View, families, homeOf, isActive, isVisitor, labelOf, shelve } from "./layout";
 import { NewSessionItems, type Launch } from "./NewSession";
 import { ServerSwitch } from "./Servers";
 import { SessionMenu } from "./SessionMenu";
@@ -340,6 +340,7 @@ function SessionRow({
     : session.last_activity_ms != null
       ? ago(session.last_activity_ms)
       : "";
+  const agent = isVisitor(session) ? session.agent?.name : undefined;
   const meta = interrupted
     ? text.session.interrupted
     : session.waiting
@@ -350,14 +351,24 @@ function SessionRow({
   return (
     <li>
       <div className={css.row}>
-        <button type="button" aria-current={current ? "page" : undefined} onClick={onShow}>
+        <button
+          type="button"
+          aria-current={current ? "page" : undefined}
+          title={agent}
+          onClick={onShow}
+        >
           <KindIcon of={session} />
           <span className={css.name}>{labelOf(session)}</span>
+          {agent && agent !== labelOf(session) && (
+            <span className="visually-hidden">, {agent}</span>
+          )}
           <span
             className={css.meta}
             title={
               session.waiting
-                ? text.session.waitingHint
+                ? session.waiting_kind
+                  ? text.session.waitingFor[session.waiting_kind]
+                  : text.session.waitingHint
                 : queued > 0
                   ? text.session.queued(queued)
                   : undefined

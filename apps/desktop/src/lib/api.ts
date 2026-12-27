@@ -162,6 +162,8 @@ export interface InstallPlan {
   steps: { id: "send" | "install" | "clean"; commands: string[]; details: string[] }[];
   size: number;
   notes: string[];
+  /** Une autre version de l'agent est en place : la remplacer demande un accord. */
+  replaces: { installed: string | null; proposed: string } | null;
 }
 
 export interface AgentVersion {

@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from "react";
 import { useCan } from "@/app/data";
+import { talkerName } from "@/app/layout";
 import { anchors, keepsPoints, usePoints } from "@/features/points/points";
 import { PointsDialog } from "@/features/points/PointsDialog";
 import { limitOf } from "@/features/usage/advice";
@@ -21,7 +22,7 @@ import { Pulse, Stream } from "@/ui/Water";
 import css from "./chat.module.css";
 import { Composer } from "./Composer";
 import { useAgentThread, useConversation } from "./data";
-import { pictures, useTray } from "./images";
+import { dropped, idsOf, useTray } from "./images";
 import { useQueue, Waiting } from "./Queue";
 import { Request } from "./Request";
 import { Thread } from "./Thread";
@@ -147,8 +148,9 @@ export function ChatView({
   stopKey?: boolean;
 }) {
   const { chat, failure, outgoing, reader } = useConversation(server, session.id);
-  const tool = t.shell.session.kinds[session.kind];
+  const tool = talkerName(session);
   const { tray } = useTray(server, session.id);
+  const anyFile = useCan(server)("sessions.files");
   const line = useQueue(server, session);
   const quotas = useQuotas(server);
   const account = accountOf(session, quotas.accounts);
@@ -282,6 +284,7 @@ export function ChatView({
             chat.requests.length > 1 ? text.request.position(1, chat.requests.length) : undefined
           }
           onReply={(reply) => reader.reply(request.id, reply)}
+          onTerminal={onTerminal}
           since={since}
         />
       );
@@ -309,7 +312,7 @@ export function ChatView({
           limit={limit}
           onSend={async ({ text: message, images, later }) => {
             if (later) {
-              await line.add({ text: message, images: images.flatMap(({ id }) => id ?? []) });
+              await line.add({ text: message, ...idsOf(images) });
               return;
             }
             toBottom();
@@ -340,7 +343,7 @@ export function ChatView({
       onDrop={(event) => {
         event.preventDefault();
         setDropping(false);
-        void tray.add(pictures(event.dataTransfer));
+        void tray.add(dropped(event.dataTransfer, anyFile), anyFile);
       }}
     >
       <div ref={scroller} className={css.scroller} tabIndex={-1}>

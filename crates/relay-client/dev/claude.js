@@ -5,7 +5,8 @@
 // 212 000 tokens), « limite » (le compte refuse, limite de 5 heures atteinte), « relectures » (les
 // sous-agents rendent leur travail), « équipe » (deux agents ouverts par les outils que Relay donne à
 // celle qui dirige), sinon une courte réponse diffusée. Avec `~/.demo/ask-folder`, il demande d'abord
-// d'approuver chaque dossier.
+// d'approuver chaque dossier. Lancé à la main, sans `--settings`, il n'a aucun hook : il note ce qu'il
+// fait dans `sessions/<pid>.json`, comme le vrai, et « avertissement » ouvre un menu inconnu.
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -123,6 +124,7 @@ function converse() {
   const session = option("--session-id") || option("--resume") || randomUUID();
   if (fs.existsSync(demo(""))) fs.appendFileSync(demo("launches"), `${option("--resume") ? "resume" : "new"} ${session}\n`);
   const { hooks = {}, statusLine } = JSON.parse(option("--settings") || "{}");
+  const note = args.includes("--settings") ? () => {} : noting(session);
   const journal = journalPath(session);
   const folder = journal.slice(0, -".jsonl".length);
   const b = "\x1b[1m", d = "\x1b[2m", r = "\x1b[0m", g = "\x1b[32m", c = "\x1b[36m", red = "\x1b[31m";
@@ -334,8 +336,24 @@ function converse() {
     log(`\n${g}●${r} ${title}\n  ${d}${detail}${r}`);
   }
 
+  // Un menu que Relay ne connaît pas : il ne se règle qu'ici.
+  function warning() {
+    return new Promise((done) => {
+      note("waiting", "dialog open");
+      out("\x1b[2J\x1b[H Une nouveauté est disponible\n\n Voyez ce menu\n");
+      dialog = {
+        key: () => {
+          dialog = null;
+          out("\x1b[2J\x1b[H Menu fermé\n");
+          done();
+        },
+      };
+    });
+  }
+
   function slash(line) {
     const [name, ...rest] = line.split(" ");
+    if (name === "/exit") process.exit(0);
     record("system", { subtype: "local_command", content: `<command-name>${name}</command-name>\n<command-args>${rest.join(" ")}</command-args>` });
     if (name === "/compact") record("system", { subtype: "compact_boundary" });
     const output = name === "/context" ? "Contexte utilisé : 15 100 jetons sur 200 000" : name === "/compact" ? "Compacted" : "Commande exécutée";
@@ -348,6 +366,7 @@ function converse() {
     working = { stopped: false };
     said(pictures.length ? [{ type: "text", text: line }, ...pictures] : line);
     await hook("UserPromptSubmit", { prompt: line });
+    note("busy");
     out(spinner);
     await sleep(PACE * 2);
     // Une consigne d'équipe ajoute son mode d'emploi à la suite.
@@ -364,7 +383,8 @@ function converse() {
     if (word === "écriture") {
       fs.appendFileSync(path.join(cwd, "src/horaires.ts"), "export const dimanche = [];\n");
       await stream("J'ai ajouté le dimanche aux horaires.");
-    } else if (word === "question") await question();
+    } else if (word === "avertissement") await warning();
+    else if (word === "question") await question();
     else if (word === "autorisation") await approval();
     else if (word === "plan") await plan();
     else if (word === "équipe") await team();
@@ -396,6 +416,7 @@ function converse() {
     out("\n");
     queue = queue.then(() => answer(line, pictures)).then(() => {
       working = null;
+      note("idle");
       prompt();
     });
   }
@@ -503,7 +524,22 @@ function converse() {
   process.stdin.on("data", read);
   process.stdin.on("end", () => process.exit(0));
   prompt();
+  note("idle");
   hook("SessionStart", { source: option("--resume") ? "resume" : "startup" });
+}
+
+// Ce que Claude Code note de lui-même, effacé quand il se ferme.
+function noting(session) {
+  const started = fs.readFileSync("/proc/self/stat", "utf8").replace(/^.*\) /, "").split(" ")[19];
+  const file = path.join(config, "sessions", `${process.pid}.json`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  process.on("exit", () => fs.rmSync(file, { force: true }));
+  return (status, waitingFor) => {
+    const now = Date.now();
+    const state = { pid: process.pid, sessionId: session, cwd, procStart: started, kind: "interactive", entrypoint: "cli", status, updatedAt: now, statusUpdatedAt: now, waitingFor };
+    fs.writeFileSync(`${file}.new`, JSON.stringify(state));
+    fs.renameSync(`${file}.new`, file);
+  };
 }
 
 // Le journal existant de la conversation, ou celui que la vraie commande créerait pour ce dossier.

@@ -59,7 +59,7 @@ test("le compte qui se renouvelle bientôt est conseillé, et prend la suite à 
   const best = dialog.getByRole("radio", { name: "Claude Code, Perso, conseillé" });
   await expect(best).toBeChecked();
   await expect(
-    dialog.getByText(/^Conseillé : les 5 heures se renouvellent dans (19|20) min, reste 88 %$/),
+    dialog.getByText(/^Conseillé : sur 5 heures, 88 % seraient perdus dans (19|20) min$/),
   ).toBeVisible();
   await page.waitForTimeout(SHOTS ? 700 : 0);
   await shoot(page, "nouvelle-session");

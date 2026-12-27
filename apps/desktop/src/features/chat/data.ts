@@ -2,7 +2,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { Chat, ChatCommand, ChatItem, ChatReply } from "@/lib/api";
 import { api, onChat } from "@/lib/server";
 import type { Failure } from "@/lib/transport";
-import type { Attachment } from "./images";
+import { idsOf, type Attachment } from "./images";
 import { useQuery } from "@tanstack/react-query";
 
 export interface Outgoing {
@@ -131,7 +131,7 @@ class Reader {
     try {
       await api(this.server, "POST", this.path("/messages"), {
         text,
-        images: images.flatMap((image) => image.id ?? []),
+        ...idsOf(images),
       });
     } catch (failure) {
       this.set({ outgoing: this.value.outgoing.filter((message) => message.id !== id) });
