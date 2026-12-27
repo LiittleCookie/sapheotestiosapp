@@ -1,6 +1,7 @@
 import PhotosUI
 import RelayKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Images jointes au message en cours, au-dessus du champ.
 struct PictureRow: View {
@@ -33,15 +34,47 @@ struct PictureRow: View {
   }
 }
 
-/// Joindre une image : la photothèque, l'appareil photo ou ce qui vient d'être copié.
+/// Fichiers joints au message en cours, au-dessus du champ.
+struct FileRow: View {
+  var files: [Joined]
+  var remove: (Joined.ID) -> Void
+
+  var body: some View {
+    ScrollView(.horizontal) {
+      HStack(spacing: 8) {
+        ForEach(files) { file in
+          HStack(spacing: 6) {
+            if file.saved == nil { ProgressView() } else { Image(systemName: "doc").foregroundStyle(Ink.soft).accessibilityHidden(true) }
+            Text(file.name).font(.footnote).lineLimit(1).truncationMode(.middle).frame(maxWidth: 160)
+              .accessibilityLabel(file.saved == nil ? "\(file.name), envoi en cours" : file.name)
+            Button { remove(file.id) } label: {
+              Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(Ink.soft).frame(width: 32, height: 44).contentShape(.rect)
+            }
+            .buttonStyle(.plain).accessibilityLabel("Retirer \(file.name)")
+          }
+          .padding(.leading, 12)
+          .background(Ink.sunken, in: .capsule)
+          .transition(.scale(scale: 0.8).combined(with: .opacity))
+        }
+      }
+      .padding(.horizontal, 10)
+    }
+    .scrollIndicators(.hidden)
+    .padding(.top, 10)
+  }
+}
+
+/// Joindre une image ou un fichier : la photothèque, l'appareil photo, ce qui vient d'être copié, ou Fichiers.
 struct PictureMenu: View {
   @Environment(AppModel.self) private var model
+  @Environment(ServerStore.self) private var store
   @Environment(\.scenePhase) private var phase
   var conversation: Conversation
   /// Absent : le serveur ne garde pas de demandes.
   var prompts: (() -> Void)?
   @State private var isChoosing = false
   @State private var isShooting = false
+  @State private var isBrowsing = false
   @State private var hasCopied = false
   @State private var chosen: [PhotosPickerItem] = []
 
@@ -56,6 +89,8 @@ struct PictureMenu: View {
         if hasCopied { Button("Coller l’image", systemImage: "doc.on.clipboard") { paste() } }
       }
       .disabled(room <= 0)
+      // Un agent plus ancien ne garde que les images.
+      if store.can("sessions.files") { Button("Choisir des fichiers", systemImage: "doc") { isBrowsing = true } }
     } label: {
       Image(systemName: "plus").font(.body.weight(.semibold)).frame(width: 50, height: 50).contentShape(.circle)
     }
@@ -68,11 +103,21 @@ struct PictureMenu: View {
       // L'une après l'autre : elles gardent l'ordre choisi.
       Task { for item in items { await attach { try await item.loadTransferable(type: Data.self) } } }
     }
+    .fileImporter(isPresented: $isBrowsing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+      guard case .success(let urls) = result else { return }
+      Task { await take(urls) }
+    }
     .fullScreenCover(isPresented: $isShooting) {
       Camera { photo in Task { await attach { try await PictureFile.data(of: photo) } } }.ignoresSafeArea()
     }
     .onChange(of: phase, initial: true) { hasCopied = UIPasteboard.general.hasImages }
     .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in hasCopied = UIPasteboard.general.hasImages }
+  }
+
+  /// Une image garde son chemin, le reste part comme fichier.
+  private func take(_ urls: [URL]) async {
+    for url in urls where Attached.isImage(url.lastPathComponent) { await attach { try await PickedFile.data(at: url) } }
+    await conversation.join(urls.filter { !Attached.isImage($0.lastPathComponent) })
   }
 
   private func paste() {

@@ -40,7 +40,7 @@ nonisolated struct Quota: Codable, Hashable, Sendable, Identifiable {
       let windows = Advisor.reading(usage.accounts.first { $0.accountId == account.id }, nowMs: nowMs)
         .map { Window(minutes: $0.minutes, used: $0.used, resetsAtMs: $0.resetsAtMs) }
       let isAlone = connected.count { $0.tool == account.tool } == 1
-      let name = isAlone ? account.tool.name : account.default ? "Principal" : account.label
+      let name = isAlone ? account.tool.name : account.shownName
       return Quota(id: account.id, name: name, tool: account.tool, windows: windows, advised: advised.contains(account.id))
     }
   }
