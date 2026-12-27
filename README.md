@@ -1,3 +1,5 @@
+<img src="docs/images/logo.svg" width="96" height="96" alt="">
+
 # Merja
 
 Merja est une app Mac qui fait travailler Claude Code, Codex et d'autres outils IA sur votre propre serveur : vous fermez le Mac, le travail continue

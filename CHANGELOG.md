@@ -60,6 +60,8 @@
   / A copy where a program is working can no longer be removed, even if it was started outside Merja.
 - L'agent installé sur un serveur n'est plus jamais remplacé sans accord, installation comprise.
   / The agent installed on a server is never replaced without consent anymore, setup included.
+- Nouveau logo, deux gouttes qui fusionnent : icônes du Mac, de l'iPhone et de l'Apple Watch, et barre de menus.
+  / New logo, two merging drops: icons on Mac, iPhone and Apple Watch, and in the menu bar.
 
 ### Corrigé / Fixed
 

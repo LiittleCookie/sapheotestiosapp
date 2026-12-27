@@ -116,7 +116,10 @@ repliable. Elle est lisible par un non-technicien et laisse le terminal au centr
 Ce qui la distingue de ses références, pour ne pas refaire Linear :
 
 - **Le fil.** Une ligne relie deux points : pleine quand la liaison tient, pointillée quand elle est
-  rompue. Elle structure l'onboarding, devient l'icône de l'app et reste en tête de barre latérale.
+  rompue. Elle structure l'onboarding et reste en tête de barre latérale.
+- **Le logo.** Deux gouttes qui fusionnent, du bleu ciel `#7dd3fc` au bleu `#2563eb`, avec un reflet blanc en haut à
+  gauche. Sur fond blanc pour les icônes, seul ailleurs. Les icônes sombre et teintée de l'iPhone gardent un fond foncé.
+  La forme n'est écrite que dans `scripts/icons.mjs`, qui dessine tout sauf l'icône de la barre de menus (`glyph.rs`).
 - **Un état factuel sous chaque projet** : « actif », « 12 min », « interrompue », tiré de la dernière
   sortie réelle du terminal. Pas de statut deviné comme « l'agent réfléchit ».
 - **Le nom de la session est la tâche en cours**, telle que Claude Code ou Codex l'annonce.

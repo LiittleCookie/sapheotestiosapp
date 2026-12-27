@@ -13,6 +13,7 @@ scripts/build-tmux.sh && scripts/build-agent.sh
 ./target/debug/merja-agent openapi > api/openapi.json   # après tout changement de l'API, puis npm run types
 scripts/test-release.sh               # versions, signature des mises à jour, choix du mode Apple
 node scripts/licenses.mjs             # après tout changement de dépendance, réécrit THIRD-PARTY-LICENSES.txt
+node scripts/icons.mjs                # redessine le logo et les icônes du Mac, de l'iPhone et de la montre
 
 cargo build -p merja-agent -p merja-client --bins --example bridge   # avant les parcours
 cd apps/desktop

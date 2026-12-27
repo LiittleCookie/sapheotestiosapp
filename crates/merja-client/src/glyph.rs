@@ -72,16 +72,15 @@ fn outline(at: Point) -> f32 {
     cover((bubble(at) + LINE).abs() - LINE)
 }
 
-/// Le logo : deux points et le fil qui les relie.
+/// Le logo : deux gouttes qui fusionnent, la forme de `scripts/icons.mjs`, à moins d'un dixième de pixel.
 fn logo() -> Vec<u8> {
-    let mut wire = vec![(11.5, 28.0), (11.5, 22.5)];
-    wire.extend(arc((16.0, 22.5), 4.5, 180.0, 270.0));
-    wire.extend(arc((28.0, 13.5), 4.5, 90.0, 0.0));
-    wire.push((32.5, 8.0));
-    draw(|at| {
-        let ring = circle(at, (32.5, 7.6), 4.2);
-        let line = cover(stroke(at, &wire, LINE)) * (1.0 - cover(ring));
-        line.max(cover(circle(at, (11.5, 28.4), 5.2))).max(cover(ring.abs() - LINE))
+    const SCALE: f32 = 0.23;
+    const NECK: f32 = 22.5;
+    draw(|(x, y)| {
+        let at = ((x - 22.0) / SCALE + 99.75, (y - 18.0) / SCALE + 103.25);
+        let (large, small) = (circle(at, (80.1, 111.9), 45.9), circle(at, (133.9, 80.0), 31.4));
+        let near = (NECK - (large - small).abs()).max(0.0) / NECK;
+        cover((large.min(small) - near * near * NECK / 4.0) * SCALE)
     })
 }
 
@@ -100,7 +99,7 @@ fn typing(beat: u8) -> Vec<u8> {
     })
 }
 
-/// Point d'interrogation découpé dans une bulle pleine : la seule forme pleine, pour qu'elle se voie.
+/// Point d'interrogation découpé dans une bulle pleine : la seule bulle pleine, pour qu'elle se voie.
 fn asking(lean: f32) -> Vec<u8> {
     let mut hook = arc((22.0, 11.6), 4.4, 185.0, 400.0);
     hook.push((22.0, 17.6));
