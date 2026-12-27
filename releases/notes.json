@@ -9,7 +9,7 @@
         "on": ["mac", "iphone"],
         "title": "Des sons discrets",
         "body": "Quand un message part, qu’un agent vous attend, termine ou se bloque. Cinq styles créés pour Merja, ou aucun, dans les réglages.",
-        "open": "settings"
+        "open": "sounds"
       },
       {
         "kind": "new",

@@ -26,6 +26,10 @@ const PLACES: Record<string, (places: Places) => void> = {
     places.show({ kind: "settings" });
     reveal(t.voice.title);
   },
+  sounds: (places) => {
+    places.show({ kind: "settings" });
+    reveal(t.shell.sounds.title);
+  },
   usage: (places) => places.show({ kind: "usage" }),
   pulls: (places) => places.show({ kind: "pulls" }),
   issues: (places) => places.show({ kind: "pulls", tab: "issues" }),

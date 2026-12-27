@@ -45,6 +45,11 @@ test.describe("nouveautés", () => {
     const tried = notes[0]?.items.find((item) => "open" in item && item.on.includes("mac"));
     await dialog.getByRole("button", { name: `Essayer : ${tried?.title}` }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole("button", { name: "Nouveautés" })).toBeHidden();
+    // Certaines nouveautés sont dans les réglages, déjà ouverts : la page défile jusqu'à leur section.
+    const sections: Record<string, string> = { sounds: "Sons" };
+    const section = sections[tried?.open ?? ""];
+    if (section) {
+      await expect(page.getByRole("heading", { name: section, exact: true })).toBeInViewport();
+    } else await expect(page.getByRole("button", { name: "Nouveautés" })).toBeHidden();
   });
 });
