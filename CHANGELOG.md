@@ -14,6 +14,8 @@
   protection files keep their former name.
 - Mac : les serveurs, les réglages et les secrets de l'app précédente sont repris à la première ouverture. À prouver sur un vrai Mac.
   / Mac: the servers, settings and secrets of the former app are taken over at the first launch. Still to be proven on a real Mac.
+- Nouveau logo, deux gouttes qui fusionnent : icônes du Mac, de l'iPhone et de l'Apple Watch, et barre de menus.
+  / New logo, two merging drops: icons on Mac, iPhone and Apple Watch, and in the menu bar.
 
 ### Rupture / Breaking
 

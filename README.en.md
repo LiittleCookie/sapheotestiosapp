@@ -1,3 +1,5 @@
+<img src="docs/images/logo.svg" width="96" height="96" alt="">
+
 # Merja
 
 Merja is a Mac app that runs Claude Code, Codex and other AI tools on your own server: close the Mac and the work goes on
