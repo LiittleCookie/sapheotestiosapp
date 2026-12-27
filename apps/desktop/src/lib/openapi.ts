@@ -36,7 +36,8 @@ export interface paths {
         delete: operations["delete_accounts_id"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change le nom affiché d'un compte. */
+        patch: operations["patch_accounts_id"];
         trace?: never;
     };
     "/v1/accounts/{id}/login": {
@@ -90,6 +91,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revient à la version précédente. Même surveillance qu'une mise à jour, dont il partage le suivi. */
+        post: operations["post_agent_rollback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent/update": {
         parameters: {
             query?: never;
@@ -102,6 +120,23 @@ export interface paths {
         put?: never;
         /** Envoie un nouveau binaire. L'agent redémarre, et revient en arrière si l'essai échoue. */
         post: operations["post_agent_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Version en service, et version précédente à laquelle on peut revenir. */
+        get: operations["get_agent_versions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -745,6 +780,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/color": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Couleur d'un projet, la même sur tous les appareils. `null` l'efface. */
+        put: operations["put_projects_id_color"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/commit": {
         parameters: {
             query?: never;
@@ -897,6 +949,40 @@ export interface paths {
         put?: never;
         /** Publie un avis sur GitHub, au nom du compte connecté. */
         post: operations["post_projects_id_pulls_number_reviews"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/worktrees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tous les dossiers de travail du dépôt, même créés hors de Relay. */
+        get: operations["get_projects_id_worktrees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/worktrees/label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Donne un nom et une note à un dossier de travail. Les deux sont remplacés. */
+        put: operations["put_projects_id_worktrees_label"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1310,6 +1396,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dépose un fichier de tout type (100 Mo au plus) pour un prochain message de la session. */
+        post: operations["post_sessions_id_files"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/images": {
         parameters: {
             query?: never;
@@ -1321,6 +1424,23 @@ export interface paths {
         put?: never;
         /** Dépose une image (PNG, JPEG, GIF ou WebP, 5 Mo au plus) pour un prochain message de la session. */
         post: operations["post_sessions_id_images"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Saisit du texte et des touches dans le terminal, dans l'ordre. Capacité `sessions.input`. */
+        post: operations["post_sessions_id_input"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1431,6 +1551,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Écran du terminal, en texte. Capacité `sessions.screen`. */
+        get: operations["get_sessions_id_screen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/size": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Fixe la taille sous laquelle aucun client ne peut réduire le terminal. Capacité `sessions.size`. */
+        put: operations["put_sessions_id_size"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/stream": {
         parameters: {
             query?: never;
@@ -1534,6 +1688,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/usage/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demande à chaque compte Claude ses limites. La réponse part aussitôt ; un événement d'usage
+         *     annonce l'arrivée des chiffres.
+         */
+        post: operations["post_usage_limits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/voice": {
         parameters: {
             query?: never;
@@ -1618,14 +1792,30 @@ export interface components {
             tool: components["schemas"]["ToolId"];
         };
         AddToQueue: {
+            files?: string[];
             images?: string[];
             /** @description Voir `QueuedMessage::resume`. */
             resume?: boolean;
-            /** @description Peut être vide si une image est jointe. */
+            /** @description Peut être vide si une image ou un fichier est joint. */
             text: string;
         };
         Advice: {
             findings: components["schemas"]["Finding"][];
+        };
+        AgentBuild: {
+            /** @description Empreinte courte du binaire. */
+            build_id: string;
+            version: string;
+        };
+        /** @description Versions de l'agent sur ce serveur. */
+        AgentVersions: {
+            current: components["schemas"]["AgentBuild"];
+            /**
+             * Format: int64
+             * @description Mise en service de la version actuelle. `null` si elle n'a pas été notée.
+             */
+            installed_at_ms?: number | null;
+            previous?: components["schemas"]["AgentBuild"] | null;
         };
         ApprovalChoice: {
             effect: components["schemas"]["ChoiceEffect"];
@@ -1735,6 +1925,11 @@ export interface components {
             revision: number;
             state: components["schemas"]["ChatState"];
         };
+        /**
+         * @description Peut-on lire la conversation de cet agent ?
+         * @enum {string}
+         */
+        ChatAccess: "available" | "pending" | "ambiguous" | "unsupported";
         ChatAgent: {
             /** @description Dernière action, en quelques mots. */
             activity?: string | null;
@@ -1832,6 +2027,11 @@ export interface components {
             at_ms: number;
             content: components["schemas"]["RequestContent"];
             id: string;
+            /**
+             * @description Se règle seulement dans le terminal : à montrer avec un moyen d'y aller, sans bouton de
+             *     réponse.
+             */
+            terminal?: boolean;
         };
         /** @enum {string} */
         ChatState: "ready" | "starting" | "read_only" | "tool_too_old" | "closed" | "interrupted";
@@ -1920,9 +2120,26 @@ export interface components {
             copy?: components["schemas"]["NewCopy"] | null;
             /** @description Dossier de départ. Par défaut, le home. */
             cwd?: string | null;
+            effort?: string | null;
             kind: components["schemas"]["SessionKind"];
+            /**
+             * Format: int32
+             * @description Taille en dessous de laquelle aucun client ne peut réduire le terminal. Capacité
+             *     `sessions.size`.
+             */
+            min_cols?: number | null;
+            /** Format: int32 */
+            min_rows?: number | null;
+            /** @description Modèle, dans les mots de l'outil. Capacité `sessions.model`, comme `effort`. */
+            model?: string | null;
             /** @description Nom affiché. Par défaut, celui de l'outil, numéroté s'il est déjà pris dans ce dossier. */
             name?: string | null;
+            permission_mode?: components["schemas"]["PermissionMode"] | null;
+            /**
+             * @description Première demande, envoyée dès que l'outil est prêt. Refusée pour un terminal. Capacité
+             *     `sessions.prompt` : un agent plus ancien l'ignorerait.
+             */
+            prompt?: string | null;
             /** Format: int32 */
             rows?: number | null;
             /** @description Diriger une équipe. Claude et Codex seulement, avec la capacité `team`. */
@@ -2029,7 +2246,10 @@ export interface components {
             /** @enum {string} */
             type: "resync";
         } | {
+            /** @description Cette session n'existe plus. */
+            gone?: boolean;
             id?: string | null;
+            session?: components["schemas"]["Session"] | null;
             topic: components["schemas"]["Topic"];
             /** @enum {string} */
             type: "changed";
@@ -2227,6 +2447,15 @@ export interface components {
             /** Format: int64 */
             uptime_s?: number | null;
         };
+        InputStep: {
+            text: string;
+            /** @enum {string} */
+            type: "text";
+        } | {
+            key: string;
+            /** @enum {string} */
+            type: "key";
+        };
         /** @enum {string} */
         InstallMethod: "native" | "npm" | "other";
         InstallSkill: {
@@ -2383,6 +2612,22 @@ export interface components {
             waiting: number;
             /** Format: int32 */
             working: number;
+        };
+        /**
+         * @description Agent IA qui tient le terminal en ce moment, quelle que soit la façon dont il a été lancé : par
+         *     Relay, par un autre programme ou à la main dans un shell.
+         */
+        LiveAgent: {
+            /** @description Compte déclaré dans Relay. Absent s'il ne l'est pas, ou si l'outil n'en a pas. */
+            account_id?: string | null;
+            chat: components["schemas"]["ChatAccess"];
+            /** @description Dossier du compte, même s'il n'est pas déclaré dans Relay. */
+            config_dir?: string | null;
+            conversation_id?: string | null;
+            /** @description Nom à afficher. */
+            name: string;
+            /** @description `claude`, `codex`, ou l'identifiant de l'outil dans le catalogue (`vibe`, `gemini`…). */
+            tool: string;
         };
         LiveAsk: {
             /** Format: int64 */
@@ -2563,6 +2808,17 @@ export interface components {
             pending: boolean;
             state: components["schemas"]["PullState"];
         };
+        /** @description Limite hebdomadaire propre à un modèle. */
+        ModelRateLimit: {
+            /** @description Nom du modèle, tel que l'outil l'écrit. */
+            model: string;
+            /** Format: int64 */
+            resets_at_ms?: number | null;
+            /** Format: double */
+            used_percent: number;
+            /** Format: int32 */
+            window_minutes: number;
+        };
         /**
          * @description Ce qui manque au serveur et que seul un administrateur peut ajouter.
          * @enum {string}
@@ -2575,8 +2831,19 @@ export interface components {
             command?: string | null;
             missing: components["schemas"]["Need"][];
         };
-        /** @description Copie de travail : un worktree Git, sur sa propre branche, à partir du dernier commit. */
+        /**
+         * @description Copie de travail : un worktree Git, sur sa propre branche. Sans `fresh` ni `base`, elle part du
+         *     dernier commit du dossier.
+         */
         NewCopy: {
+            /** @description Branche de départ, locale ou `origin/…`. Implique `fresh`. */
+            base?: string | null;
+            /**
+             * @description Branche neuve, partie de `base` ou de la branche principale du dépôt distant, relue juste
+             *     avant. Ce qui porte déjà ce nom est refusé au lieu d'être repris. Capacité
+             *     `projects.copies.base`.
+             */
+            fresh?: boolean;
             /**
              * @description Écrit librement, l'agent en fait un nom de branche. Une branche de ce nom est reprise si elle
              *     existe. Par défaut, `relay-1`, `relay-2` et ainsi de suite.
@@ -2602,6 +2869,11 @@ export interface components {
             /** Format: int64 */
             expires_at_ms: number;
         };
+        /**
+         * @description Ce qu'un outil peut faire sans demander. Chaque outil a ses mots, l'agent les traduit.
+         * @enum {string}
+         */
+        PermissionMode: "default" | "accept_edits" | "auto" | "plan" | "bypass";
         /** @description iPhone du même compte Tailscale, à qui proposer ce serveur. */
         PhoneOffer: {
             /** @description Où l'app iPhone écoute, si elle attend un serveur. */
@@ -2678,11 +2950,17 @@ export interface components {
             project_id: string;
         };
         Project: {
+            /** @description Couleur choisie, `#rrggbb`. Capacité `projects.labels`. */
+            color?: string | null;
             git?: components["schemas"]["GitSummary"] | null;
             /** @description Identifiant stable, dérivé du chemin. */
             id: string;
             name: string;
             path: string;
+        };
+        /** @description `PUT /v1/projects/{id}/color`. */
+        ProjectColor: {
+            color?: string | null;
         };
         ProjectDetail: components["schemas"]["Project"] & {
             files: components["schemas"]["ChangedFile"][];
@@ -2965,6 +3243,8 @@ export interface components {
         QueuedMessage: {
             /** Format: int64 */
             at_ms: number;
+            /** @description Fichiers déposés par `POST /v1/sessions/{id}/files`. */
+            files?: string[];
             id: string;
             /** @description Images déposées par `POST /v1/sessions/{id}/images`, dans l'ordre. */
             images?: string[];
@@ -2985,8 +3265,14 @@ export interface components {
             window_minutes: number;
         };
         RateLimits: {
+            /** @description Limites générales : au plus une par durée. */
             limits: components["schemas"]["RateLimit"][];
-            /** Format: int64 */
+            /** @description Rangées à part : les apps reconnaissent les limites générales à leur durée. */
+            model_limits?: components["schemas"]["ModelRateLimit"][];
+            /**
+             * Format: int64
+             * @description Heure du plus ancien chiffre présent ici.
+             */
             observed_at_ms: number;
             source: components["schemas"]["UsageSource"];
         };
@@ -2999,8 +3285,13 @@ export interface components {
             /** @description Branche gardée : ses commits ne sont pas tous ailleurs, ou Relay ne l'a pas créée. */
             kept_branch?: string | null;
         };
+        /** @description `PATCH /v1/accounts/{id}` : nom affiché d'un compte, celui d'origine compris (capacité `accounts.rename`). */
+        RenameAccount: {
+            label: string;
+        };
         RenameSession: {
-            name: string;
+            /** @description `null` rend à la session son nom et son titre automatiques (capacité `sessions.title`). */
+            name: string | null;
         };
         RequestContent: {
             choices: components["schemas"]["ApprovalChoice"][];
@@ -3115,6 +3406,17 @@ export interface components {
             /** @description Fuseau de l'appareil qui l'a réglée, `Europe/Paris`. */
             timezone: string;
         };
+        /** @description Fichier déposé pour une session, gardé quelques jours. */
+        SavedFile: {
+            id: string;
+            /** @description Nom d'origine, nettoyé : celui que l'outil voit. */
+            name: string;
+            /**
+             * Format: int64
+             * @description En octets.
+             */
+            size: number;
+        };
         /** @description Image déposée pour une session, gardée quelques jours. */
         SavedImage: {
             /** @description À citer dans le message. */
@@ -3129,6 +3431,38 @@ export interface components {
         };
         /** @enum {string} */
         Scope: "user" | "project" | "local" | "plugin";
+        /** @description Écran d'un terminal : `GET /v1/sessions/{id}/screen`. */
+        ScreenText: {
+            /** @description Application plein écran. */
+            alternate: boolean;
+            /** Format: int32 */
+            cols: number;
+            cursor_visible: boolean;
+            /**
+             * Format: int32
+             * @description Compté depuis zéro, à partir de la première ligne de l'écran, historique exclu.
+             */
+            cursor_x: number;
+            /** Format: int32 */
+            cursor_y: number;
+            /**
+             * Format: int32
+             * @description Lignes d'historique placées avant l'écran, au plus celles demandées par `history`.
+             */
+            history: number;
+            /**
+             * Format: int64
+             * @description Avance à chaque sortie du terminal : le même nombre veut dire que rien n'a bougé.
+             */
+            position: number;
+            /** Format: int32 */
+            rows: number;
+            /**
+             * @description Lignes séparées par `\n`, sans les espaces de fin. Avec `colors=true`, elles contiennent les
+             *     séquences de couleur et de style ANSI, et aucune autre.
+             */
+            text: string;
+        };
         /** @description Une phrase trouvée. Les trois morceaux se lisent à la suite ; `matched` est ce qui correspond. */
         SearchHit: {
             after: string;
@@ -3185,9 +3519,11 @@ export interface components {
          *     Erreur `request_pending` (409) tant qu'une demande attend : le texte y répondrait par accident.
          */
         SendMessage: {
+            /** @description Fichiers déposés par `POST /v1/sessions/{id}/files` : leurs chemins suivent le texte. */
+            files?: string[];
             /** @description Images déposées par `POST /v1/sessions/{id}/images`, dans l'ordre. */
             images?: string[];
-            /** @description Peut être vide si une image est jointe. */
+            /** @description Peut être vide si une image ou un fichier est joint. */
             text: string;
         };
         ServerMessage: {
@@ -3229,17 +3565,20 @@ export interface components {
         ServiceMode: "systemd" | "detached";
         Session: {
             account_id?: string | null;
+            agent?: components["schemas"]["LiveAgent"] | null;
             /** @description Sous-agents au travail, et ceux qui viennent de finir. Du plus ancien au plus récent. */
             agents?: components["schemas"]["SessionAgent"][];
             /** @description Outil du catalogue, pour le genre `assistant`. */
             assistant?: string | null;
             /** Format: int32 */
             cols: number;
-            /** @description Identifiant de conversation Claude ou Codex, quand il est connu avec certitude. */
+            /** @description Identifiant de la conversation, quand il est connu avec certitude. */
             conversation_id?: string | null;
             /** Format: int64 */
             created_at_ms: number;
             cwd: string;
+            /** @description Effort de raisonnement, lu de la même façon. */
+            effort?: string | null;
             /** @description Programme au premier plan, d'après tmux. */
             foreground?: string | null;
             id: string;
@@ -3250,7 +3589,10 @@ export interface components {
             lead?: string | null;
             /** @description Le compte a refusé la dernière demande : sa limite d'utilisation est atteinte. */
             limited?: boolean;
+            /** @description Modèle de la dernière réponse d'après l'outil, sinon celui demandé à l'ouverture. */
+            model?: string | null;
             name: string;
+            permission_mode?: components["schemas"]["PermissionMode"] | null;
             /** @description Même dossier dans le dépôt principal, quand la session travaille dans une copie du projet. */
             project_path?: string | null;
             queue_hold?: components["schemas"]["QueueHold"] | null;
@@ -3265,10 +3607,15 @@ export interface components {
             /** @description Peut lancer d'autres agents, chacun dans sa copie du projet. */
             team?: boolean;
             /**
-             * @description Tâche en cours, annoncée par Claude Code ou Codex dans le titre du terminal.
-             *     Absent si l'utilisateur a choisi le nom de la session.
+             * @description Tâche en cours, annoncée dans le titre du terminal. Absent si l'utilisateur a choisi le nom
+             *     de la session, ou si le titre ne dit rien d'utile (nom de la machine, dossier).
              */
             title?: string | null;
+            /**
+             * @description L'outil de cette session a rendu la main : il ne reste que le shell. Toujours faux pour une
+             *     session `shell`.
+             */
+            tool_left?: boolean;
             /**
              * Format: int32
              * @description Clients reliés en ce moment au terminal.
@@ -3276,6 +3623,12 @@ export interface components {
             viewers: number;
             /** @description Une question ou une autorisation attend l'utilisateur. */
             waiting?: boolean;
+            waiting_kind?: components["schemas"]["WaitingKind"] | null;
+            /**
+             * Format: int64
+             * @description Depuis quand.
+             */
+            waiting_since_ms?: number | null;
             /**
              * @description L'outil travaille ou non, d'après lui-même. Absent quand il ne le dit pas : terminal, outil du
              *     catalogue, session que l'agent vient de retrouver.
@@ -3327,6 +3680,17 @@ export interface components {
         };
         SetQueue: {
             paused: boolean;
+        };
+        /**
+         * @description `PUT /v1/sessions/{id}/size` : taille en dessous de laquelle aucun client ne peut réduire le
+         *     terminal. Absente : aucune limite. Sans client, un terminal réduit par un petit écran retrouve de
+         *     lui-même la taille qu'il avait avant.
+         */
+        SetSize: {
+            /** Format: int32 */
+            min_cols?: number | null;
+            /** Format: int32 */
+            min_rows?: number | null;
         };
         SetVoice: {
             /** @description Absente : garder celle déjà enregistrée pour ce même service. */
@@ -3398,6 +3762,13 @@ export interface components {
         };
         /** @enum {string} */
         TaskState: "pending" | "active" | "done";
+        /**
+         * @description Saisie dans un terminal : `POST /v1/sessions/{id}/input`. Tout part dans l'ordre, sans qu'une
+         *     autre saisie de l'agent puisse s'y glisser.
+         */
+        TerminalInput: {
+            steps: components["schemas"]["InputStep"][];
+        };
         TmuxInfo: {
             /** @description Vrai si Relay utilise son propre binaire tmux. */
             bundled: boolean;
@@ -3517,13 +3888,65 @@ export interface components {
         VoiceStatus: {
             voice?: components["schemas"]["Voice"] | null;
         };
+        /**
+         * @description Ce que l'outil attend de l'utilisateur.
+         * @enum {string}
+         */
+        WaitingKind: "question" | "permission" | "startup";
         /** @enum {string} */
         Weekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+        WorkingProcess: {
+            name: string;
+            /** Format: int32 */
+            pid: number;
+        };
         Worktree: {
             branch?: string | null;
             head?: string | null;
             main: boolean;
             path: string;
+        };
+        WorktreeDetail: components["schemas"]["Worktree"] & {
+            /**
+             * Format: int32
+             * @description Fichiers pas encore enregistrés. `null` si Git n'a pas pu le dire.
+             */
+            changes?: number | null;
+            /** Format: int64 */
+            last_activity_ms?: number | null;
+            locked?: boolean;
+            /** @description Son dossier a disparu. */
+            missing?: boolean;
+            name?: string | null;
+            note?: string | null;
+            /** @description Sa branche a été créée par Relay. */
+            ours?: boolean;
+            /** @description Processus dont le dossier courant est dans ce worktree. */
+            processes?: components["schemas"]["WorkingProcess"][];
+            pull?: components["schemas"]["WorktreePull"] | null;
+            /** @description Sessions dont le dossier est dans ce worktree. */
+            sessions?: string[];
+        };
+        /** @description `PUT /v1/projects/{id}/worktrees/label` : remplace les deux, `null` ou vide efface. */
+        WorktreeLabel: {
+            name?: string | null;
+            note?: string | null;
+        };
+        /** @description La pull request la plus récente de la branche, même fusionnée ou fermée. */
+        WorktreePull: {
+            /** Format: int32 */
+            number: number;
+            state: components["schemas"]["WorktreePullState"];
+            title: string;
+            url: string;
+        };
+        /** @enum {string} */
+        WorktreePullState: "open" | "draft" | "merged" | "closed";
+        /** @description `GET /v1/projects/{id}/worktrees` : capacité `projects.worktrees`. */
+        Worktrees: {
+            /** @description Faux si GitHub n'a pas pu être interrogé : un `pull` absent ne prouve alors rien. */
+            pulls_known?: boolean;
+            worktrees: components["schemas"]["WorktreeDetail"][];
         };
     };
     responses: never;
@@ -3595,6 +4018,31 @@ export interface operations {
             };
         };
     };
+    patch_accounts_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameAccount"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Accounts"];
+                };
+            };
+        };
+    };
     post_accounts_id_login: {
         parameters: {
             query?: never;
@@ -3654,6 +4102,25 @@ export interface operations {
             };
         };
     };
+    post_agent_rollback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+        };
+    };
     get_agent_update: {
         parameters: {
             query?: never;
@@ -3695,6 +4162,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+        };
+    };
+    get_agent_versions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersions"];
                 };
             };
         };
@@ -4549,6 +5035,29 @@ export interface operations {
             };
         };
     };
+    put_projects_id_color: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectColor"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     post_projects_id_commit: {
         parameters: {
             query?: {
@@ -4766,6 +5275,53 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReviewPull"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_projects_id_worktrees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Worktrees"];
+                };
+            };
+        };
+    };
+    put_projects_id_worktrees_label: {
+        parameters: {
+            query: {
+                /** @description Dossier de la copie, ou un dossier qu'elle contient. */
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktreeLabel"];
             };
         };
         responses: {
@@ -5507,6 +6063,34 @@ export interface operations {
             };
         };
     };
+    post_sessions_id_files: {
+        parameters: {
+            query: {
+                /** @description Nom d'origine du fichier. L'agent le nettoie avant de s'en servir. */
+                name: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedFile"];
+                };
+            };
+        };
+    };
     post_sessions_id_images: {
         parameters: {
             query?: never;
@@ -5529,6 +6113,29 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SavedImage"];
                 };
+            };
+        };
+    };
+    post_sessions_id_input: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalInput"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -5711,6 +6318,57 @@ export interface operations {
             };
         };
     };
+    get_sessions_id_screen: {
+        parameters: {
+            query?: {
+                /** @description Garder les couleurs et les styles. */
+                colors?: boolean;
+                /** @description Lignes passées à placer avant l'écran, 10 000 au plus. */
+                history?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenText"];
+                };
+            };
+        };
+    };
+    put_sessions_id_size: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSize"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
     get_sessions_id_stream: {
         parameters: {
             query?: {
@@ -5866,6 +6524,23 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Usage"];
                 };
+            };
+        };
+    };
+    post_usage_limits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
