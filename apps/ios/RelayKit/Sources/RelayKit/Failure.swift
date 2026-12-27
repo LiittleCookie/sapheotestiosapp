@@ -87,6 +87,7 @@ public struct Failure: Error, Hashable, Sendable {
     "file_not_found": ("Un fichier joint n’est plus sur le serveur", "Retirez-le, puis joignez-le de nouveau."),
     "session_files_full": ("Cette session garde déjà trop de fichiers", "Ouvrez une nouvelle session pour en joindre d’autres."),
     "upload_interrupted": ("Le fichier n’est pas arrivé en entier", "Vérifiez la liaison, puis joignez-le de nouveau."),
+    "message_left": ("Une demande est apparue pendant l’envoi", "Votre message est resté dans le terminal, sans être envoyé. Ouvrez-le pour l’envoyer ou l’effacer."),
     "terminal_only": ("Cette demande se règle dans le terminal", "Ouvrez le terminal de la session."),
     "conversation_ambiguous": ("Plusieurs conversations peuvent être celle de ce terminal", "Relay ne devine pas. Continuez dans le terminal."),
     "account_exists": ("Ce compte existe déjà", "Choisissez un autre nom, ou un autre dossier."),

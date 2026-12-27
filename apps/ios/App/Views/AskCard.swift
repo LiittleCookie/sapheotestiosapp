@@ -172,7 +172,11 @@ struct AskCard: View {
 
 private struct Approval: View {
   @Environment(\.dynamicTypeSize) private var typeSize
+  @State private var isWhole = false
   var content: RequestContent.Approval
+
+  /// Assez long pour être coupé à huit lignes : ce qui dépasse doit pouvoir se lire avant d'accorder.
+  private func isLong(_ text: String) -> Bool { text.count > 280 || text.split(separator: "\n", omittingEmptySubsequences: false).count > 8 }
 
   var body: some View {
     let tool = content.tool
@@ -181,12 +185,13 @@ private struct Approval: View {
       if let subject = tool.subject {
         HStack(alignment: .top, spacing: 10) {
           Image(systemName: tool.action.symbol).foregroundStyle(Ink.soft).font(.footnote).padding(.top, 2).accessibilityHidden(true)
-          Text(subject).font(.footnote.monospaced()).textSelection(.enabled).lineLimit(8)
+          Text(subject).font(.footnote.monospaced()).textSelection(.enabled).lineLimit(isWhole ? nil : 8)
           Spacer(minLength: 0)
           if let file = tool.files.first, tool.files.count == 1, !typeSize.isAccessibilitySize { Lines(added: file.added, removed: file.removed) }
         }
         .padding(12)
         .background(Ink.sunken, in: .rect(cornerRadius: 14))
+        if isLong(subject), !isWhole { Button("Tout afficher") { withAnimation(.snappy) { isWhole = true } }.font(.footnote.weight(.semibold)) }
       }
       if tool.files.count == 1, let file = tool.files.first, !file.patch.isEmpty { DiffView(patch: file.patch, limit: 6) } else {
         ForEach(tool.files, id: \.path) { FileChangeRow(file: $0) }
