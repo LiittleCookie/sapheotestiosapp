@@ -163,15 +163,17 @@ pub fn known(config: &Config, home: &Path) -> Vec<AccountRef> {
 
 fn named(config: &Config, home: &Path) -> Vec<(AccountRef, String)> {
     let mut accounts = Vec::new();
+    let settings = config.get();
     for tool in TOOLS {
         let config_dir = default_dir(tool, home);
         if config_dir.is_dir() || tools::find(tool, home).is_some() {
             let id = tools::program(tool).to_owned();
-            let label = tools::name(tool).to_owned();
+            let chosen = settings.default_labels.get(&id).cloned();
+            let label = chosen.unwrap_or_else(|| tools::name(tool).to_owned());
             accounts.push((AccountRef { id, tool, config_dir, default: true }, label));
         }
     }
-    for saved in config.get().accounts {
+    for saved in settings.accounts {
         let SavedAccount { id, tool, label, config_dir } = saved;
         accounts.push((AccountRef { id, tool, config_dir, default: false }, label));
     }
@@ -214,22 +216,33 @@ fn belongs_to(tool: ToolId, path: &Path) -> bool {
     markers.iter().any(|marker| path.join(marker).exists())
 }
 
+/// Chemin réel : un lien ou un `/` final ne font pas un autre dossier.
+fn real(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+}
+
 fn detect(home: &Path, known: &[(AccountRef, String)]) -> Vec<DetectedAccount> {
     let entries = |path: &Path| {
         let entries = std::fs::read_dir(path).into_iter().flatten().flatten();
         entries.map(|entry| entry.path()).filter(|path| path.is_dir()).collect::<Vec<_>>()
     };
     let mut detected = Vec::new();
+    let home_real = real(home);
+    let mut seen: Vec<PathBuf> =
+        known.iter().map(|(account, _)| real(&account.config_dir)).collect();
     for (tool, base) in [(ToolId::Claude, ".claude"), (ToolId::Codex, ".codex")] {
         let prefix = format!("{base}-");
         let named = entries(home).into_iter().filter(|path| {
             path.file_name().is_some_and(|name| name.to_string_lossy().starts_with(&prefix))
         });
         for path in named.chain(entries(&home.join(format!("{base}-accounts")))) {
-            let taken = known.iter().any(|(account, _)| account.config_dir == path);
-            if taken || !belongs_to(tool, &path) {
+            let target = real(&path);
+            // `add` refuse un dossier hors du home : il n'est pas proposé.
+            let refused = seen.contains(&target) || !target.starts_with(&home_real);
+            if refused || !belongs_to(tool, &path) {
                 continue;
             }
+            seen.push(target);
             let name = path.file_name().unwrap_or_default().to_string_lossy();
             detected.push(DetectedAccount {
                 tool,
@@ -250,7 +263,7 @@ pub fn add(config: &Config, home: &Path, request: &AddAccount) -> ApiResult<Acco
     let config_dir = match &request.config_dir {
         Some(path) => {
             let path = expand_home(path, home).canonicalize().ok();
-            path.filter(|path| path.starts_with(home) && belongs_to(request.tool, path))
+            path.filter(|path| path.starts_with(real(home)) && belongs_to(request.tool, path))
                 .ok_or_else(|| {
                     ApiError::invalid(
                         "invalid_config_dir",
@@ -273,7 +286,8 @@ pub fn add(config: &Config, home: &Path, request: &AddAccount) -> ApiResult<Acco
             path
         }
     };
-    if known(config, home).iter().any(|account| account.config_dir == config_dir) {
+    let target = real(&config_dir);
+    if known(config, home).iter().any(|account| real(&account.config_dir) == target) {
         return Err(ApiError::conflict("account_exists", "this folder is already an account"));
     }
     let id = path_id(&config_dir);
@@ -283,6 +297,24 @@ pub fn add(config: &Config, home: &Path, request: &AddAccount) -> ApiResult<Acco
         .update(|settings| settings.accounts.push(saved))
         .map_err(|error| ApiError::internal("cannot save the settings", error))?;
     Ok(AccountRef { id, tool: request.tool, config_dir, default: false })
+}
+
+/// Change le nom affiché d'un compte. Ni son dossier ni son identifiant ne bougent.
+pub fn rename(config: &Config, home: &Path, id: &str, label: &str) -> ApiResult<()> {
+    let label = clean_name(label);
+    if label.is_empty() {
+        return Err(ApiError::invalid("invalid_label", "label is empty"));
+    }
+    let account = resolve(config, home, id)?;
+    config
+        .update(|settings| {
+            if account.default {
+                settings.default_labels.insert(account.id.clone(), label);
+            } else if let Some(saved) = settings.accounts.iter_mut().find(|saved| saved.id == id) {
+                saved.label = label;
+            }
+        })
+        .map_err(|error| ApiError::internal("cannot save the settings", error))
 }
 
 /// Oublie un compte. Son dossier et sa connexion restent sur le disque.
@@ -317,6 +349,73 @@ mod tests {
         assert_eq!(parse_codex(true, "Logged in using ChatGPT").state, LoginState::LoggedIn);
         assert_eq!(parse_codex(false, "Not logged in").state, LoginState::LoggedOut);
         assert_eq!(parse_codex(false, "panic").state, LoginState::Unknown);
+    }
+
+    #[test]
+    fn a_folder_already_added_is_never_offered_again_whatever_its_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        // Le home lui-même atteint par un lien.
+        std::fs::create_dir_all(root.join("vrai")).unwrap();
+        let home = root.join("home");
+        std::os::unix::fs::symlink(root.join("vrai"), &home).unwrap();
+        for path in [".claude/projects", ".claude-accounts/pro/projects"] {
+            std::fs::create_dir_all(home.join(path)).unwrap();
+        }
+        std::fs::create_dir_all(root.join("dehors/projects")).unwrap();
+        let link = |to: &str, name: &str| {
+            std::os::unix::fs::symlink(home.join(to), home.join(name)).unwrap();
+        };
+        link(".claude-accounts/pro", ".claude-lien");
+        link(".claude", ".claude-origine");
+        std::os::unix::fs::symlink(root.join("dehors"), home.join(".claude-dehors")).unwrap();
+        let config = Config::load(&Paths::at(&home)).unwrap();
+        let offered = || detect(&home, &named(&config, &home));
+
+        let found = offered();
+        assert_eq!(found.len(), 1, "{found:?}");
+        // La détection suffit à l'ajout : ses champs sont renvoyés tels quels.
+        let request = AddAccount {
+            tool: found[0].tool,
+            label: found[0].label.clone(),
+            config_dir: Some(found[0].config_dir.clone()),
+        };
+        let added = add(&config, &home, &request).unwrap();
+        assert!(offered().is_empty(), "{:?}", offered());
+        let slash =
+            AddAccount { config_dir: Some(format!("{}/", found[0].config_dir)), ..request.clone() };
+        assert!(add(&config, &home, &slash).is_err());
+
+        forget(&config, &added.id).unwrap();
+        assert_eq!(offered(), found);
+    }
+
+    #[test]
+    fn any_account_can_be_renamed() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().canonicalize().unwrap();
+        for path in [".claude/projects", ".claude-pro/projects"] {
+            std::fs::create_dir_all(home.join(path)).unwrap();
+        }
+        let config = Config::load(&Paths::at(&home)).unwrap();
+        let request = AddAccount {
+            tool: ToolId::Claude,
+            label: "pro".into(),
+            config_dir: Some("~/.claude-pro".into()),
+        };
+        let added = add(&config, &home, &request).unwrap();
+        rename(&config, &home, "claude", " Maison\u{7} ").unwrap();
+        rename(&config, &home, &added.id, &"é".repeat(200)).unwrap();
+        for refused in ["", "  ", "\u{1b}\n"] {
+            assert!(rename(&config, &home, "claude", refused).is_err(), "{refused:?}");
+        }
+        assert!(rename(&config, &home, "inconnu", "x").is_err());
+        // Relu du disque.
+        let config = Config::load(&Paths::at(&home)).unwrap();
+        let labels: HashMap<String, String> =
+            named(&config, &home).into_iter().map(|(account, label)| (account.id, label)).collect();
+        assert_eq!(labels["claude"], "Maison");
+        assert_eq!(labels[&added.id], "é".repeat(80));
     }
 
     #[test]
