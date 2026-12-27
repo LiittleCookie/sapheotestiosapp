@@ -8,6 +8,7 @@ import type { Account, Schemas, Session } from "@/lib/api";
 import { client, handle } from "@/lib/server";
 import { setTransport, type Transport } from "@/lib/transport";
 import { AccountLine } from "./AccountLine";
+import { useCan } from "./data";
 import { Banner } from "./Banner";
 import { NewSessionDialog, useLaunch } from "./NewSession";
 import { SwitchAccount } from "./SwitchAccount";
@@ -65,6 +66,7 @@ const session: Session = {
 const sent = vi.fn();
 let served: Schemas["AccountUsage"][] = [];
 let refusal: string | undefined;
+let capabilities: string[] = [];
 
 function serve(entries: Schemas["AccountUsage"][]) {
   served = entries;
@@ -82,6 +84,7 @@ function serve(entries: Schemas["AccountUsage"][]) {
         "/v1/sessions": [session],
         "/v1/tools": [{ id: "claude", installed: true }],
         "/v1/assistants": [],
+        "/v1/health": { capabilities },
       };
       return Promise.resolve(replies[args.path] ?? null);
     },
@@ -93,6 +96,7 @@ const show = (children: React.ReactNode) =>
 
 beforeEach(() => {
   refusal = undefined;
+  capabilities = [];
   act(() => handle({ type: "link", server: "s", status: { state: "online", via: "tunnel" } }));
 });
 afterEach(() => {
@@ -255,4 +259,48 @@ test("un refus s'explique et la fenêtre reste ; une session au travail ne bascu
   await userEvent.click(await screen.findByRole("button", { name: "Continuer avec Perso" }));
   expect(screen.getByText("La session travaille encore")).toBeTruthy();
   expect(sent).not.toHaveBeenCalled();
+});
+
+test("à l'ouverture, les limites sont redemandées si l'agent sait le faire", async () => {
+  serve([usage("pro", 20), usage("perso", 20)]);
+  show(<Opening />);
+  await screen.findByRole("radio", { name: /^Claude Code, Perso/ });
+  expect(sent).not.toHaveBeenCalled();
+  cleanup();
+  client.clear();
+  capabilities = ["usage.limits"];
+  show(<SwitchAccount server="s" session={session} onSwitched={vi.fn()} onClose={vi.fn()} />);
+  await vi.waitFor(() => expect(sent.mock.calls).toEqual([["/v1/usage/limits", undefined]]));
+});
+
+test("les comptes se lisent du plus conseillé au moins conseillé, ce qui reste écrit", async () => {
+  serve([usage("pro", 100), usage("perso", 30)]);
+  show(<Opening />);
+  await screen.findByText("reste 70 %");
+  const offered = screen.getAllByRole("radio", { name: /^Claude Code/ });
+  expect(offered.map((radio) => radio.getAttribute("aria-label"))).toEqual([
+    "Claude Code, Perso, conseillé",
+    "Claude Code, Principal",
+  ]);
+  expect(screen.getByText(/^Limite atteinte, retour (demain )?à \d\d:\d\d$/)).toBeTruthy();
+});
+
+test("une copie part de la branche principale relue, si l'agent sait le faire", async () => {
+  serve([]);
+  for (const known of [[], ["projects.copies.base"]]) {
+    capabilities = known;
+    let launch: ReturnType<typeof useLaunch> | undefined;
+    function Copying() {
+      launch = useLaunch("s", () => undefined);
+      const can = useCan("s");
+      return <p>{can("projects.copies.base") ? "à jour" : "ancien"}</p>;
+    }
+    show(<Copying />);
+    await screen.findByText(known.length ? "à jour" : "ancien");
+    await act(() => launch!.mutateAsync({ kind: "claude", place: "copy", copy: "tarifs" }));
+    cleanup();
+    client.clear();
+  }
+  const copies = sent.mock.calls.map(([, body]) => (body as { copy: object }).copy);
+  expect(copies).toEqual([{ name: "tarifs" }, { name: "tarifs", fresh: true }]);
 });
