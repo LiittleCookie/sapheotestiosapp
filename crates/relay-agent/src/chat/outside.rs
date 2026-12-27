@@ -106,8 +106,9 @@ fn bare(name: &str, heading: &[String]) -> ChatTool {
         action: ToolAction::Other,
         state: ToolState::Running,
         title: heading.first().cloned(),
-        subject: None,
-        output: (heading.len() > 1).then(|| heading[1..].join("\n")),
+        // Ce que toutes les apps montrent avant d'accorder : le texte exact de la demande.
+        subject: (heading.len() > 1).then(|| heading[1..].join("\n")),
+        output: None,
         output_truncated: false,
         duration_ms: None,
         files: Vec::new(),

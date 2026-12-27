@@ -40,7 +40,8 @@ Then:
    to add an SSH key that belongs to Relay.
 2. **Network**: Tailscale when both sides have it, otherwise an SSH tunnel.
 3. **Agent**: every command is shown before you agree. If a setting or a program is missing from the
-   server, the app shows the `sudo` command to run and opens a terminal for it.
+   server, the app shows the `sudo` command to run and opens a terminal for it. If another version of the agent is
+   already there, the app shows both and replaces it only with your consent.
 4. **Security**: the app shows what already protects the server and offers to set up the rest. See
    [Protect the server](#protect-the-server). Optional.
 5. **AI tools**: Claude Code and Codex, installed and signed in from a real terminal. Optional.
@@ -120,8 +121,8 @@ sudo rm /etc/apt/apt.conf.d/60relay-upgrades
 
 ## Chat or terminal
 
-A Claude Code or Codex session has two views, picked at launch and switched at any time with ⌘J. It is the
-same session: what is sent from one side shows on the other.
+A Claude Code, Codex, Mistral Vibe or Gemini CLI session has two views, picked at launch and switched at any time with ⌘J.
+It is the same session: what is sent from one side shows on the other. The choice is kept for each session.
 
 - **Terminal**: the tool as is.
 - **Chat**: messages, steps, changed files and subagents, all expandable. Multiple-choice questions,
@@ -130,6 +131,17 @@ same session: what is sent from one side shows on the other.
 - **Images**: the paperclip, ⌘V or a file dropped on the conversation, ten per message at most. Relay scales them
   down to 2,000 pixels and removes their hidden details, including the location. In the terminal, ⌘V is enough. They
   are erased from the server when you end the session, after seven days at the latest.
+- **Files**: PDF, archive, text or anything else, the same way, ten attachments per message at most and 100 MB per file. They
+  are sent as is and erased like images.
+
+**An agent started by hand**, or by another program, in a Relay terminal is recognized: its name, account and state are shown,
+and the "Conversation" button appears. The terminal stays on screen until you pick the conversation. There you can read the
+whole history, write, interrupt and answer. Changing account and rewinding are only for sessions opened by Relay.
+
+- A request Relay cannot settle from here is shown with "Répondre dans le terminal" (answer in the terminal).
+- The "Conversation" button is greyed out, with the reason, if the tool keeps no readable log, if nothing has been written yet, or
+  if several conversations could be the one in this terminal. Relay does not guess.
+- A terminal without an agent stays a terminal.
 
 ### Dictate a message
 
@@ -191,9 +203,10 @@ in **Réglages** (Settings), where a button also turns one into a [scheduled tas
 Two agents in the same folder write to the same files. The "+" menu of a project offers "Dans une copie ou en équipe…" (in a
 copy or as a team) to avoid that. It takes a Git project with at least one commit.
 
-- **In a copy** ("Dans une copie"). The agent gets its own folder (`git worktree`) and its own branch, from the last commit.
-  Give it a name, "Page de réservation" for example, and the branch is called `page-de-reservation`. The name of an existing
-  branch picks it up again. Without a name, Relay chooses one.
+- **In a copy** ("Dans une copie"). The agent gets its own folder (`git worktree`) and its own branch, from the main branch on
+  GitHub, fetched just before. Give it a name, "Page de réservation" for example, and the branch is called
+  `page-de-reservation`. A name already in use is refused. Without a name, Relay chooses one. With an older agent, the copy
+  starts from the last local commit and picks up a branch of the same name.
 - **As a team** ("En équipe"). The agent in charge starts others, up to six, each in its own copy. It is told when one of
   them is done, reviews its branch, asks for corrections, then brings the work together. Describe the result you want, it
   shares out the work. Its agents show under it in the sidebar: open their conversation and write to them at any time. A
@@ -205,8 +218,8 @@ Copies live in `~/worktrees`, named after the project and the branch. Good to kn
   installs the dependencies again if it needs them;
 - each agent of a team uses your account, like a session you would have opened yourself.
 
-**Remove a copy**: when ending its session, or from the project page. Relay refuses if it holds work that is not committed or
-if a session is open in it. Its branch goes with it only if Relay created it and it has already been merged.
+**Remove a copy**: when ending its session, or from the project page. Relay refuses if it holds work that is not committed, if a
+session is open in it or if another program is working there. Its branch goes with it only if Relay created it and it has already been merged.
 
 Tried with simulated tools; a team of real agents is still to be proven.
 
@@ -388,11 +401,11 @@ In Settings, "Outils IA" (AI tools) also offers tools from other vendors.
 - With their vendor's account: Antigravity, Gemini CLI, Mistral Vibe, Kimi Code, MiniMax Code, Qwen Code, Grok Build, GitHub Copilot, Kiro, Junie, Devin, Amp, Droid and Auggie
 - With the model of your choice: OpenCode, Goose, Cline, Kilo Code, Crush and Pi
 
-Each one is installed with its vendor's official method and opens in a terminal, where it guides you to sign in. Chat and usage are only for Claude Code and Codex. Relay reads neither their conversations nor their accounts.
+Each one is installed with its vendor's official method and opens in a terminal, where it guides you to sign in. Mistral Vibe and Gemini CLI also have the [conversation](#chat-or-terminal), read from their logs. The others stay in the terminal. Usage is only for Claude Code and Codex. Relay does not read these tools' credentials.
 
 Tools distributed through npm get their own Node.js, in `~/.local/share/relay-tools`. Your own Node.js does not change. This folder stays on the server if you remove Relay.
 
-Only the installation and first screen of these tools have been tried. Signing in to a real account has not been checked yet.
+The Mistral Vibe conversation was tried with a real account. The Gemini CLI one was tried only with a simulated tool: Google no longer accepts personal accounts there. For the other tools, only the installation and first screen have been tried.
 
 ## Update the tools
 
@@ -404,17 +417,19 @@ Relay does not update some copies, for example an npm tool you installed yoursel
 
 ## Several accounts
 
-If you have several Claude Code or Codex accounts, add them in Settings, "Outils IA" (AI tools), "Ajouter un compte" (add an account). Each one keeps its own sign-in, settings, skills and MCP servers. The original account is called "Principal" (main).
+If you have several Claude Code or Codex accounts, add them in Settings, "Outils IA" (AI tools), "Ajouter un compte" (add an account). Each one keeps its own sign-in, settings, skills and MCP servers. The original account is called "Principal" (main). An account found in `~/.claude-accounts` or `~/.codex-accounts` is added with "Ajouter" (add). An account's menu lets you rename or forget it: its folder stays on the server.
 
 **Under each session**, a line shows the account in use and its limits: one bar for the 5 hours, one for the 7 days. The percentage is written from 80% up. An empty dashed bar means the tool has not given the figure yet. With a single account, only the bars are shown.
 
-**When opening a session**, Relay preselects an account and says why:
+**When opening a session**, the list shows what each account has left over 5 hours and 7 days, and when it renews. Relay preselects an account and says why:
 
 1. the one whose limit renews soon, if at least 30% is left: that remainder would be lost. "Soon" means within the hour for the 5 hours, within about a day and a half for the 7 days;
 2. otherwise the one with the most room;
 3. if all are at their limit, the one that comes back first.
 
-You can always pick another one.
+An almost empty account comes after the others, even if its other limit renews soon: less than 15% over 5 hours, or less than 10% over 7 days. You can always pick another one.
+
+The limits of Claude accounts are read without an open session. The agent asks Claude Code when this screen opens and after a limit is reached, at most once every five minutes per account. "Inconnu" (unknown) means the tool gave nothing.
 
 **When an account reaches its limit**, a banner offers to continue with another one. The tool closes, then reopens the same conversation under the other account. The message "Continue" is ready, you send it when you want. The same switch is available at any time from the session's menu, if it is not working. Nothing switches on its own.
 
@@ -583,7 +598,8 @@ An app built without an update key contacts nobody and says so in its settings.
 
 To sign and publish an update, see [publish a version](publishing.md#app-updates).
 
-The server's agent is updated from the app and rolls back by itself on failure. Sessions stay open.
+The server's agent is updated from the app and rolls back by itself on failure. Sessions stay open. "Revenir à la version …"
+(go back to version …), in the settings, restores the previous version if the server still has it.
 
 Scheduled tasks, rewind, search, the daily summary, saved requests and issues need an up-to-date agent.
 

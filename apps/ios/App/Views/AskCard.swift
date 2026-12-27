@@ -42,7 +42,7 @@ struct AskCard: View {
         if ask.request.terminal { Asked(questions: body.questions) } else { QuestionForm(questions: body.questions, isSending: isSending) { answer($0, allows: false) } }
       case .unknown: Text("Cette demande vient d’un agent plus récent. Répondez-y dans le terminal, ou mettez Relay à jour.").font(.subheadline)
       }
-      if ask.request.terminal { inTerminal(content) } else if !content.choices.isEmpty { buttons(content) }
+      if ask.request.terminal { inTerminal } else if !content.choices.isEmpty { buttons(content) }
     }
     .padding(18)
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -67,10 +67,9 @@ struct AskCard: View {
 
   private var canSwipe: Bool { !ask.request.terminal && ask.request.content.choices.approval != nil && ask.request.content.choices.refusal != nil }
 
-  /// Rien ne se répond d'ici : ce que l'écran du terminal dit de plus, puis le chemin pour y aller.
-  private func inTerminal(_ content: RequestContent) -> some View {
+  /// Rien ne se répond d'ici : le chemin pour y aller.
+  private var inTerminal: some View {
     VStack(alignment: .leading, spacing: 10) {
-      if case .approval(let body) = content, let output = body.tool.output, !output.isEmpty { Text(output).font(.footnote.monospaced()).lineLimit(12) }
       Text("Cette demande se règle dans le terminal.").font(.footnote).foregroundStyle(Ink.soft)
       Button { model.openTerminal(ask.session.id) } label: { Text("Répondre dans le terminal").frame(maxWidth: .infinity) }
         .prominent().controlSize(.large)
@@ -173,7 +172,11 @@ struct AskCard: View {
 
 private struct Approval: View {
   @Environment(\.dynamicTypeSize) private var typeSize
+  @State private var isWhole = false
   var content: RequestContent.Approval
+
+  /// Assez long pour être coupé à huit lignes : ce qui dépasse doit pouvoir se lire avant d'accorder.
+  private func isLong(_ text: String) -> Bool { text.count > 280 || text.split(separator: "\n", omittingEmptySubsequences: false).count > 8 }
 
   var body: some View {
     let tool = content.tool
@@ -182,12 +185,13 @@ private struct Approval: View {
       if let subject = tool.subject {
         HStack(alignment: .top, spacing: 10) {
           Image(systemName: tool.action.symbol).foregroundStyle(Ink.soft).font(.footnote).padding(.top, 2).accessibilityHidden(true)
-          Text(subject).font(.footnote.monospaced()).textSelection(.enabled).lineLimit(8)
+          Text(subject).font(.footnote.monospaced()).textSelection(.enabled).lineLimit(isWhole ? nil : 8)
           Spacer(minLength: 0)
           if let file = tool.files.first, tool.files.count == 1, !typeSize.isAccessibilitySize { Lines(added: file.added, removed: file.removed) }
         }
         .padding(12)
         .background(Ink.sunken, in: .rect(cornerRadius: 14))
+        if isLong(subject), !isWhole { Button("Tout afficher") { withAnimation(.snappy) { isWhole = true } }.font(.footnote.weight(.semibold)) }
       }
       if tool.files.count == 1, let file = tool.files.first, !file.patch.isEmpty { DiffView(patch: file.patch, limit: 6) } else {
         ForEach(tool.files, id: \.path) { FileChangeRow(file: $0) }

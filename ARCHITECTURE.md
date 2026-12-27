@@ -258,8 +258,9 @@ décharger avant la copie, en l'archivant puis en la désarchivant : le journal 
 
 **Compte conseillé.** Calculé dans l'app (`features/usage/advice.ts`) à partir des limites relevées, jamais
 d'une estimation. D'abord le compte dont une fenêtre se renouvelle dans son dernier cinquième avec au moins
-30 % de reste ; puis celui qui a le plus de marge ; puis ceux qui ont peu de marge, ceux sans relevé, et
-enfin ceux qui sont à leur limite, par heure de retour.
+30 % de reste ; puis celui qui a le plus de marge ; puis ceux qui ont peu de marge (moins de 15 % sur 5 heures ou de
+10 % sur 7 jours), ceux sans relevé, et enfin ceux qui sont à leur limite, par heure de retour. L'iPhone applique la même
+règle (`Advisor.swift`), sur les mêmes exemples de test.
 
 **Ce qui coûte.** Relevé sur 7 jours d'usage réel : 96 % des tokens relus viennent du cache, et chaque
 réponse en relit 207 000 en moyenne. Le cache marche donc déjà ; la taille des conversations est le vrai

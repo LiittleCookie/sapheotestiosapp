@@ -41,7 +41,7 @@ une machine partagée. Les autres tests lisent un faux système par `RELAY_SYSTE
   l'écran la demande d'approbation d'un dossier. Agent lancé hors de Relay : `present.rs` le reconnaît par ses processus,
   `chat/outside.rs`, `reader.rs` et `dialog.rs` le suivent sans hook. `options.rs` : mode, modèle, effort. `advice/` :
   réglages coûteux. `library/` : skills lues dans des dépôts GitHub nus, `catalog.json` les conseille.
-  `assistants/` : outils des autres éditeurs, un `catalog.json` et un logo chacun, terminal seulement.
+  `assistants/` : outils des autres éditeurs, un `catalog.json` et un logo chacun, terminal seulement sauf Vibe et Gemini (chat).
   `handover.rs` et `usage/moves.rs` : conversation continuée sous un autre compte, usage réparti entre eux.
   `usage/survey.rs` : limites Claude sans session. `files.rs` : fichiers joints. `labels.rs` : noms, notes, couleurs.
   `sockets.rs` : ports ouverts, lus dans `/proc` ; `ports.rs` : apps en développement. `security.rs` : protection du serveur, et `security/apply.sh` que l'utilisateur lance avec `sudo`. `github/` : pull requests par `gh`, dont le jeton n'est jamais lu (`gh.js` le remplace dans la démo : jamais le vrai dans un test). `upkeep.rs` : installation et mise à jour des outils, automatique ou non. `aiconfig/health.rs` : état MCP.

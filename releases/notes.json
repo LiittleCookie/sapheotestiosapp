@@ -1,5 +1,69 @@
 [
   {
+    "version": "0.6.0",
+    "date": "2026-12-27",
+    "title": "Le bon compte au bon moment, et la conversation pour tous vos agents",
+    "items": [
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Choisir le bon compte",
+        "body": "À l’ouverture d’une session, voyez ce qu’il reste à chaque compte. Relay conseille celui dont le reste serait bientôt perdu, vous décidez.",
+        "open": "new-session"
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "La conversation de tous vos agents",
+        "body": "Un agent lancé à la main ou par un autre programme se lit et se pilote aussi en conversation."
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Mistral Vibe et Gemini en conversation",
+        "body": "Lisez leurs réponses et écrivez-leur comme à Claude Code ou Codex."
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Joindre tout type de fichier",
+        "body": "PDF, archive ou texte, jusqu’à 100 Mo par fichier."
+      },
+      {
+        "kind": "new",
+        "on": ["iphone"],
+        "title": "Gérer vos comptes",
+        "body": "Dans les réglages, ajoutez un compte trouvé sur le serveur, renommez-le ou oubliez-le.",
+        "open": "settings"
+      },
+      {
+        "kind": "better",
+        "on": ["mac"],
+        "title": "Vos projets actifs en haut",
+        "body": "Les projets où un agent travaille passent en tête de la barre latérale. Les autres se rangent derrière un bouton."
+      },
+      {
+        "kind": "better",
+        "on": ["mac", "iphone"],
+        "title": "Des copies toujours à jour",
+        "body": "Une copie part de la branche principale de GitHub, relue juste avant."
+      },
+      {
+        "kind": "better",
+        "on": ["mac"],
+        "title": "L’agent ne change pas sans vous",
+        "body": "Relay demande avant de remplacer l’agent du serveur, et permet de revenir à la version précédente.",
+        "open": "settings"
+      },
+      {
+        "kind": "fixed",
+        "on": ["mac", "iphone"],
+        "title": "Le terminal reprend sa taille",
+        "body": "Ouvrir une session sur l’iPhone ne la laisse plus rétrécie sur le Mac."
+      }
+    ]
+  },
+  {
     "version": "0.5.0",
     "date": "2026-12-26",
     "title": "Programmez vos agents, revenez en arrière et retrouvez chaque conversation",
