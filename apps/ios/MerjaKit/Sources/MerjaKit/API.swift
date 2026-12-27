@@ -2701,15 +2701,17 @@ public struct PushDevice: Codable, Hashable, Sendable {
   public var preferences: PushPreferences?
   /// Clé AES de 256 bits créée par l'appareil, en base64.
   public var sealKey: String
+  public var sounds: PushSounds?
   /// Jeton qui permet de lancer une activité app fermée.
   public var startToken: String?
 
-  public init(alertToken: String? = nil, bundle: String, environment: PushEnvironment, preferences: PushPreferences? = nil, sealKey: String, startToken: String? = nil) {
+  public init(alertToken: String? = nil, bundle: String, environment: PushEnvironment, preferences: PushPreferences? = nil, sealKey: String, sounds: PushSounds? = nil, startToken: String? = nil) {
     self.alertToken = alertToken
     self.bundle = bundle
     self.environment = environment
     self.preferences = preferences
     self.sealKey = sealKey
+    self.sounds = sounds
     self.startToken = startToken
   }
 
@@ -2719,6 +2721,7 @@ public struct PushDevice: Codable, Hashable, Sendable {
     case environment
     case preferences
     case sealKey = "seal_key"
+    case sounds
     case startToken = "start_token"
   }
 }
@@ -2829,6 +2832,22 @@ public struct PushPreferences: Codable, Hashable, Sendable {
     done = try box.decodeIfPresent(Bool.self, forKey: .done) ?? true
     limits = try box.decodeIfPresent(Bool.self, forKey: .limits) ?? true
     when = try box.decodeIfPresent(PushWhen.self, forKey: .when)
+  }
+}
+
+/// Son de chaque notification : un fichier livré avec l'app, ou `null` pour une notification muette.
+public struct PushSounds: Codable, Hashable, Sendable {
+  /// Une question ou une autorisation attend.
+  public var asks: String?
+  /// Un agent a fini.
+  public var done: String?
+  /// Un compte a atteint sa limite.
+  public var error: String?
+
+  public init(asks: String? = nil, done: String? = nil, error: String? = nil) {
+    self.asks = asks
+    self.done = done
+    self.error = error
   }
 }
 

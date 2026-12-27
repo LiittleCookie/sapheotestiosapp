@@ -365,6 +365,19 @@ has its own. The button is also on the project page, next to a session and in th
 Only apps started by your user, from a project folder, are recognised. A port published by Docker belongs to
 root: it does not appear. Neither does an app served over HTTPS.
 
+## Sounds
+
+Four moments can be heard: your message has left, an agent is waiting for your answer, an agent has finished, an error or a
+limit. **Réglages** (settings), **Sons** (sounds) mutes everything, sets the volume and picks one of six styles. Each moment can
+take the sound of another style, or none. A choice is heard right away.
+
+- One sound only when several sessions change together, the question first.
+- Nothing when the app opens, for a session just opened, or for a sub-agent.
+- A message typed directly in the terminal makes no sound when it leaves.
+- Sounds go on with the window closed, as long as Merja is in the menu bar.
+
+The sounds are made for Merja, by computation: `node scripts/sounds.mjs` rewrites them from `scripts/sounds/recipes.mjs`.
+
 ## In the menu bar
 
 Merja's icon tells what the agents are doing, even with the window closed.

@@ -72,6 +72,18 @@ impl Default for PushPreferences {
     }
 }
 
+/// Son de chaque notification : un fichier livré avec l'app, ou `null` pour une notification muette.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(default)]
+pub struct PushSounds {
+    /// Une question ou une autorisation attend.
+    pub asks: Option<String>,
+    /// Un agent a fini.
+    pub done: Option<String>,
+    /// Un compte a atteint sa limite.
+    pub error: Option<String>,
+}
+
 /// Inscription de l'appareil qui appelle : `PUT /v1/push/device`. Remplace la précédente.
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
 pub struct PushDevice {
@@ -88,6 +100,9 @@ pub struct PushDevice {
     pub start_token: Option<String>,
     #[serde(default)]
     pub preferences: PushPreferences,
+    /// Absent : le son d'iOS, comme avant la capacité `push.sounds`.
+    #[serde(default)]
+    pub sounds: Option<PushSounds>,
 }
 
 impl std::fmt::Debug for PushDevice {

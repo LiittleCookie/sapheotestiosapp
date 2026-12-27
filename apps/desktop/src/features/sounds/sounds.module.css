@@ -1,0 +1,58 @@
+.volume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.volume input {
+  flex: 1;
+  max-width: 280px;
+  accent-color: var(--accent);
+}
+
+.volume output {
+  font-family: inherit;
+  min-width: 5ch;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.styles {
+  container-type: inline-size;
+}
+
+.styles > div {
+  display: flex;
+}
+
+/* Six noms ne tiennent pas sur une ligne : deux rangées de trois. */
+@container (max-width: 620px) {
+  .styles > div {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-radius: 20px;
+  }
+}
+
+.moments {
+  display: grid;
+  padding: 3px 8px 3px 16px;
+  border-radius: var(--radius-l);
+  background: var(--sunken);
+}
+
+.moments > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+
+.moments > li > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.moments > li > div {
+  flex: 0 1 190px;
+}

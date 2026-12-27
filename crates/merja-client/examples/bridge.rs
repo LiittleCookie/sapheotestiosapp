@@ -43,6 +43,8 @@ struct App {
     /// Réponses publiques servies à l'app, copiées pour pouvoir changer.
     pages: PathBuf,
     pulse: Arc<Mutex<Pulse>>,
+    /// Sons joués depuis le début, dans l'ordre.
+    heard: Arc<Mutex<Vec<Value>>>,
 }
 
 type Shared = State<Arc<App>>;
@@ -97,6 +99,8 @@ async fn main() {
     let sender = events.clone();
     let pulse = Arc::new(Mutex::new(Pulse::default()));
     let shown = Arc::clone(&pulse);
+    let heard: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let speaker = Arc::clone(&heard);
     let host = Host {
         data: data.path().join("data"),
         agents: vps::agents(&agents),
@@ -108,6 +112,9 @@ async fn main() {
         // Un navigateur garde sa propre apparence : les parcours la changent eux-mêmes.
         appear: Arc::new(|_| ()),
         pulse: Arc::new(move |pulse| *shown.lock().unwrap() = pulse),
+        play: Arc::new(move |cue| {
+            speaker.lock().unwrap().push(json!({ "name": cue.name, "gain": cue.gain }));
+        }),
     };
     let greeting = json!({
         "url": origin, "target": vps.target(), "home": vps.home, "password": "secret",
@@ -124,6 +131,7 @@ async fn main() {
         agents,
         pages,
         pulse,
+        heard,
     });
     let router = axum::Router::new()
         // Une image jointe au chat passe par ici, en base64.
@@ -132,6 +140,7 @@ async fn main() {
         .route("/terminal", any(terminal))
         .route("/app-update", get(app_update))
         .route("/demo/pulse", get(current_pulse))
+        .route("/demo/sounds", get(sounds_heard))
         .route("/demo/{action}", post(demo))
         .fallback(page)
         .layer(axum::middleware::from_fn_with_state(Arc::clone(&app), guard))
@@ -301,6 +310,11 @@ async fn app_update() -> Json<Value> {
 /// Ce que montrerait l'icône de la barre de menus.
 async fn current_pulse(State(app): Shared) -> Json<Pulse> {
     Json(app.pulse.lock().unwrap().clone())
+}
+
+/// Un navigateur d'essai n'a pas de haut-parleur : ce que le Mac aurait joué.
+async fn sounds_heard(State(app): Shared) -> Json<Vec<Value>> {
+    Json(app.heard.lock().unwrap().clone())
 }
 
 /// Copie les réponses enregistrées de `folder`, un incident y étant toujours récent.

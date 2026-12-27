@@ -47,7 +47,7 @@ use crate::voice::Dictation;
 use crate::{aiconfig, git, github, handover, history, legacy, library, needs, process, team};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CAPABILITIES: [&str; 63] = [
+const CAPABILITIES: [&str; 64] = [
     "sessions",
     "sessions.reopen",
     "sessions.account",
@@ -102,6 +102,7 @@ const CAPABILITIES: [&str; 63] = [
     "live",
     "push",
     "push.when",
+    "push.sounds",
     "agent.update",
     "agent.rollback",
     "voice",

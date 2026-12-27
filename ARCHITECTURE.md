@@ -357,6 +357,12 @@ sous-agents l'occupent (`agents`), même sans lecteur. `merja-client/pulse.rs` e
 barre de menus : une question passe avant un travail, un travail avant une fin. Une liaison perdue n'annonce
 jamais une fin.
 
+**Sons.** `pulse.rs` compare deux lectures d'une session déjà connue et rend le moment le plus pressant : question, erreur,
+fin. Une session menée par une autre reste muette. Le départ d'un message vient de la commande `api`, seul passage de
+l'interface vers l'agent. `sound.rs` attend 150 ms ce qui change en même temps, écarte les rafales et choisit le fichier ; la
+coque le joue avec `NSSound`. Les fichiers de `sounds/` sortent de `scripts/sounds.mjs`, une synthèse sans aléa que la CI
+refait octet par octet. L'iPhone nomme les siens à l'agent (`PushDevice.sounds`), qui les recopie dans l'envoi.
+
 ### 3.9 Bibliothèque de skills
 
 Des dépôts GitHub publics contiennent des skills. L'agent en garde un dépôt nu par source (Git, pas

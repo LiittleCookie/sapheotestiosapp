@@ -50,6 +50,19 @@ export interface Server {
 /** Apparence de l'app : celle du Mac, ou une imposée. */
 export type Appearance = "system" | "light" | "dark";
 
+export type SoundStyle = "felt" | "glass" | "bell" | "synth" | "clockwork" | "hush";
+export type SoundMoment = "sent" | "asks" | "done" | "error";
+export type SoundChoice = SoundStyle | "none";
+
+export interface Sounds {
+  on: boolean;
+  /** De 0 à 100. */
+  volume: number;
+  style: SoundStyle;
+  /** Un moment absent suit le style général. */
+  moments: Partial<Record<SoundMoment, SoundChoice>>;
+}
+
 export interface AppState {
   servers: Server[];
   version: string;
@@ -57,6 +70,7 @@ export interface AppState {
   appearance: Appearance;
   /** Installer les nouvelles versions de l'app sans demander. */
   auto_update: boolean;
+  sounds: Sounds;
   /** Dernière version dont les nouveautés ont été montrées, `null` avant la première. */
   seen_version: string | null;
 }

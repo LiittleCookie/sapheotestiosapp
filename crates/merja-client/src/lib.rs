@@ -20,6 +20,7 @@ pub mod preference;
 pub mod pulse;
 pub mod secrets;
 pub mod services;
+pub mod sound;
 pub mod ssh;
 pub mod store;
 pub mod terminal;

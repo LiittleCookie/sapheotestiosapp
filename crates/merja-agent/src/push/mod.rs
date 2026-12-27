@@ -15,7 +15,7 @@ use std::time::Duration;
 use merja_protocol::live::Live;
 use merja_protocol::push::{
     PushActivity, PushDevice, PushEnvironment, PushKey, PushKeyInfo, PushOutcome, PushPreferences,
-    PushStatus,
+    PushSounds, PushStatus,
 };
 use merja_protocol::system::Event;
 use serde::{Deserialize, Serialize};
@@ -48,6 +48,8 @@ struct Saved {
     alert_token: Option<String>,
     start_token: Option<String>,
     preferences: PushPreferences,
+    #[serde(default)]
+    sounds: Option<PushSounds>,
     #[serde(default)]
     activity: Option<Shown>,
     /// L'utilisateur a retiré la dernière activité : ne pas la lui remettre sous les yeux.
@@ -102,6 +104,12 @@ fn hexadecimal(token: &str) -> bool {
 fn bundle_id(text: &str) -> bool {
     let allowed = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'.' || byte == b'-';
     (3..=155).contains(&text.len()) && text.bytes().all(allowed)
+}
+
+/// Nom d'un fichier de l'app, jamais un chemin.
+fn sound_file(name: &str) -> bool {
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_');
+    (1..=64).contains(&name.len()) && !name.starts_with('.') && name.bytes().all(plain)
 }
 
 impl Push {
@@ -166,9 +174,11 @@ impl Push {
 
     pub fn register(&self, device: &str, request: PushDevice) -> ApiResult<()> {
         let tokens = [&request.alert_token, &request.start_token];
+        let sounds = request.sounds.iter().flat_map(|own| [&own.asks, &own.done, &own.error]);
         if !bundle_id(&request.bundle)
             || seal::key(&request.seal_key).is_none()
             || tokens.into_iter().flatten().any(|token| !hexadecimal(token))
+            || sounds.flatten().any(|name| !sound_file(name))
         {
             return Err(ApiError::invalid("bad_push_device", "malformed registration"));
         }
@@ -188,6 +198,7 @@ impl Push {
                 alert_token: request.alert_token,
                 start_token: request.start_token,
                 preferences: request.preferences,
+                sounds: request.sounds,
                 activity: same.and_then(|before| before.activity),
                 dismissed,
             };
@@ -229,13 +240,11 @@ impl Push {
     pub async fn test(&self, device: &str) -> ApiResult<PushOutcome> {
         let saved = lock(&self.book).devices.get(device).cloned().ok_or_else(unregistered)?;
         let token = saved.alert_token.clone().ok_or_else(unregistered)?;
-        let body = json!({
-            "aps": {
-                "alert": { "title-loc-key": "push.test.title", "loc-key": "push.test.body" },
-                "sound": "default",
-            },
-            "link": device,
+        let mut aps = json!({
+            "alert": { "title-loc-key": "push.test.title", "loc-key": "push.test.body" },
         });
+        ring(&mut aps, saved.sound(&News { note: Note::Asks, silent: false }));
+        let body = json!({ "aps": aps, "link": device });
         let message = saved.message(token, Kind::Alert, 10, now_ms() + ALERT_KEPT_MS, body);
         self.send(device, &message).await;
         lock(&self.tracks).get(device).and_then(|track| track.last.clone()).ok_or_else(unregistered)
@@ -368,7 +377,28 @@ fn words(note: &Note) -> &'static str {
     }
 }
 
+/// Sans son choisi, la clé manque : la notification s'affiche sans bruit.
+fn ring(alert: &mut Value, sound: Option<&str>) {
+    if let Some(sound) = sound {
+        alert["sound"] = json!(sound);
+    }
+}
+
 impl Saved {
+    /// « En cours » ne sonne jamais, quel que soit le choix de l'iPhone.
+    fn sound(&self, News { note, silent }: &News) -> Option<&str> {
+        if *silent || *note == Note::Working {
+            return None;
+        }
+        let Some(own) = &self.sounds else { return Some("default") };
+        match note {
+            Note::Asks => own.asks.as_deref(),
+            Note::Done(_) => own.done.as_deref(),
+            Note::Limited(_) => own.error.as_deref(),
+            Note::Working => None,
+        }
+    }
+
     fn reach(&self, seen_ms: Option<i64>) -> Reach {
         Reach {
             preferences: self.preferences,
@@ -418,9 +448,7 @@ impl Saved {
                 "title": { "loc-key": format!("push.{word}.title") },
                 "body": { "loc-key": format!("push.{word}.body") },
             });
-            if !news.silent {
-                alert["sound"] = json!("default");
-            }
+            ring(&mut alert, self.sound(news));
             alert
         };
         // De quoi écrire la nouvelle sur l'iPhone, avec l'état chiffré.
@@ -484,9 +512,7 @@ impl Saved {
                     "mutable-content": 1,
                     "thread-id": device,
                 });
-                if !news.silent {
-                    aps["sound"] = json!("default");
-                }
+                ring(&mut aps, self.sound(news));
                 if *note == Note::Asks {
                     aps["interruption-level"] = json!("time-sensitive");
                 }
@@ -535,6 +561,7 @@ mod tests {
             alert_token: Some("aa".into()),
             start_token: Some("bb".into()),
             preferences: PushPreferences::default(),
+            sounds: None,
         }
     }
 
@@ -608,6 +635,56 @@ mod tests {
             assert!(text.len() < 4096);
         }
         assert!(push.status("phone").last.unwrap().accepted);
+    }
+
+    #[test]
+    fn each_notification_rings_as_chosen() {
+        let saved = |sounds| {
+            let device = device();
+            Saved {
+                environment: device.environment,
+                bundle: device.bundle,
+                seal_key: device.seal_key,
+                alert_token: device.alert_token,
+                start_token: device.start_token,
+                preferences: device.preferences,
+                sounds,
+                activity: Some(Shown { token: "cc".into(), started_at_ms: 0 }),
+                dismissed: false,
+            }
+        };
+        let heard = |saved: &Saved, note: Note, silent: bool| -> Vec<Value> {
+            let news = News { note, silent };
+            let steps = [
+                Step::Alert(news.clone()),
+                Step::Start(news.clone()),
+                Step::Update { urgent: true, note: Some(news) },
+            ];
+            let sound = |step: &Step| {
+                let body =
+                    saved.compose("phone", step, &asking().live, 0, 1).unwrap().unwrap().body;
+                let aps = &body["aps"];
+                aps.get("sound").or_else(|| aps["alert"].get("sound")).cloned().unwrap_or_default()
+            };
+            steps.iter().map(sound).collect()
+        };
+        let all = |sound: Value| vec![sound; 3];
+        // Un iPhone qui n'a rien choisi garde le son d'iOS.
+        let before = saved(None);
+        assert_eq!(heard(&before, Note::Asks, false), all(json!("default")));
+        assert_eq!(heard(&before, Note::Working, false), all(Value::Null));
+        let chosen = saved(Some(PushSounds {
+            asks: Some("glass-asks.wav".into()),
+            done: None,
+            error: Some("bell-error.wav".into()),
+        }));
+        assert_eq!(heard(&chosen, Note::Asks, false), all(json!("glass-asks.wav")));
+        assert_eq!(heard(&chosen, Note::Limited("a".into()), false), all(json!("bell-error.wav")));
+        assert_eq!(heard(&chosen, Note::Done("a".into()), false), all(Value::Null));
+        assert_eq!(heard(&chosen, Note::Working, false), all(Value::Null));
+        // Une session menée par une autre se montre, sans bruit.
+        assert_eq!(heard(&chosen, Note::Asks, true), all(Value::Null));
+        assert_eq!(heard(&before, Note::Done("a".into()), true), all(Value::Null));
     }
 
     #[tokio::test]
@@ -687,6 +764,8 @@ mod tests {
         assert!(refused(PushDevice { seal_key: "court".into(), ..device() }));
         assert!(refused(PushDevice { alert_token: Some("../x".into()), ..device() }));
         assert!(refused(PushDevice { bundle: "a b".into(), ..device() }));
+        let sounds = PushSounds { done: Some("../x.wav".into()), ..PushSounds::default() };
+        assert!(refused(PushDevice { sounds: Some(sounds), ..device() }));
         let activity =
             || PushActivity { token: Some("cc".into()), started_at_ms: 0, dismissed: false };
         assert!(push.show_activity("phone", activity()).is_err());

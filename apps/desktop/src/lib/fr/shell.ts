@@ -305,6 +305,32 @@ export const shell = {
     removeAction: "Retirer ce serveur…",
   },
 
+  sounds: {
+    title: "Sons",
+    on: "Jouer des sons",
+    onBody: "Un seul son à la fois, une question d’abord. Rien pour un sous-agent.",
+    volume: "Volume",
+    style: "Style des sons",
+    styles: {
+      felt: "Bois feutré",
+      glass: "Verre",
+      bell: "Cloche douce",
+      synth: "Synthé",
+      clockwork: "Mécanique",
+      hush: "Murmure",
+    },
+    moments: {
+      asks: "Un agent attend votre réponse",
+      done: "Un agent a terminé",
+      error: "Erreur ou limite atteinte",
+      sent: "Message envoyé",
+    },
+    soundOf: (moment: string) => `Son : ${moment}`,
+    same: (style: string) => `Style général (${style})`,
+    none: "Aucun son",
+    hear: (moment: string) => `Écouter : ${moment}`,
+  },
+
   update: {
     available: "Nouvelle mise à jour disponible",
     version: (version: string) =>

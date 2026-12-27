@@ -4,6 +4,13 @@
 
 ### Ajouté / Added
 
+- Mac : des sons quand un message part, qu'un agent attend une réponse, termine ou s'arrête sur une erreur. Six styles créés pour
+  Merja, un volume, et un autre son ou aucun pour chaque moment, dans les réglages. Un seul son à la fois, jamais pour un
+  sous-agent.
+  / Mac: sounds when a message leaves, when an agent waits for an answer, finishes or stops on an error. Six styles made for
+  Merja, a volume, and another sound or none for each moment, in the settings. One sound at a time, never for a sub-agent.
+- Agent : chaque iPhone choisit le son de ses notifications (capacité `push.sounds`).
+  / Agent: each iPhone chooses the sound of its notifications (`push.sounds` capability).
 - iPhone : trois modes de notification (Toujours, App ouverte, Jamais), dans les réglages, par un appui long sur l'icône et au
   centre de contrôle. L'autorisation d'iOS est demandée au premier lancement. À prouver sur un vrai appareil.
   / iPhone: three notification modes (always, app open, never), in the settings, by long-pressing the icon and in Control

@@ -8713,6 +8713,17 @@
             "type": "string",
             "description": "Clé AES de 256 bits créée par l'appareil, en base64."
           },
+          "sounds": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PushSounds",
+                "description": "Absent : le son d'iOS, comme avant la capacité `push.sounds`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "start_token": {
             "type": [
               "string",
@@ -8820,6 +8831,36 @@
             "$ref": "#/components/schemas/PushWhen",
             "description": "Capacité `push.when`.",
             "default": "always"
+          }
+        }
+      },
+      "PushSounds": {
+        "type": "object",
+        "description": "Son de chaque notification : un fichier livré avec l'app, ou `null` pour une notification muette.",
+        "properties": {
+          "asks": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Une question ou une autorisation attend.",
+            "default": null
+          },
+          "done": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Un agent a fini.",
+            "default": null
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Un compte a atteint sa limite.",
+            "default": null
           }
         }
       },

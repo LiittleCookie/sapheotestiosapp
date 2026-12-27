@@ -3160,6 +3160,7 @@ export interface components {
             preferences?: components["schemas"]["PushPreferences"];
             /** @description Clé AES de 256 bits créée par l'appareil, en base64. */
             seal_key: string;
+            sounds?: components["schemas"]["PushSounds"] | null;
             /** @description Jeton qui permet de lancer une activité app fermée. */
             start_token?: string | null;
         };
@@ -3217,6 +3218,24 @@ export interface components {
              * @default always
              */
             when: components["schemas"]["PushWhen"];
+        };
+        /** @description Son de chaque notification : un fichier livré avec l'app, ou `null` pour une notification muette. */
+        PushSounds: {
+            /**
+             * @description Une question ou une autorisation attend.
+             * @default null
+             */
+            asks: string | null;
+            /**
+             * @description Un agent a fini.
+             * @default null
+             */
+            done: string | null;
+            /**
+             * @description Un compte a atteint sa limite.
+             * @default null
+             */
+            error: string | null;
         };
         PushStatus: {
             /** @description L'agent connaît le jeton d'une activité affichée par cet appareil. */

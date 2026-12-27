@@ -374,6 +374,19 @@ et dans la recherche.
 Seules les apps lancées par votre utilisateur, depuis un dossier de projet, sont reconnues. Un port publié
 par Docker appartient à root : il n'apparaît pas. Une app en HTTPS non plus.
 
+## Sons
+
+Quatre moments s'entendent : votre message est parti, un agent attend votre réponse, un agent a terminé, une erreur ou une
+limite. **Réglages**, **Sons** coupe tout, règle le volume et choisit l'un des six styles. Chaque moment peut prendre le son
+d'un autre style, ou aucun. Un choix se fait entendre aussitôt.
+
+- Un seul son quand plusieurs sessions changent ensemble, la question d'abord.
+- Rien à l'ouverture de l'app, pour une session qui vient d'être ouverte, ni pour un sous-agent.
+- Un message tapé directement dans le terminal ne fait pas de son au départ.
+- Les sons continuent fenêtre fermée, tant que Merja est dans la barre de menus.
+
+Les sons sont créés pour Merja, par le calcul : `node scripts/sounds.mjs` les réécrit d'après `scripts/sounds/recipes.mjs`.
+
 ## Dans la barre de menus
 
 L'icône de Merja dit ce que font les agents, même fenêtre fermée.
