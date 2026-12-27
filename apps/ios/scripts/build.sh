@@ -37,7 +37,7 @@ if [ "$mode" != montre ]; then
     [ -f "$built/${sound##*/}" ] || { echo "Son absent de l'app : $built/${sound##*/}" >&2; exit 1; }
     count=$((count + 1))
   done
-  [ "$count" -eq 24 ] || { echo "24 sons attendus, $count trouvés" >&2; exit 1; }
+  [ "$count" -eq 20 ] || { echo "20 sons attendus, $count trouvés" >&2; exit 1; }
   echo "Sons embarqués : $count"
 fi
 

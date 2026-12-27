@@ -190,7 +190,7 @@ suivant. Serveur injoignable, le choix est gardé et lui est transmis à la liai
 ## Sons
 
 Quatre moments s'entendent : votre message est parti, un agent attend votre réponse, un agent a terminé, une erreur ou une
-limite. *Réglages → Être prévenu → Sons* coupe tout, règle le volume et choisit l'un des six styles, les mêmes que sur le
+limite. *Réglages → Être prévenu → Sons* coupe tout, règle le volume et choisit l'un des cinq styles, les mêmes que sur le
 [Mac](app.md#sons). Chaque moment peut prendre le son d'un autre style, ou aucun. Un choix se fait entendre aussitôt, et
 chaque moment s'écoute à part, sons coupés compris.
 

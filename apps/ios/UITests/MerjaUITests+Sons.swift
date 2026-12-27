@@ -7,10 +7,10 @@ extension MerjaUITests {
     app.navigationBars.buttons["Réglages"].tap()
     settle()
     openSounds()
-    let glass = app.buttons["sounds.style.glass"]
-    reveal(glass)
-    expect(glass, "le style Verre")
-    glass.tap()
+    let water = app.buttons["sounds.style.water"]
+    reveal(water)
+    expect(water, "le style Goutte")
+    water.tap()
     let hear = app.buttons["sounds.hear.sent"]
     pickSent("Aucun son")
     XCTAssertFalse(hear.isEnabled, "un moment muet ne s’écoute pas")
@@ -19,13 +19,13 @@ extension MerjaUITests {
     app.navigationBars.buttons.element(boundBy: 0).tap()
     settle()
     openSounds()
-    reveal(glass)
-    XCTAssertTrue(glass.isSelected, "le style est gardé")
+    reveal(water)
+    XCTAssertTrue(water.isSelected, "le style est gardé")
     reveal(hear)
     XCTAssertFalse(hear.isEnabled, "le moment muet aussi")
 
     // Les choix restent d'un essai à l'autre.
-    pickSent("Style général (Verre)")
+    pickSent("Style général (Goutte)")
     XCTAssertTrue(hear.isEnabled, "le moment suit de nouveau le style")
     let felt = app.buttons["sounds.style.felt"]
     for _ in 0..<4 where !(felt.exists && felt.isHittable) { app.swipeDown() }

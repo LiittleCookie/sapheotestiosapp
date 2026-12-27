@@ -674,12 +674,15 @@ mod tests {
         assert_eq!(heard(&before, Note::Asks, false), all(json!("default")));
         assert_eq!(heard(&before, Note::Working, false), all(Value::Null));
         let chosen = saved(Some(PushSounds {
-            asks: Some("glass-asks.wav".into()),
+            asks: Some("water-asks.wav".into()),
             done: None,
-            error: Some("bell-error.wav".into()),
+            error: Some("velvet-error.wav".into()),
         }));
-        assert_eq!(heard(&chosen, Note::Asks, false), all(json!("glass-asks.wav")));
-        assert_eq!(heard(&chosen, Note::Limited("a".into()), false), all(json!("bell-error.wav")));
+        assert_eq!(heard(&chosen, Note::Asks, false), all(json!("water-asks.wav")));
+        assert_eq!(
+            heard(&chosen, Note::Limited("a".into()), false),
+            all(json!("velvet-error.wav"))
+        );
         assert_eq!(heard(&chosen, Note::Done("a".into()), false), all(Value::Null));
         assert_eq!(heard(&chosen, Note::Working, false), all(Value::Null));
         // Une session menée par une autre se montre, sans bruit.

@@ -4,10 +4,10 @@
 
 ### Ajouté / Added
 
-- Mac et iPhone : des sons quand un message part, qu'un agent attend une réponse, termine ou s'arrête sur une erreur. Six styles
+- Mac et iPhone : des sons quand un message part, qu'un agent attend une réponse, termine ou s'arrête sur une erreur. Cinq styles
   créés pour Merja, un volume, et un autre son ou aucun pour chaque moment, dans les réglages. Un seul son à la fois, jamais pour
   un sous-agent. Sur l'iPhone, les notifications prennent le son choisi, au volume de la sonnerie. À prouver sur un vrai iPhone.
-  / Mac and iPhone: sounds when a message leaves, when an agent waits for an answer, finishes or stops on an error. Six styles
+  / Mac and iPhone: sounds when a message leaves, when an agent waits for an answer, finishes or stops on an error. Five styles
   made for Merja, a volume, and another sound or none for each moment, in the settings. One sound at a time, never for a
   sub-agent. On the iPhone, notifications take the chosen sound, at ringer volume. Not yet proven on a real iPhone.
 - Agent : chaque iPhone choisit le son de ses notifications (capacité `push.sounds`).

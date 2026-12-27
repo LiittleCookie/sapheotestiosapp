@@ -50,7 +50,7 @@ export interface Server {
 /** Apparence de l'app : celle du Mac, ou une imposée. */
 export type Appearance = "system" | "light" | "dark";
 
-export type SoundStyle = "felt" | "glass" | "bell" | "synth" | "clockwork" | "hush";
+export type SoundStyle = "felt" | "hush" | "water" | "velvet" | "paper";
 export type SoundMoment = "sent" | "asks" | "done" | "error";
 export type SoundChoice = SoundStyle | "none";
 

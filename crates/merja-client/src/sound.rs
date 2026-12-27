@@ -23,11 +23,10 @@ pub enum Moment {
 pub enum Style {
     #[default]
     Felt,
-    Glass,
-    Bell,
-    Synth,
-    Clockwork,
     Hush,
+    Water,
+    Velvet,
+    Paper,
 }
 
 /// Choix d'un moment qui ne suit pas le style général.
@@ -88,11 +87,10 @@ fn file(style: Style, moment: Moment) -> (&'static str, &'static [u8]) {
     }
     match style {
         Style::Felt => of!("felt"),
-        Style::Glass => of!("glass"),
-        Style::Bell => of!("bell"),
-        Style::Synth => of!("synth"),
-        Style::Clockwork => of!("clockwork"),
         Style::Hush => of!("hush"),
+        Style::Water => of!("water"),
+        Style::Velvet => of!("velvet"),
+        Style::Paper => of!("paper"),
     }
 }
 
@@ -144,23 +142,23 @@ mod tests {
     use super::*;
 
     const MOMENTS: [Moment; 4] = [Moment::Sent, Moment::Asks, Moment::Done, Moment::Error];
-    const STYLES: [Style; 6] =
-        [Style::Felt, Style::Glass, Style::Bell, Style::Synth, Style::Clockwork, Style::Hush];
+    const STYLES: [Style; 5] =
+        [Style::Felt, Style::Hush, Style::Water, Style::Velvet, Style::Paper];
 
     #[test]
     fn each_moment_follows_the_style_unless_told_otherwise() {
-        let mut sounds = Sounds { style: Style::Glass, ..Sounds::default() };
-        sounds.moments.insert(Moment::Done, Pick::Style(Style::Bell));
+        let mut sounds = Sounds { style: Style::Water, ..Sounds::default() };
+        sounds.moments.insert(Moment::Done, Pick::Style(Style::Velvet));
         sounds.moments.insert(Moment::Sent, Pick::None);
         let name = |moment| sounds.cue(moment).map(|cue| cue.name);
         assert_eq!(
             MOMENTS.map(name),
-            [None, Some("glass-asks"), Some("bell-done"), Some("glass-error")]
+            [None, Some("water-asks"), Some("velvet-done"), Some("water-error")]
         );
 
         let muted = Sounds { on: false, ..sounds.clone() };
         assert_eq!(MOMENTS.map(|moment| muted.cue(moment)), [None; 4]);
-        assert_eq!(muted.sample(Style::Synth, Moment::Asks).name, "synth-asks");
+        assert_eq!(muted.sample(Style::Paper, Moment::Asks).name, "paper-asks");
         let silent = Sounds { volume: 0, ..sounds };
         assert_eq!(silent.cue(Moment::Asks), None);
     }

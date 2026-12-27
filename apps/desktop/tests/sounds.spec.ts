@@ -26,18 +26,18 @@ test("chaque moment s'entend une fois, selon les réglages", async ({ page, stag
   await expect.poll(heard).toEqual(["felt-sent", "felt-asks", "felt-done"]);
 
   await nav.getByRole("button", { name: "Réglages" }).click();
-  await page.getByRole("radio", { name: "Verre" }).click();
-  await expect.poll(async () => (await heard()).at(-1)).toBe("glass-asks");
+  await page.getByRole("radio", { name: "Goutte" }).click();
+  await expect.poll(async () => (await heard()).at(-1)).toBe("water-asks");
   await page.getByLabel("Son : Message envoyé").selectOption("Aucun son");
-  await page.getByLabel("Son : Un agent a terminé").selectOption("Mécanique");
-  await expect.poll(async () => (await heard()).at(-1)).toBe("clockwork-done");
+  await page.getByLabel("Son : Un agent a terminé").selectOption("Papier");
+  await expect.poll(async () => (await heard()).at(-1)).toBe("paper-done");
   await shoot(page, "sons");
   const before = (await heard()).length;
 
   // Les choix tiennent après une relecture complète.
   await page.reload();
   await nav.getByRole("button", { name: "Réglages" }).click();
-  await expect(page.getByRole("radio", { name: "Verre" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Goutte" })).toBeChecked();
   await expect(page.getByLabel("Son : Message envoyé")).toHaveValue("none");
   expect(await heard()).toHaveLength(before);
 
@@ -47,5 +47,5 @@ test("chaque moment s'entend une fois, selon les réglages", async ({ page, stag
     .click();
   await field.fill("Que reste-t-il à faire sur la facture de ce mois ?");
   await field.press("Enter");
-  await expect.poll(async () => (await heard()).slice(before)).toEqual(["clockwork-done"]);
+  await expect.poll(async () => (await heard()).slice(before)).toEqual(["paper-done"]);
 });

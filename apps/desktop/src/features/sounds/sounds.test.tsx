@@ -35,16 +35,16 @@ afterEach(() => {
 const heard = () => calls.filter(([name]) => name === "sound_play").map(([, hear]) => hear);
 
 test("un style choisi s'enregistre, puis s'entend", async () => {
-  fireEvent.click(await screen.findByRole("radio", { name: "Verre" }));
-  await waitFor(() => expect(heard()).toEqual([{ style: "glass", moment: "asks" }]));
-  expect(calls[0]).toEqual(["sounds", { sounds: { ...sounds, style: "glass" } }]);
+  fireEvent.click(await screen.findByRole("radio", { name: "Goutte" }));
+  await waitFor(() => expect(heard()).toEqual([{ style: "water", moment: "asks" }]));
+  expect(calls[0]).toEqual(["sounds", { sounds: { ...sounds, style: "water" } }]);
 });
 
 test("un moment prend un autre son, aucun, ou revient au style général", async () => {
   const asks = await screen.findByLabelText("Son : Un agent attend votre réponse");
-  fireEvent.change(asks, { target: { value: "bell" } });
-  await waitFor(() => expect(heard()).toEqual([{ style: "bell", moment: "asks" }]));
-  expect(sounds.moments).toEqual({ done: "none", asks: "bell" });
+  fireEvent.change(asks, { target: { value: "velvet" } });
+  await waitFor(() => expect(heard()).toEqual([{ style: "velvet", moment: "asks" }]));
+  expect(sounds.moments).toEqual({ done: "none", asks: "velvet" });
 
   fireEvent.change(asks, { target: { value: "none" } });
   await waitFor(() => expect(sounds.moments).toEqual({ done: "none", asks: "none" }));

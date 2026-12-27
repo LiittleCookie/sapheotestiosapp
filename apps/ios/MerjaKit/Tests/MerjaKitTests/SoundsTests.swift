@@ -24,9 +24,9 @@ import Testing
 
   @Test func chaqueMomentSuitLeStyleSaufChoixContraire() {
     var sounds = SoundSettings()
-    sounds.style = .glass
-    sounds.moments = [.done: .style(.bell), .sent: .silent]
-    #expect(SoundMoment.listed.map { sounds.file(for: $0) } == ["glass-asks.wav", "bell-done.wav", "glass-error.wav", nil])
+    sounds.style = .water
+    sounds.moments = [.done: .style(.velvet), .sent: .silent]
+    #expect(SoundMoment.listed.map { sounds.file(for: $0) } == ["water-asks.wav", "velvet-done.wav", "water-error.wav", nil])
     sounds.on = false
     #expect(SoundMoment.listed.allSatisfy { sounds.file(for: $0) == nil })
     sounds.on = true
@@ -50,18 +50,18 @@ import Testing
     var sounds = SoundSettings()
     sounds.on = false
     sounds.volume = 35
-    sounds.style = .synth
+    sounds.style = .paper
     sounds.moments = [.error: .silent, .asks: .style(.hush)]
     #expect(SoundSettings(data: sounds.data) == sounds)
     let written = try #require(try JSONSerialization.jsonObject(with: sounds.data) as? [String: Any])
-    #expect(written["style"] as? String == "synth")
+    #expect(written["style"] as? String == "paper")
     #expect(written["moments"] as? [String: String] == ["error": "none", "asks": "hush"])
   }
 
   @Test func lAgentRecoitLesNomsEtRienPourUnMomentMuet() {
     var sounds = SoundSettings()
-    sounds.moments = [.done: .silent, .error: .style(.bell)]
-    #expect(sounds.push == PushSounds(asks: "felt-asks.wav", done: nil, error: "bell-error.wav"))
+    sounds.moments = [.done: .silent, .error: .style(.velvet)]
+    #expect(sounds.push == PushSounds(asks: "felt-asks.wav", done: nil, error: "velvet-error.wav"))
     sounds.on = false
     #expect(sounds.push == PushSounds())
     #expect(SoundMoment(note: "ask") == .asks)

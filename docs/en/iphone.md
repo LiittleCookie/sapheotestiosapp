@@ -189,7 +189,7 @@ server is unreachable, the choice is kept and passed on at the next connection.
 ## Sounds
 
 Four moments can be heard: your message has left, an agent is waiting for your answer, an agent has finished, an error or a
-limit. *Réglages → Être prévenu → Sons* (sounds) mutes everything, sets the volume and picks one of six styles, the same as
+limit. *Réglages → Être prévenu → Sons* (sounds) mutes everything, sets the volume and picks one of five styles, the same as
 on the [Mac](app.md#sounds). Each moment can take the sound of another style, or none. A choice is heard right away, and each
 moment can be listened to on its own, even with sounds muted.
 

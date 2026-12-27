@@ -3,16 +3,15 @@ import Foundation
 /// Les sons de l'app, avec les règles du Mac (`sound.rs` et `pulse.rs` de `merja-client`). Les fichiers sont ceux de
 /// `sounds/`, à la racine du dépôt.
 public enum SoundStyle: String, CaseIterable, Sendable {
-  case felt, glass, bell, synth, clockwork, hush
+  case felt, hush, water, velvet, paper
 
   public var label: String {
     switch self {
     case .felt: "Bois feutré"
-    case .glass: "Verre"
-    case .bell: "Cloche douce"
-    case .synth: "Synthé"
-    case .clockwork: "Mécanique"
     case .hush: "Murmure"
+    case .water: "Goutte"
+    case .velvet: "Velours"
+    case .paper: "Papier"
     }
   }
 }

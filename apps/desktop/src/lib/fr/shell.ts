@@ -313,11 +313,10 @@ export const shell = {
     style: "Style des sons",
     styles: {
       felt: "Bois feutré",
-      glass: "Verre",
-      bell: "Cloche douce",
-      synth: "Synthé",
-      clockwork: "Mécanique",
       hush: "Murmure",
+      water: "Goutte",
+      velvet: "Velours",
+      paper: "Papier",
     },
     moments: {
       asks: "Un agent attend votre réponse",

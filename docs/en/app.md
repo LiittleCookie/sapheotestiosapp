@@ -368,7 +368,7 @@ root: it does not appear. Neither does an app served over HTTPS.
 ## Sounds
 
 Four moments can be heard: your message has left, an agent is waiting for your answer, an agent has finished, an error or a
-limit. **Réglages** (settings), **Sons** (sounds) mutes everything, sets the volume and picks one of six styles. Each moment can
+limit. **Réglages** (settings), **Sons** (sounds) mutes everything, sets the volume and picks one of five styles. Each moment can
 take the sound of another style, or none. A choice is heard right away.
 
 - One sound only when several sessions change together, the question first.

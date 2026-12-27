@@ -25,8 +25,8 @@
   display: flex;
 }
 
-/* Six noms ne tiennent pas sur une ligne : deux rangées de trois. */
-@container (max-width: 620px) {
+/* Cinq noms ne tiennent plus sur une ligne : deux rangées. */
+@container (max-width: 460px) {
   .styles > div {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
