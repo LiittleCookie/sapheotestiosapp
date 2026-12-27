@@ -319,7 +319,9 @@ struct Ask: Identifiable, Hashable {
     let reader = api
     let found = await withTaskGroup(of: (String, [WorktreeDetail]?).self) { group in
       for id in wanted { group.addTask { (id, try? await reader.worktrees(id).worktrees) } }
-      return await group.reduce(into: [String: [WorktreeDetail]]()) { $0[$1.0] = $1.1 }
+      var read: [String: [WorktreeDetail]] = [:]
+      for await (id, trees) in group { read[id] = trees }
+      return read
     }
     guard !Task.isCancelled else { return }
     // Un projet illisible garde ses derniers noms connus.
