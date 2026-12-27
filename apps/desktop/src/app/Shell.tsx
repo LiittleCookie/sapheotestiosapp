@@ -310,6 +310,8 @@ export function Shell({
           onReopen={reopen.mutate}
           onSwitch={({ id }) => setSwitching({ id })}
           onAddProject={() => setOverlay("project")}
+          others={layout.others}
+          onOthers={(others) => change((now) => ({ ...now, others }))}
           onHide={() => act("sidebar")}
         />
       )}

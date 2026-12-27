@@ -36,6 +36,8 @@ export interface Layout {
   mode: Mode;
   /** Mode des sessions déjà ouvertes, quand il a été choisi. */
   modes: Record<string, Mode>;
+  /** Autres projets dépliés dans la barre latérale. Absent tant que rien n'a été choisi. */
+  others?: boolean;
 }
 
 const INITIAL: Layout = {
@@ -143,6 +145,26 @@ export function homeOf(
 ): Project | undefined {
   const source = session.project_path ? projectOf(session.project_path, projects) : undefined;
   return source ?? projectOf(session.cwd, projects);
+}
+
+export interface Shelves {
+  /** Une session y est ouverte, copies comprises, ou une app y tourne. */
+  active: Project[];
+  others: Project[];
+}
+
+/**
+ * Sépare les projets qui servent des autres. Chaque liste est alphabétique : une ligne ne change pas
+ * de place chaque fois qu'un agent se met au travail ou s'arrête.
+ */
+export function shelve(projects: Project[], used: (id: string) => boolean): Shelves {
+  const sorted = [...projects].sort((a, b) =>
+    a.name.localeCompare(b.name, "fr", { numeric: true }),
+  );
+  return {
+    active: sorted.filter(({ id }) => used(id)),
+    others: sorted.filter(({ id }) => !used(id)),
+  };
 }
 
 export interface Family {

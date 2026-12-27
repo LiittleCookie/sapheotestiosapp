@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Project, Session } from "@/lib/api";
-import { closeTab, families, homeOf, projectOf, show, stepTab, type Layout } from "./layout";
+import {
+  closeTab,
+  families,
+  homeOf,
+  projectOf,
+  shelve,
+  show,
+  stepTab,
+  type Layout,
+} from "./layout";
 
 const layout = (tabs: string[], id?: string): Layout => ({
   tabs,
@@ -48,6 +57,17 @@ describe("projet d'une session", () => {
     expect(homeOf({ cwd: copy, project_path: null }, projects)).toBeUndefined();
     // Projet retiré de la liste : le dossier de travail décide.
     expect(homeOf({ cwd: "/h/p", project_path: "/ailleurs" }, projects)?.path).toBe("/h/p");
+  });
+});
+
+describe("rangement des projets", () => {
+  const project = (name: string): Project => ({ id: name, name, path: `/h/${name}`, git: null });
+
+  it("sépare ceux qui servent, chaque liste par ordre alphabétique", () => {
+    const projects = ["site 10", "écran", "site 2", "atelier"].map(project);
+    const { active, others } = shelve(projects, (id) => id.startsWith("site"));
+    expect(active.map(({ name }) => name)).toEqual(["site 2", "site 10"]);
+    expect(others.map(({ name }) => name)).toEqual(["atelier", "écran"]);
   });
 });
 
