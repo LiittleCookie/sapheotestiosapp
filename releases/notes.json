@@ -1,5 +1,64 @@
 [
   {
+    "version": "0.7.0",
+    "date": "2026-12-27",
+    "title": "Votre serveur dans la poche, et des sons discrets",
+    "items": [
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Des sons discrets",
+        "body": "Quand un message part, qu’un agent vous attend, termine ou se bloque. Cinq styles créés pour Merja, ou aucun, dans les réglages.",
+        "open": "settings"
+      },
+      {
+        "kind": "new",
+        "on": ["iphone"],
+        "title": "Préparer le serveur sans le Mac",
+        "body": "Installez vos outils, connectez un compte ou GitHub, choisissez des skills et ajoutez un projet depuis l’iPhone.",
+        "open": "settings"
+      },
+      {
+        "kind": "new",
+        "on": ["iphone"],
+        "title": "Mettre à jour l’agent du serveur",
+        "body": "Dans État du serveur, une fois cette version installée. Si la nouvelle ne tient pas, l’ancienne revient seule.",
+        "open": "settings"
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Nommer vos copies de travail",
+        "body": "Donnez un nom et une note à une copie depuis son menu. Ses sessions les reprennent, sur tous vos appareils."
+      },
+      {
+        "kind": "new",
+        "on": ["iphone"],
+        "title": "Choisir quand être prévenu",
+        "body": "Toujours, seulement quand l’app est ouverte, ou jamais. Aussi par un appui long sur l’icône.",
+        "open": "settings"
+      },
+      {
+        "kind": "better",
+        "on": ["iphone"],
+        "title": "Le nouveau logo partout",
+        "body": "Dans l’île, sur l’écran verrouillé, dans les widgets et sur la montre."
+      },
+      {
+        "kind": "better",
+        "on": ["iphone"],
+        "title": "Dicter avec une photo jointe",
+        "body": "Le micro reste à côté des boutons d’envoi."
+      },
+      {
+        "kind": "fixed",
+        "on": ["iphone"],
+        "title": "Une question vous prévient toujours",
+        "body": "Elle sonne même quand l’activité en direct est affichée."
+      }
+    ]
+  },
+  {
     "version": "0.6.0",
     "date": "2026-12-27",
     "title": "Le bon compte au bon moment, et la conversation pour tous vos agents",

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.0, 27/12/2026
+
 ### Ajouté / Added
 
 - Mac et iPhone : des sons quand un message part, qu'un agent attend une réponse, termine ou s'arrête sur une erreur. Cinq styles
