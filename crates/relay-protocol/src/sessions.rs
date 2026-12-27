@@ -234,13 +234,22 @@ impl CreateSession {
     }
 }
 
-/// Copie de travail : un worktree Git, sur sa propre branche, à partir du dernier commit.
+/// Copie de travail : un worktree Git, sur sa propre branche. Sans `fresh` ni `base`, elle part du
+/// dernier commit du dossier.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
 pub struct NewCopy {
     /// Écrit librement, l'agent en fait un nom de branche. Une branche de ce nom est reprise si elle
     /// existe. Par défaut, `relay-1`, `relay-2` et ainsi de suite.
     #[serde(default)]
     pub name: Option<String>,
+    /// Branche neuve, partie de `base` ou de la branche principale du dépôt distant, relue juste
+    /// avant. Ce qui porte déjà ce nom est refusé au lieu d'être repris. Capacité
+    /// `projects.copies.base`.
+    #[serde(default)]
+    pub fresh: bool,
+    /// Branche de départ, locale ou `origin/…`. Implique `fresh`.
+    #[serde(default)]
+    pub base: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

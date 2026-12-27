@@ -11,6 +11,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::run::{self, Output, RunError};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
+const NETWORK: Duration = Duration::from_secs(60);
 
 pub(super) struct Repo {
     dir: PathBuf,
@@ -102,6 +103,45 @@ impl Repo {
         command.args(args).env("PATH", path).env("GIT_EDITOR", "true");
         run::forget_ai_session(&mut command);
         run::capture(&mut command, limit).await
+    }
+
+    /// Lit un dépôt distant. Seul appel d'un dépôt observé qui ouvre le réseau : les identifiants sont
+    /// ceux de l'utilisateur, comme pour un clonage, et rien de ce que le dépôt déclare n'est lancé.
+    pub(super) async fn network(&self, args: &[&str], home: &Path) -> Result<Output, RunError> {
+        let mut command = self.command();
+        command
+            .args(["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"])
+            .args(["-c", "protocol.ext.allow=never", "-c", "core.alternateRefsCommand=true"])
+            .args(["-c", "gc.auto=0", "-c", "maintenance.auto=false"])
+            .args(args);
+        let path = std::env::join_paths(crate::tools::directories(home)).unwrap_or_default();
+        command
+            .env("PATH", path)
+            .env("GIT_ALLOW_PROTOCOL", "https:http:ssh:file:git")
+            // Priment sur `core.sshCommand`, `core.askPass` et `core.gitProxy` du dépôt.
+            .env("GIT_SSH_COMMAND", "ssh -oBatchMode=yes")
+            .env("GIT_ASKPASS", "")
+            .env("GIT_PROXY_COMMAND", "")
+            .env("SSH_ASKPASS_REQUIRE", "never");
+        let helpers = self.credential_helpers().await?;
+        if !helpers.is_empty() {
+            command.env("GIT_CONFIG_COUNT", helpers.len().to_string());
+            for (index, (key, value)) in helpers.iter().enumerate() {
+                command.env(format!("GIT_CONFIG_KEY_{index}"), key);
+                command.env(format!("GIT_CONFIG_VALUE_{index}"), value);
+            }
+        }
+        run::forget_ai_session(&mut command);
+        run::capture(&mut command, NETWORK).await
+    }
+
+    /// Si le dépôt déclare lui-même un assistant d'identification, qui serait lancé : la liste est
+    /// vidée, puis refaite avec ceux de l'utilisateur seuls. Vide sinon.
+    async fn credential_helpers(&self) -> Result<Vec<(String, String)>, RunError> {
+        let pattern = "^credential\\..*helper$";
+        let args = ["config", "--show-scope", "-z", "--get-regexp", pattern];
+        let output = self.run(&args).await?;
+        Ok(parse::credential_helpers(&output.stdout))
     }
 
     /// Git dans ce dossier, sans rien hériter d'un autre dépôt.

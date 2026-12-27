@@ -163,7 +163,10 @@ impl Store {
         let message = prompt(&ticket, note, &random_hex(16).map_err(failed)?);
         let request = CreateSession {
             cwd: Some(folder.to_string_lossy().into_owned()),
-            copy: Some(NewCopy { name: Some(copy_name(number, &ticket.issue.title)) }),
+            copy: Some(NewCopy {
+                name: Some(copy_name(number, &ticket.issue.title)),
+                ..NewCopy::default()
+            }),
             account_id: wanted.account_id,
             ..CreateSession::new(wanted.kind)
         };

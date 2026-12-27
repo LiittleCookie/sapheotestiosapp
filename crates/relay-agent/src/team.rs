@@ -350,7 +350,7 @@ impl<'a> Team<'a> {
             return Err(refuse(format!("Un agent « {name} » existe déjà dans l'équipe.")));
         }
         let request = CreateSession {
-            copy: Some(NewCopy { name: Some(name.clone()) }),
+            copy: Some(NewCopy { name: Some(name.clone()), ..NewCopy::default() }),
             name: Some(name.clone()),
             cwd: Some(self.lead.cwd.clone()),
             account_id: self.lead.account_id.clone().filter(|_| kind == self.lead.kind),
@@ -458,6 +458,7 @@ impl<'a> Team<'a> {
                     "copy_has_changes" => "elle contient du travail non enregistré",
                     "copy_in_use" => "une autre session y est ouverte",
                     "copy_has_commits" => "ses commits ne sont sur aucune branche",
+                    "copy_has_processes" => "des programmes y tournent encore",
                     _ => "Git a refusé de la retirer",
                 };
                 let copy = copy.display();

@@ -9,6 +9,7 @@ pub mod points;
 pub mod review;
 #[cfg(test)]
 mod tests;
+pub mod trees;
 
 use std::path::{Path, PathBuf};
 
@@ -215,6 +216,7 @@ fn project(path: &Path, git: Option<GitSummary>) -> Project {
         name: path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned(),
         path: path.to_string_lossy().into_owned(),
         git,
+        color: None,
     }
 }
 

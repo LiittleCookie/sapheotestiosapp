@@ -24,6 +24,7 @@ use crate::config::Config;
 use crate::error::{ApiError, ApiResult};
 use crate::events::Events;
 use crate::jobs::Jobs;
+use crate::labels::Labels;
 use crate::live::Board;
 use crate::paths::Paths;
 use crate::phones::{self, Phones};
@@ -43,10 +44,10 @@ use crate::upkeep::{self, Busy};
 use crate::usage::UsageIndex;
 use crate::util::{now_ms, path_id, sha256_hex};
 use crate::voice::Dictation;
-use crate::{aiconfig, git, github, handover, history, library, needs, team};
+use crate::{aiconfig, git, github, handover, history, library, needs, process, team};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CAPABILITIES: [&str; 40] = [
+const CAPABILITIES: [&str; 44] = [
     "sessions",
     "sessions.reopen",
     "sessions.account",
@@ -62,6 +63,10 @@ const CAPABILITIES: [&str; 40] = [
     "projects.graph",
     "projects.create",
     "projects.copies",
+    "projects.copies.base",
+    "projects.copies.guard",
+    "projects.worktrees",
+    "projects.labels",
     "projects.commit",
     "pulls",
     "tools",
@@ -124,6 +129,8 @@ pub struct App {
     pub push: Push,
     pub phones: Arc<Phones>,
     pub dictation: Dictation,
+    /// Noms, notes et couleurs choisis.
+    pub labels: Labels,
     pub pulls: github::Store,
     pub issues: github::issues::Store,
     pub service: Service,
@@ -180,6 +187,7 @@ impl App {
             push: Push::load(&paths)?,
             phones: Arc::default(),
             dictation: Dictation::load(&paths)?,
+            labels: Labels::new(&paths),
             pulls: github::Store::default(),
             issues: github::issues::Store::default(),
             queue: Lines::load(&paths, events.clone())?,
@@ -314,8 +322,14 @@ impl App {
             return Ok((self.sessions.create(&request, account, lead).await?, None));
         };
         let folder = self.sessions.folder(request.cwd.as_deref())?;
+        // Le réseau se lit avant le verrou : il ne doit retenir ni commit ni autre copie.
+        let home = &self.paths.home;
+        let start = git::copies::prepare(&folder, &wanted, home).await?;
         let _guard = self.copying.lock().await;
-        let copy = git::copies::add(&folder, wanted.name.as_deref(), &self.paths.home).await?;
+        let copy =
+            git::copies::create(&folder, wanted.name.as_deref(), start.as_ref(), home).await?;
+        // Un dossier repris ne garde pas le nom d'une copie disparue.
+        self.labels.forget(copy.top());
         request.cwd = Some(copy.folder.to_string_lossy().into_owned());
         // Le nom choisi dit déjà ce que la session fait.
         request.name = request.name.or(wanted.name);
@@ -342,9 +356,23 @@ impl App {
         if self.sessions.inside(&folder) {
             return Err(ApiError::conflict("copy_in_use", "a session is open in this copy"));
         }
+        if git::copies::is_copy(project, &folder).await {
+            unoccupied(&folder).await?;
+        }
         let kept = git::copies::remove(project, &folder).await?;
+        self.labels.forget(&folder);
         self.events.changed(Topic::Projects, None);
         Ok(kept)
+    }
+
+    /// Couleurs choisies, ajoutées à ces projets.
+    pub fn paint<'a>(&self, projects: impl IntoIterator<Item = &'a mut Project>) {
+        let colors = self.labels.colors();
+        for project in projects {
+            let path = Path::new(&project.path);
+            let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+            project.color = colors.get(&path).cloned();
+        }
     }
 
     /// Enregistre les fichiers relus d'un projet ou d'une de ses copies.
@@ -493,7 +521,8 @@ impl App {
     }
 
     pub async fn discover(&self) -> Vec<Project> {
-        let found = git::discover(&self.roots()).await;
+        let mut found = git::discover(&self.roots()).await;
+        self.paint(&mut found);
         let paths = found.iter().map(|project| (project.id.clone(), PathBuf::from(&project.path)));
         *self.projects.lock().unwrap_or_else(PoisonError::into_inner) = paths.collect();
         found
@@ -579,5 +608,27 @@ impl App {
             }
             previous = current;
         }
+    }
+}
+
+/// Refuse tant qu'un processus travaille dans ce dossier. Ceux d'une session qui vient de se fermer
+/// ont un court moment pour finir.
+async fn unoccupied(folder: &Path) -> ApiResult<()> {
+    const GRACE: Duration = Duration::from_secs(2);
+    let since = Instant::now();
+    loop {
+        let found = process::inside(folder);
+        if found.is_empty() {
+            return Ok(());
+        }
+        if since.elapsed() >= GRACE {
+            let shown = found.iter().take(5).map(|(pid, name)| format!("{name} ({pid})"));
+            let mut message = shown.collect::<Vec<_>>().join(", ");
+            if found.len() > 5 {
+                message = format!("{message} and {} more", found.len() - 5);
+            }
+            return Err(ApiError::conflict("copy_has_processes", message));
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
 }
