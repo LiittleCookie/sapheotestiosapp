@@ -29,6 +29,7 @@ import Testing
     case _ where name.hasPrefix("live"): Live.self
     case _ where name.hasPrefix("chat-"): Chat.self
     case _ where name.hasPrefix("project-"): ProjectDetail.self
+    case _ where name.hasPrefix("worktrees-"): Worktrees.self
     case _ where name.hasPrefix("graph-"): Graph.self
     case _ where name.hasPrefix("branches-"): [Branch].self
     case _ where name.hasPrefix("pull-"): PullDetail.self

@@ -123,6 +123,8 @@ merja http://merja/v1/sessions -d '{"kind": "claude", "cwd": "~/projets/site", "
 - `GET /v1/projects/{id}/worktrees` lists every Git worktree, even those created elsewhere: branch, pull request, last activity, open
   sessions. `pulls_known: false`: GitHub did not answer, a missing pull request proves nothing.
 - `PUT …/worktrees/label?path=`: `{"name", "note"}`. `PUT /v1/projects/{id}/color`: `{"color"}`. `null` clears.
+  The name and the note are replaced together: send back the one you are not changing. The apps show this name and follow the
+  `projects` event.
 - Removing a copy is refused while a program works in it, even one started outside Merja (`copy_has_processes`).
 
 ## Accounts and limits

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Ajouté / Added
+
+- Mac et iPhone : donner un nom et une note à une copie de travail, ou au dossier principal, depuis son menu. Le nom remplace la
+  branche ou le dossier sur sa ligne, ses sessions et ses apps en développement, suit un changement fait ailleurs, et
+  « Revenir au nom automatique » l'efface en gardant la note. Agent 0.6.0 ou plus récent.
+  / Mac and iPhone: give a name and a note to a working copy, or to the main folder, from its menu. The name replaces the branch or
+  the folder on its row, its sessions and its apps in development, follows a change made elsewhere, and "Revenir au nom
+  automatique" clears it while keeping the note. Agent 0.6.0 or later.
+
+### Changé / Changed
+
+- Agent : l'activité en direct de l'iPhone et la montre portent le nom choisi du worktree à la place de son dossier.
+  / Agent: the iPhone's live activity and the watch carry the chosen name of the worktree instead of its folder.
+- Mac : « Retirer la copie » est dans le menu de la copie, avec « Nom et note ».
+  / Mac: "Retirer la copie" (remove the copy) is in the copy's menu, with "Nom et note" (name and note).
+
 ## 0.6.0, 27/12/2026
 
 ### Ajouté / Added

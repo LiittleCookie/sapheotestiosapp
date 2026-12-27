@@ -331,12 +331,14 @@ impl Push {
     }
 }
 
-/// Attend un changement des sessions ou d'un fil.
+/// Attend un changement des sessions, d'un fil, ou du nom d'un dossier de travail.
 async fn moved(events: &mut tokio::sync::broadcast::Receiver<Event>) {
     use merja_protocol::system::Topic;
     loop {
         match events.recv().await {
-            Ok(Event::Changed { topic: Topic::Sessions | Topic::Chat, .. })
+            Ok(Event::Changed {
+                topic: Topic::Sessions | Topic::Chat | Topic::Projects, ..
+            })
             | Err(RecvError::Lagged(_)) => return,
             Ok(_) => {}
             Err(RecvError::Closed) => return std::future::pending().await,

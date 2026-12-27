@@ -1,0 +1,42 @@
+{
+ "worktrees": [
+  {
+   "path": "/home/demo/projets/atelier-velo",
+   "branch": "reservation-en-ligne",
+   "head": "4191151",
+   "main": true,
+   "ours": false,
+   "locked": false,
+   "missing": false,
+   "name": null,
+   "note": null,
+   "pull": null,
+   "changes": 3,
+   "last_activity_ms": 1798156054893,
+   "sessions": [
+    "demo-1",
+    "demo-3"
+   ],
+   "processes": []
+  },
+  {
+   "path": "/home/demo/copies/entretien-hiver",
+   "branch": "entretien-hiver",
+   "head": "ab8cee9",
+   "main": false,
+   "ours": false,
+   "locked": false,
+   "missing": false,
+   "name": null,
+   "note": null,
+   "pull": null,
+   "changes": 0,
+   "last_activity_ms": 1798156053707,
+   "sessions": [
+    "demo-2"
+   ],
+   "processes": []
+  }
+ ],
+ "pulls_known": false
+}

@@ -1842,7 +1842,7 @@ public struct LiveLine: Codable, Hashable, Sendable {
   /// Sous-agents au travail.
   public var agents: Int
   public var assistant: String?
-  /// Nom du dossier de travail.
+  /// Nom choisi du worktree, sinon celui du dossier de travail.
   public var folder: String?
   public var kind: SessionKind
   public var mood: LiveMood
@@ -4462,6 +4462,16 @@ public enum Weekday: String, Codable, Hashable, Sendable, CaseIterable {
   }
 }
 
+public struct WorkingProcess: Codable, Hashable, Sendable {
+  public var name: String
+  public var pid: Int
+
+  public init(name: String, pid: Int) {
+    self.name = name
+    self.pid = pid
+  }
+}
+
 public struct Worktree: Codable, Hashable, Sendable {
   public var branch: String?
   public var head: String?
@@ -4473,5 +4483,141 @@ public struct Worktree: Codable, Hashable, Sendable {
     self.head = head
     self.main = main
     self.path = path
+  }
+}
+
+public struct WorktreeDetail: Codable, Hashable, Sendable {
+  public var branch: String?
+  public var head: String?
+  public var main: Bool
+  public var path: String
+  /// Fichiers pas encore enregistrés. `null` si Git n'a pas pu le dire.
+  public var changes: Int?
+  public var lastActivityMs: Int?
+  public var locked: Bool
+  /// Son dossier a disparu.
+  public var missing: Bool
+  public var name: String?
+  public var note: String?
+  /// Sa branche a été créée par Merja.
+  public var ours: Bool
+  /// Processus dont le dossier courant est dans ce worktree.
+  public var processes: [WorkingProcess]
+  public var pull: WorktreePull?
+  /// Sessions dont le dossier est dans ce worktree.
+  public var sessions: [String]
+
+  public init(branch: String? = nil, head: String? = nil, main: Bool, path: String, changes: Int? = nil, lastActivityMs: Int? = nil, locked: Bool = false, missing: Bool = false, name: String? = nil, note: String? = nil, ours: Bool = false, processes: [WorkingProcess] = [], pull: WorktreePull? = nil, sessions: [String] = []) {
+    self.branch = branch
+    self.head = head
+    self.main = main
+    self.path = path
+    self.changes = changes
+    self.lastActivityMs = lastActivityMs
+    self.locked = locked
+    self.missing = missing
+    self.name = name
+    self.note = note
+    self.ours = ours
+    self.processes = processes
+    self.pull = pull
+    self.sessions = sessions
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case branch
+    case head
+    case main
+    case path
+    case changes
+    case lastActivityMs = "last_activity_ms"
+    case locked
+    case missing
+    case name
+    case note
+    case ours
+    case processes
+    case pull
+    case sessions
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    branch = try box.decodeIfPresent(String.self, forKey: .branch)
+    head = try box.decodeIfPresent(String.self, forKey: .head)
+    main = try box.decode(Bool.self, forKey: .main)
+    path = try box.decode(String.self, forKey: .path)
+    changes = try box.decodeIfPresent(Int.self, forKey: .changes)
+    lastActivityMs = try box.decodeIfPresent(Int.self, forKey: .lastActivityMs)
+    locked = try box.decodeIfPresent(Bool.self, forKey: .locked) ?? false
+    missing = try box.decodeIfPresent(Bool.self, forKey: .missing) ?? false
+    name = try box.decodeIfPresent(String.self, forKey: .name)
+    note = try box.decodeIfPresent(String.self, forKey: .note)
+    ours = try box.decodeIfPresent(Bool.self, forKey: .ours) ?? false
+    processes = try box.decodeIfPresent([WorkingProcess].self, forKey: .processes) ?? []
+    pull = try box.decodeIfPresent(WorktreePull.self, forKey: .pull)
+    sessions = try box.decodeIfPresent([String].self, forKey: .sessions) ?? []
+  }
+}
+
+/// `PUT /v1/projects/{id}/worktrees/label` : remplace les deux, `null` ou vide efface.
+public struct WorktreeLabel: Codable, Hashable, Sendable {
+  public var name: String?
+  public var note: String?
+
+  public init(name: String? = nil, note: String? = nil) {
+    self.name = name
+    self.note = note
+  }
+}
+
+/// La pull request la plus récente de la branche, même fusionnée ou fermée.
+public struct WorktreePull: Codable, Hashable, Sendable {
+  public var number: Int
+  public var state: WorktreePullState
+  public var title: String
+  public var url: String
+
+  public init(number: Int, state: WorktreePullState, title: String, url: String) {
+    self.number = number
+    self.state = state
+    self.title = title
+    self.url = url
+  }
+}
+
+public enum WorktreePullState: String, Codable, Hashable, Sendable, CaseIterable {
+  case open
+  case draft
+  case merged
+  case closed
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+/// `GET /v1/projects/{id}/worktrees` : capacité `projects.worktrees`.
+public struct Worktrees: Codable, Hashable, Sendable {
+  /// Faux si GitHub n'a pas pu être interrogé : un `pull` absent ne prouve alors rien.
+  public var pullsKnown: Bool
+  public var worktrees: [WorktreeDetail]
+
+  public init(pullsKnown: Bool = false, worktrees: [WorktreeDetail]) {
+    self.pullsKnown = pullsKnown
+    self.worktrees = worktrees
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case pullsKnown = "pulls_known"
+    case worktrees
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    pullsKnown = try box.decodeIfPresent(Bool.self, forKey: .pullsKnown) ?? false
+    worktrees = try box.decode([WorktreeDetail].self, forKey: .worktrees)
   }
 }

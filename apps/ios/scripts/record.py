@@ -122,7 +122,7 @@ def clean(value):
 
 
 # Les réponses qui peuvent s'ajouter sans réenregistrer le reste.
-RECENT = ("routines", "prompts", "points", "point", "search", "digest", "issues", "issue")
+RECENT = ("worktrees", "routines", "prompts", "points", "point", "search", "digest", "issues", "issue")
 
 
 def features(agent, opened, projects):
@@ -259,6 +259,12 @@ def main():
     ids = {value: f"demo-{index}" for index, value in enumerate(opened.values(), 1)}
 
     save("sessions", agent("GET", "/v1/sessions"))
+    for project in projects:
+        found = agent("GET", f"/v1/projects/{project['id']}/worktrees")
+        # Les processus du faux serveur ne disent rien à l'app.
+        for one in found["worktrees"]:
+            one["processes"] = []
+        save(f"worktrees-{project['name']}", found)
     save("live", agent("GET", "/v1/live"))
     for name, session in opened.items():
         kind = next(entry for entry in names if entry[1] == name)

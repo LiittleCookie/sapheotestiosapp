@@ -40,6 +40,20 @@ export const removeCopy = (server: string, project: string, path: string) =>
     `/v1/projects/${project}/copies?path=${encodeURIComponent(path)}`,
   );
 
+/** Donne un nom et une note à un dossier de travail. L'agent remplace les deux : `null` efface. */
+export const setLabel = (
+  server: string,
+  project: string,
+  path: string,
+  label: Schemas["WorktreeLabel"],
+) =>
+  api<null>(
+    server,
+    "PUT",
+    `/v1/projects/${project}/worktrees/label?path=${encodeURIComponent(path)}`,
+    label,
+  );
+
 export const useBranches = (server: string, id: string) =>
   useApi<Schemas["Branch"][]>(server, "projects", `/v1/projects/${id}/branches`);
 
@@ -53,11 +67,18 @@ export function syncText(branch: Pick<Schemas["Branch"], "upstream" | "ahead" | 
   return parts.join(", ") || text.upToDate;
 }
 
-export function BranchName({ git }: { git: Schemas["GitSummary"] }) {
+/** `name` : celui que l'utilisateur a choisi pour ce dossier de travail. */
+export function BranchName({
+  git,
+  name,
+}: {
+  git: Schemas["GitSummary"];
+  name: string | undefined;
+}) {
   return (
     <span className={css.branch}>
       <GitBranch size={15} aria-hidden="true" />
-      <span className={css.main}>{git.branch ?? text.detached}</span>
+      <span className={css.main}>{name ?? git.branch ?? text.detached}</span>
     </span>
   );
 }

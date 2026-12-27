@@ -17,6 +17,7 @@ import { Command, defaultFilter } from "cmdk";
 import { useState } from "react";
 import { PortIcon } from "@/features/ports/PortButton";
 import { placeOf, type Apps } from "@/features/ports/ports";
+import { useNames } from "@/features/projects/trees";
 import { FOUND, Results } from "@/features/search/Results";
 import { useSearch, type Found } from "@/features/search/search";
 import { KindIcon } from "@/features/tools/icons";
@@ -76,6 +77,12 @@ export function Palette({
   const searches = can("search");
   const [typed, setTyped] = useState("");
   const search = useSearch(server, typed, searches);
+  const names = useNames(
+    server,
+    search.data?.conversations.map(
+      ({ folder, project_path }) => homeOf({ cwd: folder ?? "", project_path }, projects)?.id,
+    ),
+  );
   const run = (action: () => void) => () => {
     onClose();
     action();
@@ -105,13 +112,16 @@ export function Palette({
                       keywords={[
                         labelOf(session),
                         session.name,
+                        names.session(session) ?? "",
                         homeOf(session, projects)?.name ?? "",
                       ]}
                       onSelect={run(() => onShow({ kind: "session", id: session.id }))}
                     >
                       <KindIcon of={session} />
                       <span className={css.name}>{labelOf(session)}</span>
-                      <span className={css.meta}>{homeOf(session, projects)?.name}</span>
+                      <span className={css.meta}>
+                        {names.session(session) ?? homeOf(session, projects)?.name}
+                      </span>
                     </Command.Item>
                   ))}
                 </Command.Group>
@@ -248,6 +258,7 @@ export function Palette({
               <Results
                 search={search}
                 projects={projects}
+                names={names}
                 onSelect={(found) => run(() => onConversation(found))()}
               />
             </Command.List>

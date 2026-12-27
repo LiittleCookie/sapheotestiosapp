@@ -74,11 +74,20 @@ struct ProjectView: View {
   @State private var branches: [Branch]?
   @State private var visit: SiteVisit?
   @State private var removing: Worktree?
+  @State private var labelling: Labelling?
+
+  /// La copie dont on écrit le nom et la note.
+  private struct Labelling: Identifiable {
+    var path: String
+    var automatic: String
+    var opened: WorktreeLabel
+    var id: String { path }
+  }
 
   var body: some View {
     List {
       Loaded(value: detail, failure: failure, retry: read) { project in
-        if let git = project.git { Section { GitState(git: git).rowCard() } }
+        if let git = project.git { Section { GitState(git: git, name: store.worktrees.main(project.id)?.name).rowCard() } }
         let sites = store.sites.filter { $0.projectId == project.id }
         if !sites.isEmpty {
           Section {
@@ -109,12 +118,20 @@ struct ProjectView: View {
         if let local = branches?.filter({ !$0.remote }), local.count > 1 {
           Section { ForEach(local, id: \.name) { BranchRow(branch: $0).rowCard() } } header: { SectionTitle("Branches", count: local.count) }
         }
-        if project.worktrees.count > 1 {
+        // Une copie seule se montre si elle porte un nom ou une note : c'est ici qu'ils se retirent.
+        if project.worktrees.count > 1 || project.worktrees.contains(where: { labelled($0.path) }) {
           Section {
             ForEach(project.worktrees, id: \.path) { copy in
+              let detail = store.worktrees.detail(id, copy.path)
               VStack(alignment: .leading, spacing: 1) {
-                Text(copy.branch ?? "Détaché").font(.body)
+                if let name = detail?.name {
+                  Text(name).font(.body)
+                  Text(copy.branch ?? "Détaché").font(.subheadline).foregroundStyle(Ink.soft)
+                } else {
+                  Text(copy.branch ?? "Détaché").font(.body)
+                }
                 Text(copy.path).font(.caption).foregroundStyle(Ink.soft).lineLimit(1).truncationMode(.head)
+                if let note = detail?.note { Text(note).font(.footnote).foregroundStyle(Ink.soft).lineLimit(2) }
               }
               .rowCard()
               .swipeActions { actions(copy, tint: true) }
@@ -134,22 +151,50 @@ struct ProjectView: View {
     .refreshable { await read() }
     .task { await read() }
     .task { await store.followSites() }
+    .onAppear { store.showing(project: id) }
+    .onDisappear { store.leaving(project: id) }
     .fullScreenCover(item: $visit) { SiteView(visit: $0) }
+    .sheet(item: $labelling) { copy in
+      WorktreeLabelForm(project: id, path: copy.path, automatic: copy.automatic, opened: copy.opened).environment(store).environment(model).tint(Ink.accent)
+    }
     .onChange(of: store.projects) { Task { await read() } }
     .confirmationDialog("Retirer la copie « \(removing.map(name) ?? "") » ?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible, presenting: removing) { copy in
       Button("Retirer la copie", role: .destructive) { remove(copy) }
     } message: { _ in Text("Son dossier est effacé du serveur, avec les fichiers que Git ignore. Rien n’est retiré si elle contient du travail non enregistré, et sa branche reste si elle n’est pas fusionnée.") }
   }
 
-  private func name(_ copy: Worktree) -> String { copy.branch ?? Format.name(of: copy.path) }
+  private func automaticName(_ copy: Worktree) -> String { copy.branch ?? Format.name(of: copy.path) }
+  private func name(_ copy: Worktree) -> String { store.worktrees.detail(id, copy.path)?.name ?? automaticName(copy) }
+
+  private func labelled(_ path: String) -> Bool {
+    let detail = store.worktrees.detail(id, path)
+    return detail?.name != nil || detail?.note != nil
+  }
 
   @ViewBuilder private func actions(_ copy: Worktree, tint: Bool) -> some View {
     Button("Session ici", systemImage: "plus") { model.sheet = .newSession(folder: copy.path, draft: "") }.tint(tint ? Ink.accent : nil)
+    // Sans la note actuelle sous les yeux, l'enregistrer l'effacerait : rien tant qu'elle n'est pas lue.
+    if store.can("projects.labels"), let detail = store.worktrees.detail(id, copy.path) {
+      Button("Nom et note", systemImage: "pencil") {
+        labelling = Labelling(path: copy.path, automatic: automaticName(copy), opened: WorktreeLabel(name: detail.name, note: detail.note))
+      }.tint(tint ? Ink.action : nil)
+      if !tint, detail.name != nil {
+        Button("Revenir au nom automatique", systemImage: "arrow.uturn.backward") { restore(copy) }
+      }
+    }
     if !copy.main, store.can("projects.commit") {
       Button("Relire et enregistrer", systemImage: "checklist") { model.paths[model.tab, default: []].append(.review(project: id, folder: copy.path, session: nil)) }.tint(tint ? Ink.water : nil)
     }
     if !copy.main, store.can("projects.copies") {
       Button("Retirer", systemImage: "trash", role: tint ? nil : .destructive) { removing = copy }.tint(tint ? Ink.danger : nil)
+    }
+  }
+
+  private func restore(_ copy: Worktree) {
+    guard let label = store.worktrees.detail(id, copy.path)?.automaticLabel else { return }
+    Task {
+      await model.attempt { try await store.api.label(id, copy.path, label) }
+      await store.read(.worktrees)
     }
   }
 
@@ -163,17 +208,26 @@ struct ProjectView: View {
   private func read() async {
     async let graph = try? store.api.graph(id)
     async let branches = try? store.api.branches(id)
+    async let names: Void = store.read(.worktrees)
     do { (detail, failure) = (try await store.api.project(id), nil) } catch is CancellationError { return } catch { failure = error as? Failure ?? .offline }
     if let next = await graph { self.graph = next }
     if let next = await branches { self.branches = next }
+    await names
   }
 
   private struct GitState: View {
     var git: GitSummary
+    /// Le nom du dossier principal, s'il en a un.
+    var name: String?
 
     var body: some View {
       VStack(alignment: .leading, spacing: 6) {
-        Label(git.branch ?? "Détaché", systemImage: "arrow.triangle.branch").font(.headline).labelIconToTitleSpacing(6)
+        if let name {
+          Text(name).font(.headline)
+          Label(git.branch ?? "Détaché", systemImage: "arrow.triangle.branch").font(.subheadline).foregroundStyle(Ink.soft).labelIconToTitleSpacing(4)
+        } else {
+          Label(git.branch ?? "Détaché", systemImage: "arrow.triangle.branch").font(.headline).labelIconToTitleSpacing(6)
+        }
         Text(sentence).font(.subheadline).foregroundStyle(git.conflicted > 0 ? Ink.danger : Ink.soft)
       }
       .padding(.vertical, 2)
@@ -187,6 +241,74 @@ struct ProjectView: View {
       if let behind = git.behind, behind > 0 { parts.append("\(Format.plural(behind, "commit", "commits")) à récupérer") }
       if parts.isEmpty { return git.upstream == nil ? "Rien à enregistrer. Branche jamais envoyée." : "À jour avec le dépôt distant" }
       return Format.list(parts)
+    }
+  }
+}
+
+/// Le nom et la note d'une copie. L'échec laisse la feuille et ce qui est écrit.
+private struct WorktreeLabelForm: View {
+  @Environment(ServerStore.self) private var store
+  @Environment(\.dismiss) private var dismiss
+  var project: String
+  var path: String
+  /// Ce qui s'affiche sans nom choisi.
+  var automatic: String
+  /// Les valeurs à l'ouverture : elles disent ce que l'utilisateur a touché.
+  var opened: WorktreeLabel
+  @State private var name: String
+  @State private var note: String
+  @State private var isSaving = false
+  @State private var failure: Failure?
+
+  init(project: String, path: String, automatic: String, opened: WorktreeLabel) {
+    (self.project, self.path, self.automatic, self.opened) = (project, path, automatic, opened)
+    _name = State(initialValue: opened.name ?? "")
+    _note = State(initialValue: opened.note ?? "")
+  }
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section {
+          TextField("Nom", text: $name, prompt: .hint(automatic)).accessibilityLabel("Nom")
+        } footer: { Note("Sans nom, le nom automatique est affiché.") }
+          .listRowBackground(Ink.card)
+        Section {
+          TextField("Note", text: $note, prompt: .hint("Note"), axis: .vertical).lineLimit(3...10).accessibilityLabel("Note")
+        }
+        .listRowBackground(Ink.card)
+        if let failure { Section { FailureView(failure: failure) }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+      }
+      .page()
+      .navigationTitle("Nom et note").toolbarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button("Fermer", systemImage: "xmark") { dismiss() } }
+        ToolbarItem(placement: .confirmationAction) {
+          Button { save() } label: { if isSaving { ProgressView() } else { Text("Enregistrer").foregroundStyle(.white) } }
+            .prominent().disabled(isSaving || store.link != .online)
+        }
+      }
+    }
+    .presentationDetents([.medium, .large])
+  }
+
+  private func save() {
+    let detail = store.worktrees.detail(project, path)
+    let current = detail.map { WorktreeLabel(name: $0.name, note: $0.note) } ?? opened
+    let label = WorktreeLabel.edited(name: name, note: note, opened: opened, current: current)
+    Task {
+      (isSaving, failure) = (true, nil)
+      defer { isSaving = false }
+      do {
+        try await store.api.label(project, path, label)
+        await store.read(.worktrees)
+        Haptics.drop()
+        dismiss()
+      } catch {
+        Haptics.failure()
+        let found = error as? Failure ?? .offline
+        failure = found.code == "invalid_label" ? Failure("invalid_worktree_label", detail: found.detail) : found
+      }
     }
   }
 }

@@ -6,7 +6,7 @@ extension WristState {
   public static let shown = 6
 
   /// L'état à montrer, lu sur le serveur par l'iPhone.
-  public static func read(_ api: MerjaAPI, server: String, guarded: Bool) async throws -> WristState {
+  public static func read(_ api: MerjaAPI, server: String, guarded: Bool, folders: [String: String] = [:]) async throws -> WristState {
     async let listed = api.sessions()
     async let pulse = api.live()
     let (all, live) = try await (listed, pulse)
@@ -45,7 +45,7 @@ extension WristState {
         ask = WristAsk(request: request.id, title: content.title, subject: content.subject, onPhone: true)
       }
       return WristSession(
-        id: row.session.id, name: row.session.name, folder: row.line?.folder ?? row.session.place, mood: row.mood,
+        id: row.session.id, name: row.session.name, folder: row.line?.folder ?? folders[row.session.id] ?? row.session.place, mood: row.mood,
         excerpt: cut(reply, 140), reply: cut(reply, 1500), ask: ask)
     }
     return WristState(server: server, sessions: sessions)

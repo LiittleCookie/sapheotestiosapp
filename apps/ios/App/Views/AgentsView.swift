@@ -199,10 +199,13 @@ struct SessionRow: View {
   }
 
   /// Le projet, puis ce qui distingue cette session des autres : son équipe, sa copie ou son outil.
+  /// Une copie qui porte un nom se reconnaît à lui.
   private var whereabouts: String {
-    if let lead = session.lead.flatMap(store.session) { return "\(session.place), équipe de \(lead.name)" }
-    let copy = session.projectPath == nil ? "" : ", copie"
-    return "\(session.place)\(copy), \(session.toolAndAccount(store.assistants, store.accounts))"
+    let name = store.worktrees.name(of: session)
+    let place = [session.place, name].compactMap(\.self).joined(separator: ", ")
+    if let lead = session.lead.flatMap(store.session) { return "\(place), équipe de \(lead.name)" }
+    let copy = name != nil || session.projectPath == nil ? "" : ", copie"
+    return "\(place)\(copy), \(session.toolAndAccount(store.assistants, store.accounts))"
   }
 
   /// En très grands caractères, l'heure passe à la ligne et laisse sa place au nom.

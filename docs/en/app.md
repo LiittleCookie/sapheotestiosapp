@@ -219,7 +219,13 @@ Copies live in `~/worktrees`, named after the project and the branch. Good to kn
   installs the dependencies again if it needs them;
 - each agent of a team uses your account, like a session you would have opened yourself.
 
-**Remove a copy**: when ending its session, or from the project page. Merja refuses if it holds work that is not committed, if a
+**Name a copy**: on the project page, the "…" menu of its row opens "Nom et note" (name and note). The name replaces the branch or
+the folder wherever the copy is shown: project page, sessions, tabs, apps in development, review, scheduled tasks. The branch stays
+written where you make a commit. "Revenir au nom automatique" (back to the automatic name) clears the name and keeps the note. The
+main folder can have a name too; in the list of projects, it keeps its branch. The name and the note live on the server, the same on
+all your devices, and follow a change made by [another program](driving.md#copies-and-worktrees). This takes agent 0.6.0 or later.
+
+**Remove a copy**: when ending its session, or from the same menu. Merja refuses if it holds work that is not committed, if a
 session is open in it or if another program is working there. Its branch goes with it only if Merja created it and it has already been merged.
 
 Tried with simulated tools; a team of real agents is still to be proven.

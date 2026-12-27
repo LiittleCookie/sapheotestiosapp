@@ -168,6 +168,13 @@ public struct MerjaAPI: Sendable {
   public func removeCopy(_ project: String, _ path: String) async throws -> RemovedCopy {
     try Self.decode(from: await wire.send(WireRequest("DELETE", "/v1/projects/\(Self.segment(project))/copies", query: ["path": path], timeout: 60)))
   }
+  /// Capacité `projects.worktrees`.
+  public func worktrees(_ project: String) async throws -> Worktrees { try await get("/v1/projects/\(Self.segment(project))/worktrees", timeout: 30) }
+  /// Capacité `projects.labels`. Le nom et la note sont remplacés ensemble : un champ absent s'efface.
+  public func label(_ project: String, _ path: String, _ label: WorktreeLabel) async throws {
+    let request = WireRequest("PUT", "/v1/projects/\(Self.segment(project))/worktrees/label", query: ["path": path], body: try Self.encoder.encode(label))
+    _ = try await wire.send(request)
+  }
   public func changes(_ project: String, in folder: String? = nil) async throws -> Changes {
     try await get("/v1/projects/\(Self.segment(project))/changes", folder.map { ["folder": $0] } ?? [:], timeout: 40)
   }

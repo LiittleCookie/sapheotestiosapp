@@ -18,6 +18,8 @@ public actor DemoServer: Wire {
   /// Copies de travail ouvertes pendant la visite, et celles qui ont été retirées.
   private var copies: [Worktree] = []
   private var removed: Set<String> = []
+  /// Noms et notes donnés pendant la visite, par dossier.
+  private var labels: [String: WorktreeLabel] = [:]
   /// Ce qui a été enregistré pendant la visite, et le dernier commit.
   private var saved: Set<String> = []
   private var commit: GitCommit?
@@ -323,7 +325,7 @@ public actor DemoServer: Wire {
         tasks = LiveTasks(current: list.first { $0.state == .active }?.label, done: list.count { $0.state == .done }, total: list.count)
       }
       return LiveLine(
-        agents: session.agents.count { $0.state == .running }, folder: session.place, kind: session.kind, mood: mood,
+        agents: session.agents.count { $0.state == .running }, folder: chosenName(of: session) ?? session.place, kind: session.kind, mood: mood,
         name: session.name, session: session.id, sinceMs: since[session.id] ?? now, step: mood == .done ? nil : step[session.id],
         tasks: tasks, workedMs: mood == .done ? 48_000 : nil)
     }
@@ -384,13 +386,25 @@ public actor DemoServer: Wire {
       return try answer(projects)
     case ("GET", "projects", 2):
       var project = try load("project-\(id.dropFirst(7))", ProjectDetail.self)
-      project.worktrees += copies.filter { $0.path.hasPrefix("\(Self.shelf)/\(project.name)-") }
+      project.worktrees += opened(in: project.name)
       project.worktrees.removeAll { removed.contains($0.path) }
       if let commit, project.name == "atelier-velo" {
         project.git = try summary(project.git, commit)
         project.files.removeAll { saved.contains($0.path) }
       }
       return try answer(project)
+    case ("GET", "projects", 3) where path[2] == "worktrees": return try answer(worktrees(id))
+    case ("PUT", "projects", 4) where path[2] == "worktrees" && path[3] == "label":
+      let folder = request.query["path"] ?? ""
+      guard try worktrees(id).worktrees.contains(where: { $0.path == folder }) else { throw Failure("copy_not_found") }
+      let wanted = try body(WorktreeLabel.self)
+      func kept(_ text: String?) -> String? {
+        let written = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return written.isEmpty ? nil : written
+      }
+      labels[folder] = WorktreeLabel(name: kept(wanted.name), note: kept(wanted.note))
+      announce(.projects)
+      return Data()
     case ("DELETE", "projects", 3):
       let copy = request.query["path"] ?? ""
       guard !sessions.contains(where: { $0.isInside(copy) }) else { throw Failure("copy_in_use") }
@@ -582,6 +596,29 @@ public actor DemoServer: Wire {
   }
 
   // MARK: Copies et équipe
+
+  /// Comme l'agent : l'état en cours porte le nom choisi du dossier de travail.
+  private func chosenName(of session: Session) -> String? {
+    labels.filter { session.isInside($0.key) }.max { $0.key.count < $1.key.count }?.value.name
+  }
+
+  private func opened(in project: String) -> [Worktree] { copies.filter { $0.path.hasPrefix("\(Self.shelf)/\(project)-") } }
+
+  /// Ceux de l'enregistrement, avec ce que la visite a ouvert, retiré et nommé.
+  private func worktrees(_ id: String) throws -> Worktrees {
+    let name = String(id.dropFirst(7))
+    var found = try load("worktrees-\(name)", Worktrees.self)
+    found.worktrees += opened(in: name).map { WorktreeDetail(branch: $0.branch, main: false, path: $0.path, ours: true) }
+    found.worktrees.removeAll { removed.contains($0.path) }
+    let paths = found.worktrees.map(\.path)
+    for index in found.worktrees.indices {
+      let path = found.worktrees[index].path
+      // La session va au dossier le plus profond qui la contient.
+      found.worktrees[index].sessions = sessions.filter { session in paths.filter(session.isInside).max { $0.count < $1.count } == path }.map(\.id)
+      if let label = labels[path] { (found.worktrees[index].name, found.worktrees[index].note) = (label.name, label.note) }
+    }
+    return found
+  }
 
   private static let shelf = "/home/demo/worktrees"
 

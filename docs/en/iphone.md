@@ -85,6 +85,9 @@ it, iPhone on or off. Tap "…" on a request to edit it, send it now or remove i
 **A copy, or a team.** In a new session, "Façon de travailler" (way of working) gives the agent its own copy of the project, or
 lets it lead other agents that each have theirs: [as on the Mac](app.md#work-in-a-copy-or-as-a-team). The project page lists
 the team under the one that leads it. To remove a copy, swipe it left.
+"Nom et note" (name and note), in the same place or with a long press, gives it a name that replaces its branch or folder, on its
+sessions too. The long press offers "Revenir au nom automatique" (back to the automatic name):
+[the same rules as on the Mac](app.md#work-in-a-copy-or-as-a-team).
 
 **Review and commit.** A session's "…" menu and the project page show what the agent changed, file by file. Ask for a fix,
 or choose the files, write a message and commit: [the same rules as on the Mac](app.md#review-and-commit). For a working

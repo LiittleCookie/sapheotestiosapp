@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useHome, useProjects } from "@/app/data";
+import { useNames } from "@/features/projects/trees";
 import { useNow } from "@/features/usage/data";
 import { useChoices } from "@/app/NewSession";
-import { chats } from "@/app/layout";
+import { chats, homeOf } from "@/app/layout";
 import type { Schemas } from "@/lib/api";
 import { api, client, useAction, useLink } from "@/lib/server";
 import { t } from "@/lib/text";
@@ -79,6 +80,8 @@ export function RoutineForm({
   // L’agent range le dossier personnel en toutes lettres.
   const where = asked === home ? "~" : asked;
   const project = projects.find((item) => item.path === where);
+  const source = homeOf({ cwd: where, project_path: routine?.project_path }, projects);
+  const names = useNames(server, [source?.id]);
   const copyable = Boolean(project?.git?.head) || (routine?.copy === true && asked === routine.cwd);
   const zone = deviceZone();
 
@@ -191,7 +194,9 @@ export function RoutineForm({
                 {item.name}
               </option>
             ))}
-            {!project && where !== "~" && <option value={where}>{where}</option>}
+            {!project && where !== "~" && (
+              <option value={where}>{names.folder(where) ?? where}</option>
+            )}
             <option value="~">{t.routines.home}</option>
           </Select>
         </div>

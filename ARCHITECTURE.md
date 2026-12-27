@@ -516,6 +516,10 @@ conséquence est écrite dans la documentation : la clé vient du compte qui a s
   `branch.<nom>.merjacopy` dans la configuration du dépôt : elle seule peut être supprimée, une fois réunie.
 - `fresh` part de la branche principale du dépôt distant, relue juste avant, et refuse un nom déjà pris. Sans lui, une copie part du
   dernier commit local, comme avant.
+- Nom et note : `labels.rs` les garde dans `~/.config/merja/projects.json`, clé `worktrees`, par chemin réel. D'autres programmes lisent
+  ce fichier : ni son emplacement ni sa forme ne changent sans prévenir. Les apps lisent les noms par `GET …/worktrees`, seulement pour
+  les projets qui ont une session, une app ouverte ou leur écran affiché (l'agent y lit Git et GitHub), et les relisent à l'événement
+  `projects`. L'agent les pose lui-même dans `LiveLine.folder`, que l'activité en direct reçoit app fermée.
 - Retirer ne perd rien : refus si une session y est ouverte, si un programme y travaille, même lancé hors de Merja, si du travail n'est pas enregistré ou si des commits ne sont sur
   aucune branche.
 - Une équipe passe par un serveur MCP propre à la session qui dirige (`team.rs`) : `merja-agent team`, lancé par l'outil,

@@ -2689,7 +2689,7 @@ export interface components {
              */
             agents: number;
             assistant?: string | null;
-            /** @description Nom du dossier de travail. */
+            /** @description Nom choisi du worktree, sinon celui du dossier de travail. */
             folder?: string | null;
             kind: components["schemas"]["SessionKind"];
             mood: components["schemas"]["LiveMood"];

@@ -13,7 +13,7 @@ const { schemas } = JSON.parse(readFileSync(`${root}/api/openapi.json`, "utf8"))
 const roots = [
   "Health", "Live", "Session", "CreateSession", "RenameSession", "SwitchAccount", "Chat", "ChatCommand",
   "SendMessage", "SavedImage", "Queue", "AddToQueue", "SetQueue", "ChatReply", "ServerMessage", "ClientMessage", "Event", "Project", "ProjectDetail",
-  "RemovedCopy", "Changes", "CommitChanges", "Graph", "Branch", "Pulls", "PullDetail", "ReviewPull", "MergePull", "Merged", "Usage", "Accounts",
+  "RemovedCopy", "Worktrees", "WorktreeLabel", "Changes", "CommitChanges", "Graph", "Branch", "Pulls", "PullDetail", "ReviewPull", "MergePull", "Merged", "Usage", "Accounts",
   "Tool", "Assistant", "Job", "Device", "ClaimPairing", "DeviceCredentials", "ErrorBody", "PushStatus",
   "PushKey", "PushDevice", "PushActivity", "PushOutcome", "VoiceStatus", "SetVoice", "Transcript", "Port",
   "Routine", "RoutineSettings", "SavedPrompt", "PromptSettings", "Points", "PointDetail", "Restored", "SearchResults",

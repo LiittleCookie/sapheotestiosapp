@@ -7233,7 +7233,7 @@
               "string",
               "null"
             ],
-            "description": "Nom du dossier de travail."
+            "description": "Nom choisi du worktree, sinon celui du dossier de travail."
           },
           "kind": {
             "$ref": "#/components/schemas/SessionKind"

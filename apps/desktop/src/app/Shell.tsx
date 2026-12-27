@@ -9,6 +9,7 @@ import { AddProject } from "@/features/projects/AddProject";
 import { useApps } from "@/features/ports/ports";
 import { GitPanel } from "@/features/projects/GitPanel";
 import { ProjectView } from "@/features/projects/ProjectView";
+import { useNames } from "@/features/projects/trees";
 import { IssueView } from "@/features/issues/IssueView";
 import { PullsView } from "@/features/pulls/PullsView";
 import { PullView } from "@/features/pulls/PullView";
@@ -275,6 +276,7 @@ export function Shell({
   const awake = useCallback(() => undefined, []);
   const install = () => go({ kind: "settings" });
   const apps = useApps(server.id);
+  const names = useNames(server.id);
   const unseen = launch.error ?? reopen.error ?? resume.error ?? apps.error;
   return (
     <div
@@ -322,6 +324,7 @@ export function Shell({
           <Tabs
             sessions={tabs}
             projects={projects}
+            names={names}
             current={session?.id}
             onSelect={(id) => go({ kind: "session", id })}
             onClose={(id) => change((now) => closeTab(now, id))}
@@ -383,7 +386,7 @@ export function Shell({
                 <SessionStage
                   server={server.id}
                   session={tab}
-                  project={homeOf(tab, projects)?.name}
+                  project={names.session(tab) ?? homeOf(tab, projects)?.name}
                   active={tab === session}
                   mode={modeOf(layout, tab, assistants)}
                   waking={tab.id === waking}

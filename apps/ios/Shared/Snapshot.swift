@@ -8,6 +8,15 @@ nonisolated enum Snapshot {
     set { Vault.shared.set(try? JSONEncoder().encode(newValue), forKey: "lastLive") }
   }
 
+  /// Le nom du worktree de chaque session, par serveur : la montre s'en sert pour les sessions au repos.
+  static func folders(_ server: String) -> [String: String] {
+    Vault.shared.data(forKey: "folders.\(server)").flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+  }
+
+  static func setFolders(_ folders: [String: String], _ server: String) {
+    Vault.shared.set(try? JSONEncoder().encode(folders), forKey: "folders.\(server)")
+  }
+
   static var quotas: [Quota] {
     get { Vault.shared.data(forKey: "lastQuotas").flatMap { try? JSONDecoder().decode([Quota].self, from: $0) } ?? [] }
     set { Vault.shared.set(try? JSONEncoder().encode(newValue), forKey: "lastQuotas") }

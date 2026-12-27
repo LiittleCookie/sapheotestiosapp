@@ -49,7 +49,7 @@ struct NewSessionView: View {
           }
           Picker("Dossier", selection: $folder) {
             Text("Dossier personnel").tag(String?.none)
-            if let folder, store.projects?.contains(where: { $0.path == folder }) != true { Text(Format.name(of: folder)).tag(String?.some(folder)) }
+            if let folder, store.projects?.contains(where: { $0.path == folder }) != true { Text(store.worktrees.name(at: folder) ?? Format.name(of: folder)).tag(String?.some(folder)) }
             ForEach(recent) { Text($0.name).tag(String?.some($0.path)) }
           }
           .pickerStyle(.navigationLink)

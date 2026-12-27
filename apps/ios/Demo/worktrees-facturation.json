@@ -1,0 +1,24 @@
+{
+ "worktrees": [
+  {
+   "path": "/home/demo/projets/facturation",
+   "branch": "main",
+   "head": "f8f81f0",
+   "main": true,
+   "ours": false,
+   "locked": false,
+   "missing": false,
+   "name": null,
+   "note": null,
+   "pull": null,
+   "changes": 0,
+   "last_activity_ms": 1798156056898,
+   "sessions": [
+    "demo-4",
+    "demo-5"
+   ],
+   "processes": []
+  }
+ ],
+ "pulls_known": false
+}

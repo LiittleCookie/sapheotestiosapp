@@ -54,6 +54,50 @@
   white-space: nowrap;
 }
 
+/* Une copie : son nom ou son chemin, et sa note dessous. */
+.copy {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  padding: 5px 0;
+}
+
+.copy > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy small {
+  font-size: var(--text-s);
+  color: var(--ink-2);
+}
+
+/* Le nom et la note d'une copie. */
+.label {
+  display: grid;
+  gap: 14px;
+}
+
+.area {
+  display: grid;
+  gap: 5px;
+}
+
+.area span {
+  font-weight: 500;
+}
+
+.area textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-field);
+  background: var(--field);
+  resize: vertical;
+  user-select: text;
+}
+
 .side {
   flex: none;
   max-width: 45%;

@@ -87,6 +87,8 @@ l'enverra, iPhone éteint ou non. Touchez « … » sur une demande pour la modi
 **Une copie, ou une équipe.** Dans une nouvelle session, « Façon de travailler » donne à l'agent sa propre copie du projet, ou
 le laisse diriger d'autres agents qui ont chacun la leur : [comme sur le Mac](app.md#travailler-dans-une-copie-ou-en-équipe).
 La page du projet range l'équipe sous celle qui la dirige. Pour retirer une copie, glissez-la vers la gauche.
+« Nom et note », au même endroit ou d'un appui long, lui donne un nom qui remplace sa branche ou son dossier, sur ses sessions aussi.
+L'appui long propose de « Revenir au nom automatique » : [les mêmes règles que sur le Mac](app.md#travailler-dans-une-copie-ou-en-équipe).
 
 **Relire et enregistrer.** Le menu « … » d'une session et la page du projet montrent ce que l'agent a changé, fichier par
 fichier. Demandez une correction, ou choisissez les fichiers, écrivez un message et enregistrez :

@@ -223,7 +223,14 @@ Les copies sont dans `~/worktrees`, au nom du projet et de la branche. À savoir
   réinstalle les dépendances s'il en a besoin ;
 - chaque agent d'une équipe consomme sur votre compte, comme une session que vous auriez ouverte.
 
-**Retirer une copie** : en terminant sa session, ou depuis la page du projet. Merja refuse si elle contient du travail non
+**Nommer une copie** : sur la page du projet, le menu « … » de sa ligne ouvre « Nom et note ». Le nom remplace la branche ou le
+dossier partout où la copie est montrée : page du projet, sessions, onglets, apps en développement, relecture, tâches programmées. La
+branche reste écrite là où vous enregistrez un commit. « Revenir au nom automatique » efface le nom et garde la note. Le dossier
+principal peut aussi avoir un nom ; dans la liste des projets, il garde sa branche. Le nom et la note sont sur le serveur, les mêmes
+sur tous vos appareils, et suivent un changement fait par [un autre programme](piloter.md#copies-et-worktrees). Il faut un agent
+0.6.0 ou plus récent.
+
+**Retirer une copie** : en terminant sa session, ou depuis le même menu. Merja refuse si elle contient du travail non
 enregistré, si une session y est ouverte ou si un autre programme y travaille. Sa branche part avec elle seulement si Merja l'a créée et qu'elle est déjà
 réunie ailleurs.
 

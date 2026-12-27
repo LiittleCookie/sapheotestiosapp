@@ -67,7 +67,7 @@ struct RoutinesView: View {
   private func row(_ routine: Routine) -> some View {
     VStack(alignment: .leading, spacing: 3) {
       Text(routine.name).font(.body.weight(.semibold)).foregroundStyle(routine.enabled ? Color.primary : Ink.soft)
-      Text(Format.opening((routine.summary + [routine.place(store.projects)]).joined(separator: ", "))).font(.subheadline).foregroundStyle(Ink.soft)
+      Text(Format.opening((routine.summary + [store.worktrees.name(at: routine.cwd) ?? routine.place(store.projects)]).joined(separator: ", "))).font(.subheadline).foregroundStyle(Ink.soft)
       if let run = routine.runs.first { Text("\(Planning.outcome(run)), \(Planning.moment(ms: run.atMs))").font(.subheadline).foregroundStyle(run.tint) }
     }
     .padding(.vertical, 3)
@@ -118,7 +118,7 @@ struct RoutineView: View {
   @ViewBuilder private func content(_ routine: Routine) -> some View {
     Section {
       VStack(alignment: .leading, spacing: 6) {
-        Text(Format.opening((routine.summary + [routine.place(store.projects), routine.kind.toolName] + (routine.copy ? ["dans une copie"] : [])).joined(separator: ", ")))
+        Text(Format.opening((routine.summary + [store.worktrees.name(at: routine.cwd) ?? routine.place(store.projects), routine.kind.toolName] + (routine.copy ? ["dans une copie"] : [])).joined(separator: ", ")))
           .font(.subheadline).foregroundStyle(Ink.soft)
       }
       .bare(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
@@ -266,7 +266,7 @@ struct RoutineForm: View {
           }
           Picker("Dossier", selection: Binding { folder } set: { cwd = $0 }) {
             ForEach(store.projects ?? []) { Text($0.name).tag($0.path) }
-            if project == nil, folder != "~" { Text(Format.name(of: folder)).tag(folder) }
+            if project == nil, folder != "~" { Text(store.worktrees.name(at: folder) ?? Format.name(of: folder)).tag(folder) }
             Text("Dossier personnel").tag("~")
           }
           .pickerStyle(.navigationLink)

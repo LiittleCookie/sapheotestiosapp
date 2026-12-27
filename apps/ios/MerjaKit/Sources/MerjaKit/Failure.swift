@@ -92,6 +92,8 @@ public struct Failure: Error, Hashable, Sendable {
     "conversation_ambiguous": ("Plusieurs conversations peuvent être celle de ce terminal", "Merja ne devine pas. Continuez dans le terminal."),
     "account_exists": ("Ce compte existe déjà", "Choisissez un autre nom, ou un autre dossier."),
     "invalid_label": ("Ce nom ne convient pas", "Écrivez au moins un caractère."),
+    "invalid_worktree_label": ("Ce nom ou cette note est trop long", "80 caractères au plus pour le nom, 2\u{202F}000 pour la note."),
+    "labels_unreadable": ("Les noms ne peuvent pas être enregistrés", "Le fichier projects.json du serveur est illisible. Réparez-le, puis réessayez."),
     "queue_full": ("Trop de demandes à la suite", "Retirez-en, ou attendez que les premières soient parties."),
     "queue_sending": ("Cette demande est en train de partir", "Elle apparaît dans la conversation dans un instant."),
     "queued_message_not_found": ("Cette demande est déjà partie", "Regardez la conversation : elle y apparaît."),

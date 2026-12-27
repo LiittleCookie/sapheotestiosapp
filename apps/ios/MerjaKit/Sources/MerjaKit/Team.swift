@@ -10,7 +10,7 @@ extension Session {
   /// Le nom du projet, et non celui de sa copie.
   public var place: String { Format.name(of: projectPath ?? cwd) }
 
-  private static func path(_ path: String, isInside folder: String) -> Bool { path == folder || path.hasPrefix(folder + "/") }
+  static func path(_ path: String, isInside folder: String) -> Bool { path == folder || path.hasPrefix(folder + "/") }
 }
 
 extension [Session] {
