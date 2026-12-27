@@ -166,7 +166,7 @@ extension DemoServer {
   func doorScreen(_ id: String) -> String? {
     guard let door = desk.doors[id] else { return nil }
     let lines = switch door {
-    case .account(let id) where id.hasPrefix("codex"): ["1. Open this link in your browser", "   https://auth.example.com/codex/device", "", "2. Enter this one-time code", "   DEMO-MERJA", ""]
+    case .account(let id) where isCodex(account: id): ["1. Open this link in your browser", "   https://auth.example.com/codex/device", "", "2. Enter this one-time code", "   DEMO-MERJA", ""]
     case .github: ["! First copy your one-time code: DEMO-2026", "Press Enter to open github.com in your browser...", ""]
     default: ["If the browser didn't open, visit:", "https://auth.example.com/authorize?client=demo", "", "Paste code here if prompted > "]
     }

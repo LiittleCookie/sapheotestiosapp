@@ -124,6 +124,16 @@ private actor Recorder: Wire {
     #expect(try await !api.sessions().contains { $0.id == session.id })
   }
 
+  @Test func anAddedCodexAccountShowsACodeToCopy() async throws {
+    let api = demo()
+    let known = try await api.accounts().accounts
+    let made = try #require(try await api.create(account: AddAccount(label: "Travail", tool: .codex), besides: known))
+    let session = try await api.signIn(.account(made.id))
+    let screen = try await api.screen(session.id)
+    #expect(ScreenLink.last(in: screen)?.path() == "/codex/device")
+    #expect(ScreenLink.code(in: screen.text) == "DEMO-MERJA")
+  }
+
   @Test func aProjectIsCreatedOrCloned() async throws {
     let api = demo()
     let root = try #require(try await api.roots().first)

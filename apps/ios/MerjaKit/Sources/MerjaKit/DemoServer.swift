@@ -684,6 +684,8 @@ public actor DemoServer: Wire {
     return accounts
   }
 
+  func isCodex(account id: String) -> Bool { (try? accounts())?.accounts.contains { $0.id == id && $0.tool == .codex } ?? false }
+
   func connect(account id: String) {
     guard var accounts = try? accounts(), let index = accounts.accounts.firstIndex(where: { $0.id == id }) else { return }
     accounts.accounts[index].login = .loggedIn
