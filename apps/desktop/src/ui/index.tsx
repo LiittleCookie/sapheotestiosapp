@@ -148,10 +148,17 @@ export function IconButton({
   label,
   combo,
   side,
+  hint,
   ...rest
-}: ButtonProps & { label: string; combo?: string; side?: "top" | "bottom" | "right" }) {
+}: ButtonProps & {
+  label: string;
+  combo?: string;
+  side?: "top" | "bottom" | "right";
+  /** Infobulle plus longue que le nom : pourquoi l'action n'est pas possible. */
+  hint?: string;
+}) {
   return (
-    <Hint text={label} combo={combo} side={side}>
+    <Hint text={hint ?? label} combo={combo} side={side}>
       <Button variant="plain" size="square" aria-label={label} {...rest} />
     </Hint>
   );

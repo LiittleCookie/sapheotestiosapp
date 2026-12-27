@@ -48,3 +48,33 @@
 .value[data-level="reached"] {
   color: var(--danger);
 }
+
+/* Dans une liste de comptes : une ligne par fenêtre, en colonnes. */
+.rest {
+  display: grid;
+  grid-template-columns: max-content max-content 1fr;
+  column-gap: 10px;
+  font-size: var(--text-s);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.rest > span {
+  display: contents;
+}
+
+.rest > span[data-level="reached"] {
+  display: block;
+  grid-column: 1 / -1;
+  color: var(--danger);
+}
+
+.rest [data-level="near"] {
+  color: var(--warn);
+}
+
+.rest [data-level="critical"],
+.rest > span > [data-level="reached"] {
+  color: var(--danger);
+}

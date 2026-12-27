@@ -26,7 +26,7 @@ const account = (id: string, label: string, main = false): Account => ({
   default: main,
   login: "logged_in",
 });
-const accounts = [account("pro", "Pro", true), account("perso", "Perso")];
+const accounts = [account("pro", "Claude Code", true), account("perso", "Perso")];
 
 const usage = (
   id: string,
@@ -223,7 +223,7 @@ test("confirmer envoie le compte choisi et prépare la suite sans l'envoyer", as
   const switched = vi.fn();
   const close = vi.fn();
   show(<SwitchAccount server="s" session={session} onSwitched={switched} onClose={close} />);
-  await screen.findByRole("meter", { name: /^Perso, 20 %/ });
+  await screen.findByText("reste 80 %");
   await userEvent.click(screen.getByRole("button", { name: "Continuer avec Perso" }));
   expect(sent.mock.calls).toEqual([["/v1/sessions/one/account", { account_id: "perso" }]]);
   expect(switched).toHaveBeenCalled();

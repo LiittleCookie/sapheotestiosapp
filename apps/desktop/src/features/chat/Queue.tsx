@@ -1,4 +1,4 @@
-import { ArrowUp, ImageSquare, PencilSimple, X } from "@phosphor-icons/react";
+import { ArrowUp, File, ImageSquare, PencilSimple, X } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { Schemas, Session } from "@/lib/api";
@@ -45,7 +45,7 @@ export function useQueue(server: string, session: Session) {
   };
   return {
     queue: data,
-    add: (message: { text: string; images?: string[]; resume?: boolean }) =>
+    add: (message: { text: string; images?: string[]; files?: string[]; resume?: boolean }) =>
       change("POST", "", message),
     remove: (item: Queued) => change("DELETE", `/${item.id}`),
     pause: (paused: boolean) => change("PUT", "", { paused }),
@@ -97,13 +97,21 @@ export function Waiting({
       {act.error && <FailureNotice failure={act.error} />}
       <ol>
         {items.map((item) => {
+          const images = item.images?.length ?? 0;
+          const files = item.files?.length ?? 0;
           const label = item.resume
             ? text.resumed
-            : item.text || text.images(item.images?.length ?? 0);
-          const pictures = item.text ? (item.images?.length ?? 0) : 0;
+            : item.text || (files ? text.attachments(images + files) : text.images(images));
+          const pictures = item.text ? images : 0;
           return (
             <li key={item.id}>
               <span title={label}>{label}</span>
+              {item.text && files > 0 && (
+                <small aria-label={text.files(files)}>
+                  <File size={14} aria-hidden="true" />
+                  {files}
+                </small>
+              )}
               {pictures > 0 && (
                 <small aria-label={text.images(pictures)}>
                   <ImageSquare size={14} aria-hidden="true" />

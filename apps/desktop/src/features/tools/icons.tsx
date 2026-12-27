@@ -35,8 +35,9 @@ export function Logo({ id, size = 16 }: { id: string; size?: number }) {
 }
 
 /** Ce qui tourne dans une session, ou ce que l'on s'apprête à y ouvrir. */
-export type Runs = Pick<Session, "kind" | "assistant">;
+export type Runs = Pick<Session, "kind" | "assistant"> & Partial<Pick<Session, "agent">>;
 
 export function KindIcon({ of, size }: { of: Runs; size?: number }) {
-  return <Logo id={of.kind === "assistant" ? (of.assistant ?? "") : of.kind} size={size} />;
+  const opened = of.kind === "assistant" ? (of.assistant ?? "") : of.kind;
+  return <Logo id={of.agent?.tool ?? opened} size={size} />;
 }

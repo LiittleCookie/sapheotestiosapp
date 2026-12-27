@@ -4,7 +4,7 @@ import { accountOf, nameOf, type Quotas } from "@/features/usage/quotas";
 import type { Session } from "@/lib/api";
 import { when } from "@/lib/format";
 import { t } from "@/lib/text";
-import { chats } from "./layout";
+import { isVisitor, toolOf } from "./layout";
 import css from "./shell.module.css";
 
 const text = t.usage.quota;
@@ -21,18 +21,21 @@ export function AccountLine({
   onSwitch: () => void;
   onUsage: () => void;
 }) {
-  if (!chats(session.kind)) return null;
+  const tool = toolOf(session);
+  if (tool !== "claude" && tool !== "codex") return null;
   const account = accountOf(session, quotas.accounts);
   if (!account) return null;
   const several = quotas.accounts!.filter((other) => other.tool === account.tool).length > 1;
+  // Un agent lancé à la main garde son compte : il se lit, sans se changer d'ici.
+  const change = several && !isVisitor(session);
   const reading = quotas.reading(account.id);
   const limit = limitOf(reading, session.limited);
   const until = limit?.until == null ? undefined : when(limit.until, quotas.now);
   const reached = limit && text.reached(until);
-  const action = several ? text.change(nameOf(account)) : text.seeUsage;
+  const action = change ? text.change(nameOf(account)) : text.seeUsage;
   return (
     // Le clic des barres remonte jusqu'ici ; au clavier, le bouton couvre la ligne.
-    <div className={css.quota} onClick={several ? onSwitch : onUsage}>
+    <div className={css.quota} onClick={change ? onSwitch : onUsage}>
       <button type="button" aria-label={reached ? `${reached}, ${action}` : action} />
       {/* Un seul compte : les barres prennent la place du nom. */}
       {several && (

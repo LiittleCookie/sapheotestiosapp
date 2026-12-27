@@ -179,6 +179,7 @@ describe("demandes", () => {
     render(
       <QueryClientProvider client={client}>
         <Request
+          onTerminal={() => undefined}
           request={{ id: "r", at_ms: 0, agent_id: null, content }}
           tool="Claude Code"
           position={undefined}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { failing, near, stateOf, toolOf, useServices } from "@/features/services/services";
+import { failing, near, stateOf, useServices } from "@/features/services/services";
 import { daysLeft, useAccounts, useSignIn } from "@/features/tools/signIn";
 import { limitOf } from "@/features/usage/advice";
 import { accountOf, nameOf, useQuotas } from "@/features/usage/quotas";
@@ -10,6 +10,7 @@ import { t } from "@/lib/text";
 import { call } from "@/lib/transport";
 import { Button } from "@/ui";
 import { useSessions } from "./data";
+import { isVisitor, toolOf } from "./layout";
 import css from "./shell.module.css";
 import type { useAgentUpdate } from "./updates";
 
@@ -28,10 +29,7 @@ function useEnding(server: string) {
   const accounts = useAccounts(server, 30 * 60_000).data?.accounts;
   const sessions = useSessions(server).data;
   const used = (account: Account) =>
-    sessions?.some(
-      ({ kind, account_id }) =>
-        kind === account.tool && (account_id ? account_id === account.id : account.default),
-    );
+    sessions?.some((session) => accountOf(session, accounts)?.id === account.id);
   return accounts?.find(
     (account) =>
       daysLeft(account) !== undefined || (account.login === "logged_out" && used(account)),
@@ -43,9 +41,10 @@ function useStopped(server: string, session: Session | undefined) {
   const quotas = useQuotas(server);
   const current = session && accountOf(session, quotas.accounts);
   const limit = current && limitOf(quotas.reading(current.id), session.limited);
-  if (!session || !current || !limit) return;
+  // Un agent lancé à la main ne change pas de compte d'ici.
+  if (!session || !current || !limit || isVisitor(session)) return;
   const next = quotas
-    .others(session.kind, current.id)
+    .others(current.tool, current.id)
     .find((advice) => advice.reason.kind !== "blocked");
   const account = quotas.accounts?.find((other) => other.id === next?.accountId);
   const until = limit.until === null ? undefined : when(limit.until, quotas.now);

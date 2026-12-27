@@ -1,22 +1,34 @@
 import { useEffect } from "react";
+import { useCan } from "@/app/data";
+import { isVisitor, toolOf } from "@/app/layout";
 import { useAccounts } from "@/features/tools/signIn";
 import type { Account, Schemas, Session } from "@/lib/api";
 import { percent, when } from "@/lib/format";
-import { useApi } from "@/lib/server";
+import { api, useApi } from "@/lib/server";
 import { t } from "@/lib/text";
 import { advise, rank, readingOf, type Advice, type Candidate } from "./advice";
 import { useNow } from "./data";
 
-/** Compte dont une session se sert : le sien, sinon celui par défaut de l'outil. */
-export const accountOf = (session: Session, accounts: Account[] | undefined) =>
-  accounts?.find((account) =>
-    session.account_id
-      ? account.id === session.account_id
-      : account.tool === session.kind && account.default,
+/**
+ * Compte dont une session se sert : le sien, sinon celui par défaut de l'outil. D'un agent lancé à la
+ * main, seul le compte que Relay reconnaît est connu.
+ */
+export function accountOf(session: Session, accounts: Account[] | undefined) {
+  const visitor = isVisitor(session);
+  const id = visitor ? session.agent?.account_id : session.account_id;
+  return accounts?.find((account) =>
+    id ? account.id === id : !visitor && account.tool === toolOf(session) && account.default,
   );
+}
 
-/** Nom d'un compte à côté des autres du même outil. Celui d'origine porte le nom de l'outil lui-même. */
-export const nameOf = (account: Account) => (account.default ? t.usage.quota.main : account.label);
+/**
+ * Nom d'un compte à côté des autres du même outil. Celui d'origine porte le nom de l'outil lui-même,
+ * tant qu'il n'a pas été renommé.
+ */
+export const nameOf = (account: Account) =>
+  account.default && account.label === t.shell.session.kinds[account.tool]
+    ? t.usage.quota.main
+    : account.label;
 
 /** Pourquoi ce compte est conseillé, en une phrase. */
 export function why({ reason, only }: Advice, now: number): string {
@@ -55,15 +67,20 @@ export function useQuotas(server: string, fresh = false) {
   useEffect(() => {
     if (fresh) void refetch({ cancelRefetch: false });
   }, [fresh, refetch]);
+  // Demande aux comptes leurs limites du moment ; un événement d'usage dit quand elles sont là.
+  const ask = useCan(server)("usage.limits") && fresh;
+  useEffect(() => {
+    if (ask) api(server, "POST", "/v1/usage/limits").catch(() => undefined);
+  }, [ask, server]);
 
   const usageOf = (id: string) => usage.data?.accounts.find((entry) => entry.account_id === id);
-  const candidates = (tool: string): Candidate[] => {
-    const refused = new Set(
-      sessions
-        ?.filter((session) => session.limited && session.kind === tool)
-        .map((session) => accountOf(session, accounts)?.id),
-    );
-    return (accounts ?? [])
+  const refused = new Set(
+    sessions
+      ?.filter((session) => session.limited)
+      .map((session) => accountOf(session, accounts)?.id),
+  );
+  const candidates = (tool: string): Candidate[] =>
+    (accounts ?? [])
       .filter((account) => account.tool === tool)
       .map(({ id, default: main, login }) => ({
         id,
@@ -72,13 +89,21 @@ export function useQuotas(server: string, fresh = false) {
         usage: usageOf(id),
         refused: refused.has(id),
       }));
-  };
 
   return {
     accounts,
     now,
     reading: (id: string) => readingOf(usageOf(id), now),
+    refused: (id: string) => refused.has(id),
     advice: (tool: string): Advice | undefined => advise(candidates(tool), now),
+    /** Place d'un compte dans le conseil. Les déconnectés ferment la liste. */
+    order: (tool: string) => {
+      const ranked = rank(candidates(tool), now).map((advice) => advice.accountId);
+      return (id: string) => {
+        const at = ranked.indexOf(id);
+        return at < 0 ? ranked.length : at;
+      };
+    },
     /** Les autres comptes connectés du même outil, le meilleur en premier. */
     others: (tool: string, current: string | undefined): Advice[] =>
       rank(

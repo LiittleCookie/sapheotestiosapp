@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Request } from "@/features/chat/Request";
 import { useConversation } from "@/features/chat/data";
-import { labelOf, chats } from "@/app/layout";
+import { useCan } from "@/app/data";
+import { labelOf, talkerName, talkOf } from "@/app/layout";
 import type { Server } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { t } from "@/lib/text";
@@ -83,9 +84,7 @@ export function Home({
               {groups[group].map((entry) => (
                 <li key={`${entry.server.id} ${entry.session.id}`}>
                   <Row entry={entry} group={group} many={many} onTalk={onTalk} />
-                  {group === "asking" && chats(entry.session.kind) && (
-                    <Asked entry={entry} since={since} />
-                  )}
+                  {group === "asking" && <Asked entry={entry} since={since} />}
                 </li>
               ))}
             </ul>
@@ -107,7 +106,8 @@ function Row({
   many: boolean;
   onTalk: (server: string, session: string) => void;
 }) {
-  const talks = chats(session.kind);
+  const assistants = useCan(server.id)("chat.assistants");
+  const talks = talkOf(session, assistants) === "available";
   const folder = (session.project_path ?? session.cwd).split("/").filter(Boolean).at(-1);
   // Deux sessions du même dossier portent souvent le même nom.
   const last = group === "done" || group === "recent" ? session.last_activity_ms : null;
@@ -135,7 +135,13 @@ function Row({
 }
 
 /** La question ou l'autorisation, avec ses réponses : on répond sans entrer dans la conversation. */
-function Asked({ entry: { server, session }, since }: { entry: Entry; since: number }) {
+function Asked({ entry, since }: { entry: Entry; since: number }) {
+  const assistants = useCan(entry.server.id)("chat.assistants");
+  if (talkOf(entry.session, assistants) !== "available") return null;
+  return <Demand entry={entry} since={since} />;
+}
+
+function Demand({ entry: { server, session }, since }: { entry: Entry; since: number }) {
   const { chat, failure, reader } = useConversation(server.id, session.id);
   const request = chat?.requests[0];
   if (failure && !chat) return <FailureNotice failure={failure} />;
@@ -144,12 +150,13 @@ function Asked({ entry: { server, session }, since }: { entry: Entry; since: num
     <Request
       key={request.id}
       request={request}
-      tool={t.shell.session.kinds[session.kind]}
+      tool={talkerName(session)}
       agents={chat.agents}
       position={
         chat.requests.length > 1 ? t.chat.request.position(1, chat.requests.length) : undefined
       }
       onReply={(reply) => reader.reply(request.id, reply)}
+      onTerminal={() => openRelay({ server: server.id, session: session.id, mode: "terminal" })}
       since={since}
     />
   );

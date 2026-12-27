@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import type { Project, Session, SessionKind } from "@/lib/api";
+import { t } from "@/lib/text";
 
 export type View =
   | { kind: "home" }
@@ -22,9 +23,42 @@ export type View =
 /** Une même session se lit en conversation ou dans son terminal. */
 export type Mode = "chat" | "terminal";
 
-/** Seuls ces outils ont un chat ; les autres vivent dans leur terminal. */
+/** Outils que Relay pilote lui-même : demande initiale, équipes, routines, tickets. */
 export const chats = (kind: SessionKind): kind is "claude" | "codex" =>
   kind === "claude" || kind === "codex";
+
+/** Outils du catalogue dont un agent récent sait lire la conversation. */
+export const readsAssistant = (assistant: string | null | undefined) =>
+  assistant === "vibe" || assistant === "gemini";
+
+/** Outil qui tient le terminal, ou celui pour lequel la session a été ouverte. */
+export const toolOf = (session: Session): string | undefined =>
+  session.agent?.tool ??
+  (session.kind === "shell" ? undefined : (session.assistant ?? session.kind));
+
+/** Agent reconnu dans un terminal que Relay n'a pas ouvert pour lui. */
+export const isVisitor = (session: Session): boolean =>
+  session.agent != null && session.agent.tool !== (session.assistant ?? session.kind);
+
+/** Nom de l'outil d'une session. */
+export const talkerName = (session: Session): string =>
+  session.agent?.name ??
+  (session.kind === "assistant" ? session.name : t.shell.session.kinds[session.kind]);
+
+export type Talk = NonNullable<Session["agent"]>["chat"];
+
+/**
+ * Peut-on lire cette session en conversation ? `null` : la question ne se pose pas, et aucun bouton
+ * ne la pose. `assistants` : l'agent sait lire les conversations de Vibe et de Gemini.
+ */
+export function talkOf(session: Session, assistants: boolean): Talk | null {
+  const { agent, kind, assistant } = session;
+  const own = chats(kind) || (kind === "assistant" && readsAssistant(assistant) && assistants);
+  if (!agent) return own ? "available" : null;
+  // Une session que Relay a lancée reçoit le premier message avant que son journal existe.
+  if (agent.chat === "pending" && own && !isVisitor(session)) return "available";
+  return agent.chat;
+}
 
 export interface Layout {
   /** Sessions ouvertes en onglets. Fermer un onglet laisse la session vivre sur le serveur. */
@@ -97,9 +131,10 @@ export function closeTab(layout: Layout, id: string): Layout {
   return { ...layout, tabs, view: next ? { kind: "session", id: next } : { kind: "home" } };
 }
 
-/** Un terminal simple n'a pas de conversation. */
-export function modeOf(layout: Layout, session: Session): Mode {
-  return chats(session.kind) ? (layout.modes[session.id] ?? layout.mode) : "terminal";
+/** Un terminal simple s'ouvre en terminal tant qu'on n'a rien choisi pour lui. */
+export function modeOf(layout: Layout, session: Session, assistants: boolean): Mode {
+  if (talkOf(session, assistants) !== "available") return "terminal";
+  return layout.modes[session.id] ?? (session.kind === "shell" ? "terminal" : layout.mode);
 }
 
 /** Montre la session en chat, sans changer le mode des prochaines. */
@@ -107,14 +142,19 @@ export function inChat(layout: Layout, id: string): Layout {
   return inMode(layout, id, "chat");
 }
 
+/** Choix gardés, onglet fermé ou non. Au-delà, les plus anciens s'oublient. */
+export const KEPT_MODES = 200;
+
 export function inMode(layout: Layout, id: string, mode: Mode): Layout {
-  return { ...layout, modes: { ...layout.modes, [id]: mode } };
+  const others = Object.entries(layout.modes).filter(([known]) => known !== id);
+  const kept = [...others, [id, mode] as [string, Mode]].slice(-KEPT_MODES);
+  return { ...layout, modes: Object.fromEntries(kept) };
 }
 
-export function setMode(layout: Layout, id: string, mode: Mode): Layout {
-  // Seules les sessions encore ouvertes en onglet gardent leur mode.
-  const kept = Object.entries(layout.modes).filter(([known]) => layout.tabs.includes(known));
-  return { ...layout, mode, modes: { ...Object.fromEntries(kept), [id]: mode } };
+/** Choix de l'utilisateur. Celui d'un terminal simple ne vaut que pour lui. */
+export function setMode(layout: Layout, session: Pick<Session, "id" | "kind">, mode: Mode): Layout {
+  const next = inMode(layout, session.id, mode);
+  return session.kind === "shell" ? next : { ...next, mode };
 }
 
 /** Onglet voisin, en boucle. */
@@ -126,9 +166,14 @@ export function stepTab(layout: Layout, step: 1 | -1): Layout {
   return id ? show(layout, { kind: "session", id }) : layout;
 }
 
-/** Ce que la session est en train de faire, sinon son nom. */
+/**
+ * Ce que la session est en train de faire, sinon son nom. Un terminal qui porte encore le nom donné
+ * d'office prend celui de l'agent qui y tourne.
+ */
 export function labelOf(session: Session): string {
-  return session.title ?? session.name;
+  if (session.title) return session.title;
+  const plain = isVisitor(session) && /^Terminal( \d+)?$/.test(session.name);
+  return plain ? (session.agent?.name ?? session.name) : session.name;
 }
 
 /** Projet qui contient un dossier : le plus profond l'emporte. */

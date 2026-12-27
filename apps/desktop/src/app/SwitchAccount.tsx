@@ -2,7 +2,7 @@ import { useState } from "react";
 import { drafted, prepare } from "@/features/chat/Composer";
 import { KindIcon } from "@/features/tools/icons";
 import { limitOf } from "@/features/usage/advice";
-import { QuotaBars } from "@/features/usage/Quota";
+import { QuotaRest } from "@/features/usage/Quota";
 import { accountOf, nameOf, useQuotas, why } from "@/features/usage/quotas";
 import type { Session } from "@/lib/api";
 import { when } from "@/lib/format";
@@ -10,7 +10,7 @@ import { api, useAction, useLink } from "@/lib/server";
 import { t } from "@/lib/text";
 import { Button, Dialog, FailureNotice, Notice } from "@/ui";
 import { Drop } from "@/ui/Water";
-import { labelOf } from "./layout";
+import { labelOf, talkerName, toolOf } from "./layout";
 import css from "./shell.module.css";
 
 const text = t.shell.switch;
@@ -34,18 +34,15 @@ export function SwitchAccount({
   const offline = useLink(server).state === "offline";
   const [picked, setPicked] = useState(account);
   const current = accountOf(session, quotas.accounts);
-  const ranked = quotas.others(session.kind, current?.id);
+  const tool = toolOf(session) ?? session.kind;
+  const ranked = quotas.others(tool, current?.id);
+  const place = quotas.order(tool);
   const others = (quotas.accounts ?? [])
-    .filter((other) => other.tool === session.kind && other.id !== current?.id)
-    // Les déconnectés, absents du classement, ferment la liste.
+    .filter((other) => other.tool === tool && other.id !== current?.id)
     .sort((a, b) => place(a.id) - place(b.id));
-  function place(id: string) {
-    const at = ranked.findIndex((advice) => advice.accountId === id);
-    return at < 0 ? ranked.length : at;
-  }
   const best = ranked[0];
   const advised =
-    quotas.advice(session.kind) && best?.reason.kind !== "blocked" ? best?.accountId : undefined;
+    quotas.advice(tool) && best?.reason.kind !== "blocked" ? best?.accountId : undefined;
   const usable = others.filter((other) => other.login !== "logged_out");
   const chosen = usable.find((other) => other.id === picked) ?? usable[0];
   const busy = session.working === true || session.waiting === true;
@@ -151,12 +148,12 @@ export function SwitchAccount({
               {out ? (
                 <small>{text.loggedOut}</small>
               ) : (
-                <span id={`account-${other.id}-limits`} className={css.limits}>
-                  <QuotaBars
-                    account={nameOf(other)}
+                <span className={css.limits}>
+                  <QuotaRest
+                    id={`account-${other.id}-limits`}
                     reading={quotas.reading(other.id)}
+                    refused={quotas.refused(other.id)}
                     now={quotas.now}
-                    full
                   />
                 </span>
               )}
@@ -169,7 +166,7 @@ export function SwitchAccount({
           );
         })}
       </div>
-      {chosen && <p>{text.body(t.shell.session.kinds[session.kind], nameOf(chosen))}</p>}
+      {chosen && <p>{text.body(talkerName(session), nameOf(chosen))}</p>}
       {busy && (
         <Notice tone="warn" title={session.waiting ? text.waiting : text.working}>
           {text.later}

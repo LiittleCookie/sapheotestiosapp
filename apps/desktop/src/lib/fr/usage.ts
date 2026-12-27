@@ -23,6 +23,10 @@ export const usage = {
     seeUsage: "Voir la consommation",
     main: "Principal",
     advised: "conseillé",
+    rest: (share: string) => `reste ${share}`,
+    restUnknown: "inconnu",
+    renews: (when: string) => `renouvelé ${when}`,
+    renewedShort: "renouvelé",
     expiring: (span: string, minutes: number, rest: string) => {
       const hours = Math.floor(minutes / 60);
       const left =
@@ -31,7 +35,7 @@ export const usage = {
           : hours < 24
             ? `${hours} h ${String(minutes % 60).padStart(2, "0")}`
             : `${Math.floor(hours / 24)} j ${hours % 24} h`;
-      return `Conseillé : les ${span} se renouvellent dans ${left}, reste ${rest}`;
+      return `Conseillé : sur ${span}, ${rest} seraient perdus dans ${left}`;
     },
     room: (rest: string) => `Conseillé : le plus de marge, ${rest} restants`,
     least: (rest: string) => `Conseillé faute de mieux : il reste ${rest}`,

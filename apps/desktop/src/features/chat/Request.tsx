@@ -27,6 +27,7 @@ export function Request({
   position,
   agents,
   onReply,
+  onTerminal,
   since = 0,
 }: {
   request: ChatRequest;
@@ -34,6 +35,8 @@ export function Request({
   position: string | undefined;
   agents: ChatAgent[];
   onReply: (reply: ChatReply) => Promise<void>;
+  /** Pour une demande que seul le terminal sait régler. */
+  onTerminal: () => void;
   /** Quand la page est revenue à l'écran : la garde repart de là. */
   since?: number;
 }) {
@@ -62,7 +65,9 @@ export function Request({
   );
   return (
     <div ref={box} className={css.request} role="group" aria-labelledby={title} aria-live="polite">
-      {content.type === "questions" ? (
+      {request.terminal ? (
+        <ElseWhere content={content} heading={heading} onTerminal={onTerminal} />
+      ) : content.type === "questions" ? (
         <Questions
           questions={content.questions}
           title={title}
@@ -118,6 +123,64 @@ export function Request({
         </Choices>
       )}
       {send.error && <FailureNotice failure={send.error} />}
+    </div>
+  );
+}
+
+/** Demande que seul le terminal règle : ce qu'on en sait, et le moyen d'y aller. */
+function ElseWhere({
+  content,
+  heading,
+  onTerminal,
+}: {
+  content: ChatRequest["content"];
+  heading: (label: string) => ReactNode;
+  onTerminal: () => void;
+}) {
+  return (
+    <div className={css.choices} data-answers tabIndex={-1}>
+      <div className={css.asked}>
+        {heading(text.elsewhere)}
+        {content.type === "approval" && (
+          <>
+            {(content.reason ?? content.tool.title) && (
+              <p>{content.reason ?? content.tool.title}</p>
+            )}
+            {content.tool.files.length > 0
+              ? content.tool.files.map((file) => <Diff key={file.path} file={file} />)
+              : content.tool.subject && (
+                  <Code language={content.tool.action === "command" ? "bash" : ""}>
+                    {content.tool.subject}
+                  </Code>
+                )}
+          </>
+        )}
+        {content.type === "questions" &&
+          content.questions.map((question) => (
+            <div key={question.id}>
+              <p>{question.question}</p>
+              {question.options.length > 0 && (
+                <ul>
+                  {question.options.map((option) => (
+                    <li key={option.label}>{option.label}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        {content.type === "plan" && (
+          <div className={css.plan} tabIndex={0}>
+            <Markdown>{content.plan}</Markdown>
+          </div>
+        )}
+        {content.type === "folder" && <Code language="">{content.path}</Code>}
+        <p>{text.elsewhereBody}</p>
+      </div>
+      <footer>
+        <Button variant="primary" onClick={onTerminal}>
+          {text.inTerminal}
+        </Button>
+      </footer>
     </div>
   );
 }

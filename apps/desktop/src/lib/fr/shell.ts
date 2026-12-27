@@ -52,6 +52,16 @@ export const shell = {
     active: "actif",
     waiting: "à répondre",
     waitingHint: "Attend votre réponse",
+    waitingFor: {
+      question: "Attend votre réponse à une question",
+      permission: "Attend votre autorisation",
+      startup: "Attend votre accord pour démarrer",
+    },
+    noChat: {
+      unsupported: "Cet outil ne garde pas de journal que Relay sache lire.",
+      pending: "La conversation apparaîtra dès le premier échange.",
+      ambiguous: "Plusieurs conversations peuvent être celle de ce terminal. Relay ne devine pas.",
+    },
     queued: (count: number) => plural(count, "demande à la suite", "demandes à la suite"),
     held: { paused: "en pause", failed: "en pause", limit: "limite", closed: "", question: "" },
     interrupted: "interrompue",
@@ -68,8 +78,8 @@ export const shell = {
     places: { here: "Sur place", copy: "Dans une copie", team: "En équipe" },
     placeHint: {
       here: () => "L’agent modifie directement les fichiers du projet.",
-      copy: (changes: number) =>
-        `L’agent a ses propres fichiers et sa branche, à partir du dernier commit.${changes ? " Vos modifications en cours n’y sont pas." : ""}`,
+      copy: (changes: number, fresh: boolean) =>
+        `L’agent a ses propres fichiers et sa branche, à partir ${fresh ? "de la branche principale de GitHub, relue juste avant" : "du dernier commit"}.${changes ? " Vos modifications en cours n’y sont pas." : ""}`,
       team: () =>
         "L’agent peut en lancer d’autres, chacun dans sa copie, puis relire et réunir leur travail.",
     },
@@ -83,6 +93,7 @@ export const shell = {
     renameTitle: "Renommer la session",
     name: "Nom de la session",
     nameMissing: "Donnez un nom à cette session",
+    nameAutomatic: "Videz le champ pour revenir au titre automatique.",
     save: "Enregistrer",
     reopen: "Rouvrir",
     end: "Terminer la session",
@@ -238,6 +249,11 @@ export const shell = {
     updatingAgent: "Mise à jour de l’agent en cours. Vos sessions continuent.",
     agentUpdated: "Agent à jour",
     agentRolledBack: "La nouvelle version n’a pas démarré, l’ancienne a été remise en place",
+    rollback: (version: string) => `Revenir à la version ${version}`,
+    rollbackBody: "L’agent redémarre sur cette version. Vos sessions continuent.",
+    rollbackConfirm: "Revenir en arrière",
+    rollingBack: "Retour à la version précédente en cours. Vos sessions continuent.",
+    rollbackFailed: "Le retour n’a pas abouti, la version en service est conservée",
     tools: "Outils IA",
     roots: "Dossiers de projets",
     rootsBody: "Relay affiche les dépôts Git trouvés dans ces dossiers.",

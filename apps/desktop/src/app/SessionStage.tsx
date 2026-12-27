@@ -8,7 +8,7 @@ import { lastPress } from "@/lib/press";
 import { pourInto } from "@/ui";
 import { isStill, type Box } from "@/ui/liquid";
 import { boxOfElement, pour, Waking } from "@/ui/Water";
-import type { Mode } from "./layout";
+import { talkerName, type Mode } from "./layout";
 import css from "./shell.module.css";
 
 /** Le temps de voir la goutte se former, sans faire attendre une session déjà prête. */
@@ -124,7 +124,7 @@ export function SessionStage({
               server={server}
               session={session.id}
               active={active && mode === "terminal"}
-              multiline={session.kind !== "shell"}
+              multiline={session.kind !== "shell" || session.agent != null}
               onReady={mode === "terminal" ? ready : undefined}
               onReopen={onReopen}
               onClose={onClose}
@@ -151,10 +151,7 @@ export function SessionStage({
         <div className={css.awaken} data-done={asleep ? undefined : mode}>
           <Waking
             icon={<KindIcon of={session} size={30} />}
-            label={t.shell.session.waking(
-              session.kind === "assistant" ? session.name : t.shell.session.kinds[session.kind],
-              project,
-            )}
+            label={t.shell.session.waking(talkerName(session), project)}
           />
         </div>
       )}
