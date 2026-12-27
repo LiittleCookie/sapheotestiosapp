@@ -42,6 +42,17 @@ Settings in `config.json`, all optional: `port` (7410), `tailscale` (`true`), `r
 also chosen in the app), `accounts`, `auto_update` (`false`), `trust_folders` (`false`, approve
 folders without asking). Restart the agent after editing it by hand.
 
+### A server installed when Merja was called Relay
+
+The update renames the folders and leaves a link at each former location (`~/.config/relay`,
+`~/.local/state/relay`, `~/.local/share/relay`, `~/.local/bin/relay-agent`): open terminals, authorized devices
+and a return to 0.5.0 keep working. `~/.local/share/relay-tools` follows the same rule.
+
+Both services keep the names `relay-agent.service` and `relay-tmux.service`, because changing the tmux one would
+close every terminal. The server protection keeps its files too: `00-relay.conf`, `relay.local` and
+`60relay-upgrades`. `merja-agent uninstall` removes the folders, the links and these services. A new
+installation then only creates the new ones.
+
 ## Other AI tools
 
 They are installed in the home, without root. Those distributed through npm use their own Node.js, in `~/.local/share/merja-tools`, with a launcher in `~/.local/bin`. `merja-agent uninstall` leaves this folder in place. How updates work is described in [the app](app.md#update-the-tools).

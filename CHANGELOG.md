@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Changé / Changed
+
+- Renommage Relay -> Merja. L'app, l'agent (`merja-agent`), les dossiers, les identifiants et la documentation portent le nouveau nom.
+  / Renamed Relay -> Merja. The app, the agent (`merja-agent`), the folders, the identifiers and the documentation carry the new name.
+- Serveurs déjà installés : la mise à jour déplace les dossiers, garde les terminaux ouverts et les appareils autorisés. Les deux
+  services et les fichiers de protection gardent leur ancien nom.
+  / Servers already installed: the update moves the folders and keeps open terminals and authorized devices. Both services and the
+  protection files keep their former name.
+- Mac : les serveurs, les réglages et les secrets de Relay sont repris à la première ouverture. À prouver sur un vrai Mac.
+  / Mac: Relay's servers, settings and secrets are taken over at the first launch. Still to be proven on a real Mac.
+
+### Rupture / Breaking
+
+- iPhone et Apple Watch : l'identifiant change, donc iOS voit une autre app. Installez Merja, reliez-la de nouveau à vos serveurs, puis
+  supprimez Relay.
+  / iPhone and Apple Watch: the identifier changes, so iOS sees another app. Install Merja, connect it to your servers again, then
+  delete Relay.
+
 ## 0.5.0, 26/12/2026
 
 ### Ajouté / Added

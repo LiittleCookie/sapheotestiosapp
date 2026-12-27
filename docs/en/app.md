@@ -569,6 +569,13 @@ applies to the whole app, terminals and menus included, and is kept at the next 
 "Retirer ce serveur" (remove this server), in the settings, closes open sessions, uninstalls the agent,
 removes the SSH key from the server and erases this data. Your projects stay on the server.
 
+### Coming from Relay
+
+At its first launch, Merja copies the servers and settings of `fr.hugoinformatique.relay`, then takes over the secrets in the
+Keychain. macOS may ask you to allow this access, then the microphone, because it sees another app. The panel layout
+starts afresh. An app updated in place keeps the file name `Relay.app`: rename it in the Finder if you wish. This move
+has not been tried on a Mac yet.
+
 ## App and agent updates
 
 The published app looks for a new version in the GitHub Releases, at startup and then every half hour. A small

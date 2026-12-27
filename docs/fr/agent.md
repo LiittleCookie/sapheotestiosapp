@@ -42,6 +42,17 @@ Réglages de `config.json`, tous facultatifs : `port` (7410), `tailscale` (`true
 projets, choisis aussi dans l'app), `accounts`, `auto_update` (`false`), `trust_folders` (`false`, approuver
 les dossiers sans demander). Redémarrer l'agent après une modification à la main.
 
+### Un serveur installé quand Merja s'appelait Relay
+
+La mise à jour renomme les dossiers et laisse un lien à chaque ancien emplacement (`~/.config/relay`,
+`~/.local/state/relay`, `~/.local/share/relay`, `~/.local/bin/relay-agent`) : les terminaux ouverts, les appareils
+autorisés et un retour à la 0.5.0 continuent de fonctionner. `~/.local/share/relay-tools` suit la même règle.
+
+Les deux services gardent le nom `relay-agent.service` et `relay-tmux.service`, car changer celui de tmux fermerait
+tous les terminaux. La protection du serveur garde aussi ses fichiers : `00-relay.conf`, `relay.local` et
+`60relay-upgrades`. `merja-agent uninstall` retire les dossiers, les liens et ces services. Une
+réinstallation ne crée ensuite que les nouveaux.
+
 ## Autres outils IA
 
 Ils s'installent dans le home, sans root. Ceux que npm distribue utilisent un Node.js à part, dans `~/.local/share/merja-tools`, avec un lanceur dans `~/.local/bin`. `merja-agent uninstall` laisse ce dossier en place. Le fonctionnement des mises à jour est décrit dans [l'app](app.md#mettre-à-jour-les-outils).

@@ -41,6 +41,7 @@ une machine partagée. Les autres tests lisent un faux système par `MERJA_SYSTE
   l'écran la demande d'approbation d'un dossier. `advice/` :
   réglages coûteux. `library/` : skills lues dans des dépôts GitHub nus, `catalog.json` les conseille.
   `assistants/` : outils des autres éditeurs, un `catalog.json` et un logo chacun, terminal seulement.
+  `legacy.rs` : noms d'avant, quand Merja s'appelait Relay ; les dossiers sont déplacés au démarrage.
   `handover.rs` et `usage/moves.rs` : conversation continuée sous un autre compte, usage réparti entre eux.
   `sockets.rs` : ports ouverts, lus dans `/proc` ; `ports.rs` : apps en développement. `security.rs` : protection du serveur, et `security/apply.sh` que l'utilisateur lance avec `sudo`. `github/` : pull requests par `gh`, dont le jeton n'est jamais lu (`gh.js` le remplace dans la démo : jamais le vrai dans un test). `upkeep.rs` : installation et mise à jour des outils, automatique ou non. `aiconfig/health.rs` : état MCP.
 - `crates/merja-client` : cœur de l'app sans Tauri. `core.rs` commandes, `ssh.rs`, `install.rs`,
@@ -85,5 +86,7 @@ compté sur 25 heures par mois. Une étiquette `v…` publie une version.
 - Contenu d'une skill : lu, jamais exécuté. Prix et stock d'une offre : lus et datés, jamais supposés.
 - iPhone : dans `Shared`, tout est `nonisolated` (l'app est isolée sur le fil principal, pas ses extensions). Une demande
   partielle ne s'autorise jamais hors de l'app. `AgentsAttributes` fait partie du contrat : l'agent le nomme.
+- Un nom écrit chez l'utilisateur ou échangé entre versions (dossier, unité, fichier, référence Git, étiquette de protocole) ne change
+  pas sans que l'ancien soit repris : `legacy.rs` de l'agent et du client.
 - Docs en français et en anglais dans le même changement.
 - Dépôt destiné au public : ni prénom, ni nom de machine, ni chemin personnel, y compris dans les commits.

@@ -577,6 +577,13 @@ et menus compris, et reste en place au prochain lancement.
 « Retirer ce serveur », dans les réglages, ferme les sessions ouvertes, désinstalle l'agent, retire la
 clé SSH du serveur et efface ces données. Les projets restent sur le serveur.
 
+### Venir de Relay
+
+À sa première ouverture, Merja copie les serveurs et les réglages de `fr.hugoinformatique.relay`, puis reprend les secrets
+dans le Trousseau. macOS peut demander d'autoriser cet accès, puis le micro, car il voit une autre app. La disposition des
+panneaux repart de zéro. Une app mise à jour sur place garde le nom de fichier `Relay.app` : renommez-la dans le Finder si
+vous le souhaitez. Ce passage n'a pas encore été essayé sur un Mac.
+
 ## Mises à jour de l'app et de l'agent
 
 L'app publiée cherche une nouvelle version dans les Releases GitHub, au démarrage puis toutes les
