@@ -43,7 +43,7 @@ use crate::events::Events;
 use crate::images;
 use crate::paths::Paths;
 use crate::points;
-use crate::present::Tool;
+use crate::present::{GEMINI, Tool};
 use crate::sessions::{Asked as Awaited, Sessions, Watched};
 use crate::tmux::server::Tmux;
 use crate::util::now_ms;
@@ -131,7 +131,8 @@ struct Watch {
     outside: Option<Outside>,
     /// L'outil a été lancé hors de Relay : ses demandes se lisent dans son journal et à l'écran.
     visitor: bool,
-    dialog: Option<Dialog>,
+    /// Dernier dialogue lu, avec le début de l'attente pendant laquelle il l'a été.
+    dialog: Option<(i64, Option<Dialog>)>,
     visitor_shown: Option<Shown>,
     /// Demande réglée depuis l'app, tant que l'outil ne l'a pas noté.
     answered: Option<String>,
@@ -303,6 +304,12 @@ impl Watch {
         }
     }
 
+    /// Dialogue lu pendant cette attente. Un écran lu pendant la précédente montre une demande déjà
+    /// réglée.
+    fn looked(&self, since_ms: i64) -> Option<&Option<Dialog>> {
+        self.dialog.as_ref().filter(|(since, _)| *since == since_ms).map(|(_, dialog)| dialog)
+    }
+
     /// Demande que ses hooks n'ont pas transmise : outil lancé hors de Relay, ou dialogue que Claude
     /// Code ne confie à aucun hook.
     fn unheard(&mut self, info: &Watched) {
@@ -319,38 +326,54 @@ impl Watch {
             }
             return;
         };
-        let dialog = self.dialog.clone();
+        let looked = self.looked(since_ms);
+        if looked.is_none() && early {
+            self.visitor_shown = None;
+            return;
+        }
+        let dialog = looked.cloned().flatten();
         let Some(view) = &self.view else { return };
-        let calls = view.main.parser.calls().iter().filter(|call| !call.done);
-        let question = |call: &&claude::Call| call.name == claude::requests::QUESTION;
-        let call = match waiting {
-            WaitingKind::Question => calls.clone().find(question),
-            _ => calls.clone().find(|call| !question(call)),
+        let open = view.main.parser.calls().iter().filter(|call| !call.done);
+        let open: Vec<(&str, Asked)> =
+            open.map(|call| (call.id.as_str(), Asked::noted(&call.name, &call.input))).collect();
+        let asks = |asked: &Asked| asked.tool == claude::requests::QUESTION;
+        let call = if waiting == WaitingKind::Question {
+            open.iter().rfind(|(_, asked)| asks(asked))
+        } else {
+            // Une commande déjà permise peut tourner pendant qu'une autre attend : l'écran tranche.
+            let mut calls = open.iter().filter(|(_, asked)| !asks(asked));
+            let cited = |asked: &Asked| {
+                let clue = asked.clue().zip(dialog.as_ref());
+                clue.is_some_and(|(clue, dialog)| dialog.cites(clue))
+            };
+            let found = calls.clone().find(|(_, asked)| cited(asked));
+            found.or_else(|| calls.next().filter(|_| calls.next().is_none()))
         };
-        let shown = match call {
-            Some(call) => {
-                let asked = Asked::noted(&call.name, &call.input);
-                let at_ms = if since_ms > 0 { since_ms } else { now_ms() };
-                asked.shown(call.id.clone(), at_ms, &info.cwd, dialog)
-            }
+        let since_ms = if since_ms > 0 { since_ms } else { now_ms() };
+        let read = dialog.clone().filter(|_| waiting == WaitingKind::Question);
+        let shown = if let Some((id, asked)) = call {
+            asked.shown((*id).to_owned(), since_ms, &info.cwd, dialog)
+        } else if let Some(shown) = read.and_then(|dialog| outside::question(since_ms, dialog)) {
+            shown
+        } else if early {
+            // L'outil n'a pas fini de l'écrire ou de l'afficher.
+            return;
+        } else {
             // Un sous-agent, un menu : l'écran seul dit de quoi il s'agit.
-            None => {
-                let id = format!("screen:{since_ms}");
-                outside::from_screen(id, since_ms, "Claude Code", dialog)
-            }
+            outside::from_screen(format!("screen:{since_ms}"), since_ms, "Claude Code", dialog)
         };
         if self.answered.as_ref() == Some(&shown.request.id) {
             self.visitor_shown = None;
             return;
         }
         self.answered = None;
-        // Une lecture manquée de l'écran ne retire pas une demande déjà complète.
-        let kept = self.visitor_shown.as_ref().is_some_and(|known| {
-            known.request.id == shown.request.id
-                && !known.request.terminal
-                && shown.request.terminal
-        });
-        if !kept {
+        let known = self
+            .visitor_shown
+            .as_ref()
+            .is_some_and(|known| known.request.id == shown.request.id && !known.request.terminal);
+        // Une lecture manquée de l'écran ne retire pas une demande déjà complète, et l'outil note son
+        // attente avant de la dessiner : le terminal n'est proposé que si rien d'autre ne vient.
+        if !shown.request.terminal || !(known || early) {
             self.visitor_shown = Some(shown);
         }
     }
@@ -359,12 +382,11 @@ impl Watch {
     fn awaited(&self, info: &Watched) -> Option<Awaited> {
         let requests: Vec<ChatRequest> =
             self.pending.iter().map(|pending| pending.request.clone()).collect();
-        let shown = self.visitor_shown.as_ref().map(|shown| shown.request.clone());
-        awaited(&requests).or_else(|| awaited(shown.as_slice())).or_else(|| {
-            let kind = info.doing.waiting.filter(|_| info.visitor && !info.quit)?;
-            let answered = self.answered.is_some();
-            let since_ms = info.doing.since_ms.unwrap_or_else(now_ms);
-            (!answered).then_some(Awaited { kind, since_ms })
+        awaited(&requests).or_else(|| {
+            // Le dialogue fermé, l'outil met un instant à le noter.
+            let known = self.visitor_shown.is_some() || (info.visitor && self.answered.is_none());
+            let kind = info.doing.waiting.filter(|_| known && !info.quit)?;
+            Some(Awaited { kind, since_ms: info.doing.since_ms.unwrap_or_else(now_ms) })
         })
     }
 
@@ -605,7 +627,7 @@ impl Inner {
     fn publish(&self, session: &str, watch: &mut Watch, info: &Watched) {
         watch.refresh(info);
         let folder = self.folder(session);
-        let folder = folder.as_ref().and_then(|one| awaited(std::slice::from_ref(one)));
+        let folder = folder.as_ref().map(outside::startup);
         self.sessions.set_waiting(session, folder.or_else(|| watch.awaited(info)));
         if let Some(view) = &mut watch.view
             && view.main.thread.revision() != view.announced
@@ -733,7 +755,7 @@ impl Inner {
                 watch.follow(&info);
                 if let Some((seen, dialog)) = seen {
                     watch.look(seen);
-                    watch.dialog = dialog;
+                    watch.dialog = Some((info.doing.since_ms.unwrap_or(0), dialog));
                 }
                 let idle = watch.pending.is_empty()
                     && watch.view.as_ref().is_some_and(|view| {
@@ -861,12 +883,22 @@ impl Chats {
                 let watch = self.0.watch(id);
                 let watch = lock(&watch);
                 let view = watch.outside.as_ref().ok_or_else(starting)?;
-                if view.shown.is_some() {
+                // Même pas encore lisible à l'écran, une demande prendrait le message pour réponse.
+                if view.shown.is_some() || view.since_ms.is_some() {
                     return Err(pending_request());
                 }
                 if view.thread.state() != ChatState::Ready {
                     return Err(starting());
                 }
+            }
+            // Gemini se dit prêt même derrière un menu, qui prendrait le message.
+            let menu = info.tool == Some(Tool::Assistant(GEMINI))
+                && self.0.capture(id).await.is_none_or(|screen| {
+                    dialog::read(&screen)
+                        .is_some_and(|dialog| dialog.choices.iter().any(|one| one.chosen))
+                });
+            if menu {
+                return Err(pending_request());
             }
             return self.paste(id, &info, &text, &images).await;
         }
@@ -1262,4 +1294,21 @@ fn show(watch: &mut Watch, input: &Value) {
         live.done |= done;
     }
     watch.busy |= !done;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_dialog_only_counts_for_the_wait_it_was_read_in() {
+        let old = dialog::read("Ready to submit your answers?\n\n❯ 1. Submit answers\n  2. Cancel");
+        assert!(old.is_some());
+        let mut watch = Watch { dialog: Some((1, old.clone())), ..Watch::default() };
+        assert_eq!(watch.looked(1).map(Option::is_some), Some(true));
+        assert!(watch.looked(2).is_none());
+        // Regardé pendant cette attente, sans rien y trouver : ce n'est pas « pas encore regardé ».
+        watch.dialog = Some((2, None));
+        assert_eq!(watch.looked(2).map(Option::is_some), Some(false));
+    }
 }

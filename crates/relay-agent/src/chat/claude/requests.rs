@@ -42,6 +42,14 @@ impl Asked {
         Self { tool: tool.to_owned(), input: input.clone(), suggestions: Vec::new() }
     }
 
+    /// Ce qu'un dialogue cite de cet appel.
+    pub fn clue(&self) -> Option<&str> {
+        let text = |key: &str| self.input[key].as_str().filter(|text| !text.is_empty());
+        let path = text("file_path").or_else(|| text("notebook_path")).or_else(|| text("path"));
+        let name = path.and_then(|path| Path::new(path).file_name()?.to_str());
+        text("command").or(name).or_else(|| text("url")).or_else(|| text("query"))
+    }
+
     /// Demande à montrer avec les seuls choix que l'écran propose.
     pub fn shown(&self, id: String, at_ms: i64, cwd: &Path, dialog: Option<Dialog>) -> Shown {
         let choices = dialog.as_ref().map(Dialog::approvals).unwrap_or_default();
@@ -57,7 +65,8 @@ impl Asked {
                 offered.is_empty()
             }
         };
-        Shown { request: ChatRequest { id, at_ms, agent_id: None, content, terminal }, dialog }
+        let request = ChatRequest { id, at_ms, agent_id: None, content, terminal };
+        Shown { request, dialog, partial: false }
     }
 
     pub fn content(&self, cwd: &Path) -> RequestContent {

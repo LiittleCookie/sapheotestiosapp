@@ -144,10 +144,10 @@ impl Vibe {
             let name = current["generation"].as_str()?;
             name.bytes().all(|byte| byte.is_ascii_digit()).then(|| name.to_owned())
         });
-        if let Some(generation) = current.filter(|generation| *generation != self.generation) {
-            if self.snapshot(&generation, thread, cwd).is_some() {
-                self.generation = generation;
-            }
+        if let Some(generation) = current.filter(|generation| *generation != self.generation)
+            && self.snapshot(&generation, thread, cwd).is_some()
+        {
+            self.generation = generation;
         }
         self.follow(thread, cwd);
     }

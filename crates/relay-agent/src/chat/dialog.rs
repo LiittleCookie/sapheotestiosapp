@@ -3,7 +3,7 @@
 //! Sert quand rien d'autre ne permet de répondre : l'outil n'a pas été lancé par Relay, ou n'a pas de
 //! protocole pour cela. Une touche ne part que si l'écran montre toujours le choix attendu.
 
-use relay_protocol::chat::{ApprovalChoice, ChatQuestion, ChoiceEffect};
+use relay_protocol::chat::{ApprovalChoice, ChatQuestion, ChoiceEffect, QuestionOption};
 
 /// Un dialogue est en bas de l'écran : plus haut, c'est une liste citée par la conversation.
 const BELOW: usize = 8;
@@ -17,6 +17,8 @@ pub struct Choice {
     pub chosen: bool,
     /// État de la case, pour une question à plusieurs réponses.
     pub checked: Option<bool>,
+    /// Lignes écrites sous le libellé.
+    pub detail: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,12 +60,22 @@ fn choice(line: &str) -> Option<Choice> {
     let boxed = boxes.iter().find_map(|(mark, on)| Some((rest.strip_prefix(mark)?, *on)));
     let (label, checked) = boxed.map_or((rest, None), |(label, on)| (label, Some(on)));
     let label = label.trim().to_owned();
-    (!label.is_empty()).then_some(Choice { number, label, chosen, checked })
+    (!label.is_empty()).then_some(Choice { number, label, chosen, checked, detail: Vec::new() })
 }
 
 /// Le dialogue en bas de cet écran, s'il y en a un.
 #[must_use]
 pub fn read(screen: &str) -> Option<Dialog> {
+    find(screen, BELOW)
+}
+
+/// Menu d'accueil : il peut être suivi de longues explications, mais une de ses lignes est choisie.
+#[must_use]
+pub fn menu(screen: &str) -> Option<Dialog> {
+    find(screen, usize::MAX).filter(|dialog| dialog.choices.iter().any(|one| one.chosen))
+}
+
+fn find(screen: &str, below: usize) -> Option<Dialog> {
     let lines: Vec<&str> = screen.lines().map(bare).filter(|line| !line.is_empty()).collect();
     let found: Vec<(usize, Choice)> =
         lines.iter().enumerate().filter_map(|(at, line)| Some((at, choice(line)?))).collect();
@@ -73,11 +85,15 @@ pub fn read(screen: &str) -> Option<Dialog> {
     for (at, choice) in &found[first..] {
         // Une ligne de description peut commencer par un nombre.
         if usize::from(choice.number) == choices.len() + 1 {
+            if let Some(before) = choices.last_mut() {
+                let between = lines[last + 1..*at].iter().filter(|line| !is_rule(line));
+                before.detail = between.map(|line| (*line).to_owned()).collect();
+            }
             choices.push(choice.clone());
             last = *at;
         }
     }
-    if choices.len() < 2 || lines.len() - 1 - last > BELOW {
+    if choices.len() < 2 || lines.len() - 1 - last > below {
         return None;
     }
     let above = lines[..found[first].0].iter().rev().take_while(|line| !is_rule(line));
@@ -164,6 +180,52 @@ impl Dialog {
         self.choices.iter().find(same).map(|choice| choice.number)
     }
 
+    /// Question lue à l'écran, quand l'outil ne l'a pas encore notée dans son journal. Une seule est
+    /// affichée à la fois : la suivante sera une autre demande.
+    #[must_use]
+    pub fn question(&self) -> Option<ChatQuestion> {
+        // Onglets d'une série de questions, ou titre court de celle-ci.
+        let tab = |line: &&String| line.starts_with(['←', '☐', '☒', '☑', '✔']);
+        let tabs = self.heading.iter().rposition(|line| tab(&line));
+        let text = &self.heading[tabs.map_or(0, |at| at + 1)..];
+        let question = text.join(" ");
+        let header = tabs.map(|at| self.heading[at].as_str()).filter(|line| !line.contains('←'));
+        let own = |one: &&Choice| {
+            let label = one.label.to_lowercase();
+            !label.starts_with("chat about this")
+                && Some(one.number) != self.free().map(|f| f.number)
+        };
+        let options: Vec<QuestionOption> = self
+            .choices
+            .iter()
+            .take_while(own)
+            .map(|one| QuestionOption {
+                label: one.label.clone(),
+                description: (!one.detail.is_empty()).then(|| one.detail.join(" ")),
+                preview: None,
+            })
+            .collect();
+        (!question.is_empty() && !options.is_empty()).then(|| ChatQuestion {
+            id: "q0".to_owned(),
+            header: header
+                .map(|line| line.trim_start_matches(['☐', '☒', '☑', '✔', ' ']).to_owned()),
+            question,
+            multiple: self.choices[0].checked.is_some(),
+            free_text: self.free().is_some(),
+            secret: false,
+            options,
+        })
+    }
+
+    /// L'écran parle-t-il de cet appel ? `clue` : sa commande, son fichier, son adresse.
+    #[must_use]
+    pub fn cites(&self, clue: &str) -> bool {
+        let squeeze = |text: &str| -> String { text.split_whitespace().collect() };
+        let clue: String =
+            squeeze(clue.lines().next().unwrap_or_default()).chars().take(40).collect();
+        !clue.is_empty() && squeeze(&self.heading.join(" ")).contains(&clue)
+    }
+
     /// Cette question est-elle celle affichée ? L'écran la coupe à sa largeur : seul l'ordre des mots
     /// compte.
     #[must_use]
@@ -217,8 +279,6 @@ impl Dialog {
 
 #[cfg(test)]
 mod tests {
-    use relay_protocol::chat::QuestionOption;
-
     use super::*;
 
     const VIBE: &str = "\
@@ -288,6 +348,52 @@ mod tests {
         assert_eq!(read(&quoted), None);
         assert_eq!(read("1. seul\n> "), None);
         assert_eq!(read(""), None);
+    }
+
+    #[test]
+    fn a_question_is_read_from_the_screen_alone() {
+        let screen = "\
+❯ Pose trois questions
+────────────────
+←  ☐ Taille  ☐ Garniture  ✔ Submit  →
+
+Quelle taille ?
+
+❯ 1. S
+     Petite
+  2. M
+     Moyenne, la plus
+     demandée
+  3. Type something.
+────────────────
+  4. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel";
+        let question = read(screen).unwrap().question().unwrap();
+        assert_eq!((question.question.as_str(), question.header), ("Quelle taille ?", None));
+        let options: Vec<_> = question
+            .options
+            .iter()
+            .map(|one| (one.label.as_str(), one.description.as_deref().unwrap_or_default()))
+            .collect();
+        assert_eq!(options, [("S", "Petite"), ("M", "Moyenne, la plus demandée")]);
+        assert!(question.free_text && !question.multiple);
+        // La relecture finale est une question comme une autre.
+        let review = "────\n←  ☒ Taille  ✔ Submit  →\nReady to submit your answers?\n\
+                      ❯ 1. Submit answers\n  2. Cancel";
+        let question = read(review).unwrap().question().unwrap();
+        assert_eq!(question.options.len(), 2);
+        assert!(!question.free_text);
+        let single = "────\n ☐ Boisson\n\nThé ?\n❯ 1. Oui\n  2. Non";
+        let question = read(single).unwrap().question().unwrap();
+        assert_eq!(question.header.as_deref(), Some("Boisson"));
+    }
+
+    #[test]
+    fn a_call_is_matched_with_what_the_screen_shows() {
+        let dialog = read(CLAUDE).unwrap();
+        assert!(dialog.cites("touch essai.txt"));
+        assert!(!dialog.cites("rm essai.txt") && !dialog.cites(""));
     }
 
     #[test]

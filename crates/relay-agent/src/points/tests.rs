@@ -114,7 +114,7 @@ impl Desk {
             paths.clone(),
             None,
             service,
-            Arc::new(crate::config::Config::load(&paths).unwrap()),
+            Arc::new(crate::config::Config::load(paths).unwrap()),
             Events::default(),
         )
         .await

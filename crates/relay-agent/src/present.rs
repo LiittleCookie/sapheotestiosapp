@@ -13,6 +13,7 @@ use relay_protocol::sessions::{ChatAccess, SessionKind, WaitingKind};
 use serde_json::Value;
 
 use crate::assistants;
+use crate::util::now_ms;
 
 pub const GEMINI: &str = "gemini";
 pub const VIBE: &str = "vibe";
@@ -201,6 +202,8 @@ fn words(pid: u32) -> Option<Vec<Vec<u8>>> {
     Some(line.split(|byte| *byte == 0).map(<[u8]>::to_vec).collect())
 }
 
+/// Le temps que Vibe met à revenir à la conversation demandée.
+const RESUMING_MS: i64 = 20_000;
 /// Commandes d'un outil qui n'ouvrent pas de conversation : connexion, réglages, services.
 const ERRANDS: [&str; 34] = [
     "agents",
@@ -350,7 +353,7 @@ pub fn look(
                 }
             }
             Tool::Codex => codex(&mut present, home, &table.under(pid), &words),
-            Tool::Assistant(VIBE) => vibe(&mut present, home, &table.under(pid)),
+            Tool::Assistant(VIBE) => vibe(&mut present, home, &table.under(pid), &words),
             Tool::Assistant(GEMINI) => gemini(&mut present, home, &words, memory),
             Tool::Assistant(_) => {}
         }
@@ -469,7 +472,7 @@ fn codex(present: &mut Present, home: &Path, under: &[u32], words: &[Vec<u8>]) {
 }
 
 /// Vibe verrouille la conversation affichée : `logs/session/active/<id>.lock`.
-fn vibe(present: &mut Present, home: &Path, under: &[u32]) {
+fn vibe(present: &mut Present, home: &Path, under: &[u32], words: &[Vec<u8>]) {
     let [dir] = environment(present.pid, ["VIBE_HOME"]);
     let dir = dir.unwrap_or_else(|| home_of(present.pid, home).join(".vibe"));
     let logs = dir.join("logs/session");
@@ -483,6 +486,10 @@ fn vibe(present: &mut Present, home: &Path, under: &[u32]) {
     present.config_dir = Some(dir);
     match ids.as_slice() {
         [] => {}
+        // Vibe en ouvre une neuve avant de revenir à celle qu'on lui demande.
+        [id] if words.iter().skip_while(|word| *word != b"--resume").nth(1).is_some_and(
+            |asked| asked != id.as_bytes() && now_ms() - present.started_ms < RESUMING_MS,
+        ) => {}
         [id] => {
             present.conversation = Some((*id).to_owned());
             present.journal = Some(logs.join("unified").join(id));

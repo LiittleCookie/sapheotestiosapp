@@ -4,18 +4,18 @@
 //! l'écran la montre. Relay la lit, la présente dans le chat et répond au clavier, après avoir vérifié
 //! que l'écran montre toujours la même chose.
 
+use std::path::Path;
 use std::time::Duration;
 
 use relay_protocol::chat::{ApprovalChoice, ChatReply, ChatRequest, ChoiceEffect, RequestContent};
-use relay_protocol::sessions::WaitingKind;
 use relay_protocol::system::Topic;
 
 use super::dialog::{self, Dialog};
-use super::outside::from_screen;
+use super::outside::{from_screen, startup};
 use super::{Inner, closed, lock, tmux, tmux_feed};
 use crate::error::{ApiError, ApiResult};
 use crate::present::{GEMINI, Tool, VIBE};
-use crate::sessions::{Asked, Watched};
+use crate::sessions::Watched;
 use crate::util::{now_ms, random_hex};
 
 pub const ALWAYS: &str = "always";
@@ -88,7 +88,7 @@ fn question(screen: &str) -> Option<Opening> {
     if let Some(steps) = steps(screen) {
         return Some(Opening::Steps(steps));
     }
-    let dialog = dialog::read(screen)?;
+    let dialog = dialog::menu(screen)?;
     let low = |text: &str| text.to_lowercase();
     let about = dialog
         .heading
@@ -103,21 +103,23 @@ fn question(screen: &str) -> Option<Opening> {
         find(&["trust folder", "trust this folder", "yes, trust", "yes"]),
         find(&["don't trust", "don’t trust", "no"]),
     );
+    let about = about || yes.is_some_and(|yes| low(&yes.label).contains("trust this folder"));
     match (yes, no) {
         (Some(yes), Some(no)) if about => Some(Opening::Numbers(yes.number, no.number)),
-        // Une ligne choisie : c'est un menu, pas une liste dans un texte d'accueil.
-        _ if dialog.choices.iter().any(|one| one.chosen) => Some(Opening::Other(dialog)),
-        _ => None,
+        _ => Some(Opening::Other(dialog)),
     }
 }
 
 /// La question ne vient qu'au démarrage, avant que l'outil ait dit quoi que ce soit.
-fn opening(info: &Watched) -> bool {
+/// `worked` : il a déjà répondu depuis qu'il tourne.
+fn opening(info: &Watched, worked: bool) -> bool {
     let silent = match info.tool {
         // Un Claude lancé hors de Relay a son fichier dès que le dossier est approuvé.
         Some(Tool::Claude) if !info.visitor => !info.started,
         Some(Tool::Claude | Tool::Codex) => info.conversation_id.is_none(),
-        Some(Tool::Assistant(VIBE | GEMINI)) => info.journal.is_none(),
+        Some(Tool::Assistant(VIBE)) => info.journal.is_none(),
+        // Gemini ouvre son journal avant même de demander la connexion.
+        Some(Tool::Assistant(GEMINI)) => !worked,
         Some(Tool::Assistant(_)) | None => false,
     };
     silent && info.hub.is_some() && !info.quit
@@ -130,8 +132,7 @@ impl Inner {
     }
 
     fn set_folder(&self, session: &str, asked: Option<ChatRequest>) {
-        let waiting =
-            asked.as_ref().map(|asked| Asked { kind: WaitingKind::Startup, since_ms: asked.at_ms });
+        let waiting = asked.as_ref().map(startup);
         let before = {
             let mut folders = lock(&self.folders);
             match asked {
@@ -154,7 +155,10 @@ impl Inner {
     pub(super) async fn watch_folders(&self) {
         for session in self.sessions.list() {
             let info = self.sessions.watched(&session.id);
-            let asked = match info.as_ref().filter(|info| opening(info)) {
+            let watch = lock(&self.watches).get(&session.id).cloned();
+            let worked = watch
+                .is_some_and(|watch| lock(&watch).outside.as_ref().is_some_and(|view| view.worked));
+            let asked = match info.as_ref().filter(|info| opening(info, worked)) {
                 Some(_) => self.capture(&session.id).await.and_then(|screen| question(&screen)),
                 None => None,
             };
@@ -179,7 +183,10 @@ impl Inner {
                 continue;
             }
             let known = known.is_some_and(|known| !known.terminal);
-            if self.config.get().trust_folders && self.approve(&session.id).await.is_ok() {
+            // Un outil lancé à la main a pu l'être ailleurs que dans le dossier de la session.
+            let chosen = !info.visitor || info.cwd == Path::new(&session.cwd);
+            let trusted = chosen && self.config.get().trust_folders;
+            if trusted && self.approve(&session.id).await.is_ok() {
                 self.set_folder(&session.id, None);
             } else if !known {
                 self.set_folder(&session.id, Some(request(&info)));
@@ -325,6 +332,20 @@ mod tests {
         let wider = gemini.replace("1. Trust folder", "1. Trust drive");
         assert!(matches!(question(&wider), Some(Opening::Other(_))));
         assert_eq!(question(CLAUDE), Some(Opening::Steps(1)));
+        let claude = "\
+ Accessing workspace:
+
+ /home/camille/atelier-velo
+
+ Quick safety check: Is this a project you created or one you trust?
+
+ Security guide
+
+ ❯ 1. Yes, I trust this folder
+   2. No, exit
+
+ Enter to confirm · Esc to cancel";
+        assert_eq!(question(claude), Some(Opening::Numbers(1, 2)));
         // Un avertissement est montré, jamais réglé à la place de l'utilisateur.
         let warning =
             "WARNING: running in Bypass Permissions mode\n❯ 1. No, exit\n  2. Yes, I accept";

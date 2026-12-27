@@ -54,9 +54,14 @@ pub fn check(tool: Option<Tool>, wanted: &Wanted) -> ApiResult<()> {
     if wanted.mode.is_some() && tool.is_none() {
         return Err(unavailable("permission mode"));
     }
-    if matches!(wanted.mode, Some(PermissionMode::AcceptEdits | PermissionMode::Plan))
-        && tool != Some(Tool::Claude)
-    {
+    let refused = match wanted.mode {
+        Some(PermissionMode::AcceptEdits) => tool == Some(Tool::Codex),
+        Some(PermissionMode::Plan) => {
+            matches!(tool, Some(Tool::Codex | Tool::Assistant(VIBE)))
+        }
+        _ => false,
+    };
+    if refused {
         return Err(unavailable("permission mode"));
     }
     if wanted.model.is_some() && tool.is_none() {
@@ -109,8 +114,7 @@ pub async fn arguments(tool: Tool, program: &Path, wanted: &Wanted) -> Vec<Strin
             args.push(match mode {
                 Bypass => "auto-approve",
                 Auto if recent => "smart-approve",
-                Auto | AcceptEdits => "accept-edits",
-                Plan => "plan",
+                Auto | AcceptEdits | Plan => "accept-edits",
                 Default if recent => "ask",
                 Default => "default",
             });

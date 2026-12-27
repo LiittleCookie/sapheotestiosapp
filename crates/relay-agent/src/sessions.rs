@@ -645,9 +645,11 @@ impl Sessions {
         };
         let home = self.paths.home.clone();
         let read = tokio::task::spawn_blocking(move || {
-            let read = sources.into_iter().filter_map(|(id, source)| {
-                let path = source.find(&home)?;
-                Some((id, source.known.refreshed(source.tool, &path)))
+            let read = sources.into_iter().map(|(id, source)| {
+                // Sans journal, ce qui était connu venait d'une autre conversation.
+                let known =
+                    source.find(&home).map(|path| source.known.refreshed(source.tool, &path));
+                (id, known.unwrap_or_default())
             });
             read.collect::<Vec<_>>()
         });
@@ -1124,10 +1126,16 @@ impl Sessions {
                 let entry = catalogued(record.assistant.as_deref())?;
                 let found = entry.find(&self.paths.home).ok_or_else(|| missing(&entry.name))?;
                 let tool = Tool::Assistant(entry.id.as_str());
+                let kept = |id: &String| present::kept(tool, id, &record.cwd, &self.paths.home);
+                let resumed = reopening && conversation.as_ref().and_then(kept).is_some();
+                let wanted = if resumed && tool == Tool::Assistant(VIBE) {
+                    // Vibe garde le modèle de la conversation, et n'en accepte un que pour une neuve.
+                    Wanted { model: None, effort: None, ..wanted }
+                } else {
+                    wanted
+                };
                 let mut args = options::arguments(tool, &found.path, &wanted).await;
                 if let Some(id) = conversation {
-                    let written = present::kept(tool, &id, &record.cwd, &self.paths.home).is_some();
-                    let resumed = reopening && written;
                     args.push(if resumed { "--resume" } else { "--session-id" }.to_owned());
                     args.push(id);
                 }

@@ -19,11 +19,11 @@ use relay_protocol::system::Topic;
 use super::dialog::{self, Dialog};
 use super::reader::{Asking, Gemini, Open, Reader, Vibe};
 use super::thread::Thread;
-use super::{FORGOTTEN, Inner, closed, lock, shown};
+use super::{FORGOTTEN, Inner, UNHEARD, closed, lock, shown};
 use crate::error::{ApiError, ApiResult};
 use crate::present::{self, GEMINI, Tool, VIBE};
 use crate::sessions::{Asked, Watched};
-use crate::util::now_ms;
+use crate::util::{now_ms, sha256_hex};
 
 /// Le temps que l'outil redessine après une touche.
 const REDRAW: Duration = Duration::from_millis(150);
@@ -36,6 +36,8 @@ const TURN: Duration = Duration::from_millis(600);
 pub(crate) struct Shown {
     pub request: ChatRequest,
     pub dialog: Option<Dialog>,
+    /// La question vient de l'écran : d'autres peuvent suivre, chacune sera une nouvelle demande.
+    pub partial: bool,
 }
 
 #[derive(Debug)]
@@ -50,8 +52,11 @@ pub(super) struct Outside {
     /// Demande à laquelle l'app vient de répondre, tant que l'outil ne l'a pas noté.
     replied: Option<String>,
     /// Depuis quand Gemini attend, d'après son titre.
-    since_ms: Option<i64>,
+    pub since_ms: Option<i64>,
     ready: bool,
+    opened_at_ms: i64,
+    /// Il a travaillé depuis qu'il tourne : les questions de démarrage sont passées.
+    pub worked: bool,
     asked: Option<Asked>,
 }
 
@@ -89,6 +94,11 @@ pub(super) fn awaited(requests: &[ChatRequest]) -> Option<Asked> {
     requests.first().map(|one| Asked { kind: kind_of(one), since_ms: one.at_ms })
 }
 
+/// Question posée avant toute conversation, quelle qu'elle soit.
+pub(super) fn startup(request: &ChatRequest) -> Asked {
+    Asked { kind: WaitingKind::Startup, since_ms: request.at_ms }
+}
+
 /// Appel qui ne porte que ce que l'écran en dit.
 fn bare(name: &str, heading: &[String]) -> ChatTool {
     ChatTool {
@@ -114,7 +124,18 @@ pub(super) fn from_screen(id: String, at_ms: i64, tool: &str, dialog: Option<Dia
     let terminal = choices.is_empty();
     let tool = Box::new(bare(tool, heading));
     let content = RequestContent::Approval { tool, reason: None, choices };
-    Shown { request: ChatRequest { id, at_ms, agent_id: None, content, terminal }, dialog }
+    let request = ChatRequest { id, at_ms, agent_id: None, content, terminal };
+    Shown { request, dialog, partial: false }
+}
+
+/// Question lue à l'écran. Son identifiant suit ce qui est affiché : la suivante en a un autre.
+pub(super) fn question(at_ms: i64, dialog: Dialog) -> Option<Shown> {
+    let question = dialog.question()?;
+    let mark = sha256_hex(format!("{question:?}").as_bytes());
+    let id = format!("screen:{at_ms}:{}", mark.get(..8)?);
+    let content = RequestContent::Questions { questions: vec![question] };
+    let request = ChatRequest { id, at_ms, agent_id: None, content, terminal: false };
+    Some(Shown { request, dialog: Some(dialog), partial: true })
 }
 
 /// Peut-on répondre à ces questions au clavier ? Leur texte doit être à l'écran.
@@ -140,7 +161,8 @@ pub(super) fn from_journal(tool: Tool, open: &Open, dialog: Option<Dialog>) -> S
         }
     };
     let (id, at_ms) = (open.id.clone(), open.at_ms);
-    Shown { request: ChatRequest { id, at_ms, agent_id: None, content, terminal }, dialog }
+    let request = ChatRequest { id, at_ms, agent_id: None, content, terminal };
+    Shown { request, dialog, partial: false }
 }
 
 impl Outside {
@@ -156,6 +178,8 @@ impl Outside {
             replied: None,
             since_ms: None,
             ready: false,
+            opened_at_ms: 0,
+            worked: false,
             asked: None,
         }
     }
@@ -187,6 +211,11 @@ impl Outside {
         }
 
         let running = info.hub.is_some() && !info.quit;
+        if self.opened_at_ms != info.reopened_at_ms {
+            // Rouvert entre deux lectures : l'outil démarre à nouveau.
+            self.opened_at_ms = info.reopened_at_ms;
+            (self.ready, self.worked) = (false, false);
+        }
         let title = title(info).filter(|_| running);
         let takes = info.hub.as_ref().is_some_and(|hub| hub.tracked().takes_paste());
         self.ready = running
@@ -205,6 +234,7 @@ impl Outside {
                 Tool::Assistant(VIBE) => noted == Some(true),
                 _ => matches!(title, Some(Title::Working | Title::Asking)),
             };
+        self.worked = running && (self.worked || busy || asking);
         self.thread.set_busy(busy);
         self.thread.set_state(if info.hub.is_none() {
             ChatState::Interrupted
@@ -247,11 +277,14 @@ impl Outside {
             return;
         }
         self.replied = None;
-        // L'écran se redessine : une lecture manquée ne retire pas une demande déjà complète.
-        let kept = self.shown.as_ref().is_some_and(|known| {
-            known.request.id == next.request.id && !known.request.terminal && next.request.terminal
-        });
-        if !kept {
+        // L'écran se redessine : une lecture manquée ne retire pas une demande déjà complète. Et le
+        // journal précède l'écran : le terminal n'est proposé que si rien d'autre ne vient.
+        let known = self
+            .shown
+            .as_ref()
+            .is_some_and(|known| known.request.id == next.request.id && !known.request.terminal);
+        let early = now_ms() - since < i64::try_from(UNHEARD.as_millis()).unwrap_or(0);
+        if !next.request.terminal || !(known || early) {
             self.shown = Some(next);
         }
     }
@@ -328,8 +361,7 @@ impl Inner {
         };
         if running {
             let folder = self.folder(id);
-            let asked =
-                folder.as_ref().and_then(|one| awaited(std::slice::from_ref(one))).or(asked);
+            let asked = folder.as_ref().map(startup).or(asked);
             self.sessions.set_waiting(id, asked);
             self.sessions.set_work(id, Some(busy), false, shown(&[]));
         }
@@ -393,7 +425,7 @@ impl Inner {
                 Ok(None)
             }
             (RequestContent::Questions { questions }, ChatReply::Answers { answers }) => {
-                self.fill(session, questions, &answers).await?;
+                self.fill(session, questions, &answers, shown.partial).await?;
                 Ok(None)
             }
             _ => Err(ApiError::invalid("invalid_reply", "this reply does not fit the request")),
@@ -406,6 +438,7 @@ impl Inner {
         session: &str,
         questions: &[ChatQuestion],
         answers: &BTreeMap<String, Vec<String>>,
+        partial: bool,
     ) -> ApiResult<()> {
         let invalid = |message: &str| ApiError::invalid("invalid_reply", message);
         // Tout est vérifié avant la première touche : une réponse à moitié saisie serait pire.
@@ -461,7 +494,8 @@ impl Inner {
             }
             tokio::time::sleep(TURN).await;
         }
-        if questions.len() > 1 || questions.iter().any(|question| question.multiple) {
+        let several = questions.len() > 1 || questions.iter().any(|question| question.multiple);
+        if several && !partial {
             let dialog = self.until(session, |dialog| dialog.submit().is_some()).await?;
             let submit = dialog.submit().ok_or_else(moved)?;
             self.press(session, &submit.number.to_string()).await?;
