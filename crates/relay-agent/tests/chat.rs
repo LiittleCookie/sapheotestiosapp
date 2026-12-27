@@ -16,6 +16,8 @@ use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
 use tokio::net::{UnixListener, UnixStream};
 
+#[path = "chat/files.rs"]
+mod files;
 #[path = "chat/routines.rs"]
 mod routines;
 #[path = "chat/visitors.rs"]

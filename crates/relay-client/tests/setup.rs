@@ -223,6 +223,42 @@ async fn a_failed_installation_is_undone_and_can_be_retried() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn another_version_is_replaced_only_once_accepted() {
+    let vps = Vps::start().await;
+    let app = App::new();
+    let id = app.login(&vps).await;
+    let server = json!({ "server": id });
+    assert_eq!(app.call("install_plan", server.clone()).await["replaces"], Value::Null);
+    app.call("install_run", server.clone()).await;
+    // La même version : ni question ni refus.
+    assert_eq!(app.call("install_plan", server.clone()).await["replaces"], Value::Null);
+    app.call("install_run", server.clone()).await;
+
+    // Un autre Mac a installé une version que celui-ci ne connaît pas.
+    let link = vps.home.join(".local/bin/relay-agent");
+    std::fs::remove_file(&link).unwrap();
+    vps.script("autre", "echo '{\"version\":\"9.9.9\",\"api\":\"v1\"}'");
+    std::os::unix::fs::symlink(vps.home.join(".outils/autre"), &link).unwrap();
+    let proposed = app.call("install_plan", server.clone()).await["replaces"].clone();
+    assert_eq!(proposed["installed"], "9.9.9", "{proposed}");
+    let refused = app.core.dispatch("install_run", server.clone()).await.unwrap_err();
+    assert_eq!(refused.code, "agent_version_differs");
+    let detail = format!("9.9.9 → {}", proposed["proposed"].as_str().unwrap());
+    assert_eq!(refused.detail.as_deref(), Some(&*detail));
+    assert_eq!(std::fs::read_link(&link).unwrap(), vps.home.join(".outils/autre"));
+    assert!(vps.agent_running(), "un refus ne touche pas à l'agent en place");
+
+    app.call("install_run", json!({ "server": id, "replace": true })).await;
+    assert_ne!(std::fs::read_link(&link).unwrap(), vps.home.join(".outils/autre"));
+    let health = json!({ "server": id, "method": "GET", "path": "/v1/agent/versions" });
+    assert!(app.call("api", health).await["current"]["build_id"].is_string());
+
+    // Le retour demandé depuis l'app attend son résultat.
+    let status = app.fail("agent_rollback", server).await;
+    assert_eq!(status, "no_previous_version");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_terminal_survives_a_crash_and_an_update_of_the_agent() {
     let vps = Vps::start().await;
     let app = App::new();
@@ -290,7 +326,11 @@ async fn a_terminal_survives_a_crash_and_an_update_of_the_agent() {
     assert_eq!(status["phase"], "succeeded", "{status}");
     type_text("echo apres-mise-a-jo''ur\r");
     seen("apres-mise-a-jour").await;
-    assert_eq!(app.call("agent_version", server).await["update_available"], false);
+    assert_eq!(app.call("agent_version", server.clone()).await["update_available"], false);
+    let status = app.call("agent_rollback", server.clone()).await;
+    assert_eq!(status["phase"], "succeeded", "{status}");
+    type_text("echo apres-le-reto''ur\r");
+    seen("apres-le-retour").await;
     let notices = received.lock().unwrap().1.clone();
     assert!(notices.iter().any(|notice| notice["type"] == "reconnecting"), "{notices:?}");
 }

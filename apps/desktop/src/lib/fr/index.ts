@@ -622,6 +622,38 @@ const failures: Record<string, { what: string; fix: string }> = {
     what: "La mise à jour n’a pas pu être installée",
     fix: "Votre version actuelle reste en place. Réessayez plus tard.",
   },
+  agent_version_differs: {
+    what: "Une autre version de l’agent est installée sur ce serveur",
+    fix: "Elle n’a pas été touchée. Confirmez le remplacement pour la changer.",
+  },
+  agent_newer: {
+    what: "L’agent de ce serveur est plus récent que cette app",
+    fix: "Mettez Relay à jour sur ce Mac.",
+  },
+  no_previous_version: {
+    what: "Il n’y a pas de version précédente à laquelle revenir",
+    fix: "La version en service reste en place.",
+  },
+  file_too_large: {
+    what: "Ce fichier dépasse 100 Mo",
+    fix: "Joignez un fichier plus petit.",
+  },
+  session_files_full: {
+    what: "Cette session a atteint la limite de fichiers joints",
+    fix: "Ouvrez une nouvelle session pour en envoyer d’autres.",
+  },
+  too_many_files: {
+    what: "Trop de fichiers pour un message",
+    fix: "Joignez-en dix au plus.",
+  },
+  file_not_found: {
+    what: "Ce fichier n’est plus sur le serveur",
+    fix: "Joignez-le de nouveau.",
+  },
+  upload_interrupted: {
+    what: "Le fichier n’est pas arrivé en entier",
+    fix: "Vérifiez la connexion, puis renvoyez-le.",
+  },
   ...routines.failures,
   ...prompts.failures,
   ...today.failures,

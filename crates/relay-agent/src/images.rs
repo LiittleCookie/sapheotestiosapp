@@ -63,12 +63,15 @@ pub fn find(paths: &Paths, session: &str, ids: &[String]) -> ApiResult<Vec<Strin
         .collect()
 }
 
+/// Oublie aussi les autres fichiers joints : les deux vivent et meurent avec la session.
 pub fn forget(paths: &Paths, session: &str) {
+    crate::files::forget(paths, session);
     let _ = std::fs::remove_dir_all(root(paths).join(session));
 }
 
 /// Efface les images anciennes, puis les dossiers restés vides.
 pub fn sweep(paths: &Paths) {
+    crate::files::sweep(paths);
     let Ok(sessions) = std::fs::read_dir(root(paths)) else { return };
     let limit = SystemTime::now() - KEPT;
     for folder in sessions.flatten().map(|entry| entry.path()) {

@@ -10,6 +10,7 @@ pub mod chat;
 pub mod config;
 pub mod error;
 pub mod events;
+pub mod files;
 pub mod git;
 pub mod github;
 pub mod handover;

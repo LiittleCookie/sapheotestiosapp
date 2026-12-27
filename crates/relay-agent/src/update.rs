@@ -9,7 +9,7 @@ use std::time::Duration;
 use http_body_util::{BodyExt, Empty};
 use hyper::Method;
 use hyper_util::rt::TokioIo;
-use relay_protocol::system::{ServiceMode, UpdatePhase, UpdateStatus};
+use relay_protocol::system::{AgentBuild, AgentVersions, ServiceMode, UpdatePhase, UpdateStatus};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tokio::net::UnixStream;
@@ -38,6 +38,15 @@ pub struct AdminState {
     pub sessions: Vec<String>,
     pub tmux: bool,
     pub listening: Vec<String>,
+}
+
+/// Ce que l'agent sait de ses versions, écrit à chaque changement réussi.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct History {
+    /// Version active au moment de l'écriture. Si le lien dit autre chose, le reste ne vaut plus.
+    current: String,
+    previous: Option<String>,
+    installed_at_ms: Option<i64>,
 }
 
 /// Réponse de `relay-agent self-check`.
@@ -79,11 +88,7 @@ impl Updates {
         binary: &[u8],
         sha256: &str,
     ) -> ApiResult<UpdateStatus> {
-        let running = || ApiError::conflict("update_running", "an update is already running");
-        let _receiving = self.receiving.try_lock().map_err(|_| running())?;
-        if self.status().phase == UpdatePhase::Restarting && !self.stale() {
-            return Err(running());
-        }
+        let _receiving = self.begin()?;
         let digest = sha256_hex(binary);
         if !digest.eq_ignore_ascii_case(sha256) {
             return Err(ApiError::invalid("checksum_mismatch", "the binary is damaged"));
@@ -101,10 +106,42 @@ impl Updates {
             let _ = std::fs::remove_dir_all(&folder);
             ApiError::invalid("binary_rejected", reason)
         })?;
+        self.launch(service, &current, &folder, &check.version).await
+    }
+
+    /// Revient à la version précédente, par la même bascule surveillée qu'une mise à jour.
+    pub async fn roll_back(&self, paths: &Paths, service: &Service) -> ApiResult<UpdateStatus> {
+        let _receiving = self.begin()?;
+        let current = active(paths).ok_or_else(|| {
+            ApiError::conflict("not_installed", "the running agent was not installed by Relay")
+        })?;
+        let (folder, build) = previous(paths).await.ok_or_else(|| {
+            ApiError::conflict("no_previous_version", "there is no usable previous version")
+        })?;
+        self.launch(service, &current, &folder, &build.version).await
+    }
+
+    fn begin(&self) -> ApiResult<tokio::sync::MutexGuard<'_, ()>> {
+        let running = || ApiError::conflict("update_running", "an update is already running");
+        let guard = self.receiving.try_lock().map_err(|_| running())?;
+        if self.status().phase == UpdatePhase::Restarting && !self.stale() {
+            return Err(running());
+        }
+        Ok(guard)
+    }
+
+    /// Confie la bascule vers `folder` à un superviseur lancé par la version active.
+    async fn launch(
+        &self,
+        service: &Service,
+        current: &Path,
+        folder: &Path,
+        version: &str,
+    ) -> ApiResult<UpdateStatus> {
         let status = UpdateStatus {
             phase: UpdatePhase::Restarting,
-            from: Some(label(&current)),
-            to: Some(format!("{} ({})", check.version, label(&folder))),
+            from: Some(label(current)),
+            to: Some(format!("{version} ({})", label(folder))),
             reason: None,
             updated_at_ms: Some(now_ms()),
         };
@@ -162,6 +199,76 @@ pub async fn self_check(binary: &Path) -> Result<SelfCheck, String> {
         return Err("the binary speaks another API version".to_owned());
     }
     Ok(check)
+}
+
+fn history_path(paths: &Paths) -> PathBuf {
+    paths.state().join("versions.json")
+}
+
+fn history(paths: &Paths) -> Option<History> {
+    let known: History = read_json(&history_path(paths)).ok().flatten()?;
+    (active(paths).is_some_and(|folder| label(&folder) == known.current)).then_some(known)
+}
+
+/// Note le passage à `current`. `before` : la version quittée, si ce n'est pas la même.
+pub fn record(paths: &Paths, current: &str, before: Option<&str>) {
+    let known: History = read_json(&history_path(paths)).ok().flatten().unwrap_or_default();
+    let before = before.filter(|before| *before != current);
+    // La même version réinstallée ne change rien à ce qui est noté.
+    if known.current == current && before.is_none() {
+        return;
+    }
+    let next = History {
+        current: current.to_owned(),
+        previous: before.map(str::to_owned),
+        installed_at_ms: Some(now_ms()),
+    };
+    if let Err(error) = write_json(&history_path(paths), &next) {
+        tracing::error!(%error, "version history not saved");
+    }
+}
+
+/// Dossier de la version précédente. Sans note fiable, après une mise à jour faite par un agent
+/// d'avant ces notes, c'est la seule autre version gardée ; à plusieurs, on ne devine pas.
+fn previous_folder(paths: &Paths) -> Option<PathBuf> {
+    let current = label(&active(paths)?);
+    let folder = match history(paths) {
+        Some(known) => paths.versions().join(known.previous?),
+        None => {
+            let mut others = std::fs::read_dir(paths.versions())
+                .ok()?
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|folder| label(folder) != current);
+            others.next().filter(|_| others.next().is_none())?
+        }
+    };
+    (label(&folder) != current).then_some(folder)
+}
+
+/// Version précédente, seulement si son binaire est intact et démarre ici.
+async fn previous(paths: &Paths) -> Option<(PathBuf, AgentBuild)> {
+    let folder = previous_folder(paths)?;
+    let binary = folder.join(BINARY);
+    let read = binary.clone();
+    let data = tokio::task::spawn_blocking(move || std::fs::read(read)).await.ok()?.ok()?;
+    // Le dossier porte l'empreinte de ce qui y a été rangé.
+    if sha256_hex(&data)[..12] != label(&folder) {
+        return None;
+    }
+    let version = self_check(&binary).await.ok()?.version;
+    let build_id = label(&folder);
+    Some((folder, AgentBuild { version, build_id }))
+}
+
+/// Version en service et version à laquelle on peut revenir.
+pub async fn versions(paths: &Paths, version: &str, build_id: &str) -> AgentVersions {
+    let installed = history(paths).filter(|known| known.current == build_id);
+    AgentVersions {
+        current: AgentBuild { version: version.to_owned(), build_id: build_id.to_owned() },
+        installed_at_ms: installed.and_then(|known| known.installed_at_ms),
+        previous: previous(paths).await.map(|(_, build)| build),
+    }
 }
 
 /// Dossier de la version active, d'après le lien.
@@ -260,12 +367,15 @@ pub async fn supervise(paths: &Paths, service: &Service, target: &Path) -> Updat
         return finish(status, UpdatePhase::Failed, Some("the agent is not running".to_owned()));
     };
     status.from = Some(label(&previous));
+    // Lue avant la bascule, qui la rend illisible : à garder si la nouvelle version échoue.
+    let older = previous_folder(paths).filter(|folder| folder != target);
     let switched = switch(paths, service, target, Some(before.pid)).await;
     let result = match switched {
         Ok(()) => healthy(paths, target, &before).await,
         Err(reason) => Err(reason),
     };
     let Err(reason) = result else {
+        record(paths, &label(target), Some(&label(&previous)));
         prune(paths, &[target, &previous]);
         return finish(status, UpdatePhase::Succeeded, None);
     };
@@ -277,7 +387,10 @@ pub async fn supervise(paths: &Paths, service: &Service, target: &Path) -> Updat
     };
     match restored {
         Ok(()) => {
-            prune(paths, &[&previous]);
+            match &older {
+                Some(older) => prune(paths, &[&previous, older]),
+                None => prune(paths, &[&previous]),
+            }
             finish(status, UpdatePhase::RolledBack, Some(reason))
         }
         Err(error) => {

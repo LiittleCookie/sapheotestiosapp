@@ -169,6 +169,23 @@ pub struct UpdateStatus {
     pub updated_at_ms: Option<i64>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct AgentBuild {
+    pub version: String,
+    /// Empreinte courte du binaire.
+    pub build_id: String,
+}
+
+/// Versions de l'agent sur ce serveur.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct AgentVersions {
+    pub current: AgentBuild,
+    /// Mise en service de la version actuelle. `null` si elle n'a pas été notée.
+    pub installed_at_ms: Option<i64>,
+    /// Version à laquelle `POST /v1/agent/rollback` reviendrait. `null` : aucune n'est utilisable.
+    pub previous: Option<AgentBuild>,
+}
+
 /// Sujet dont l'état a changé : le client recharge la ressource correspondante.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]

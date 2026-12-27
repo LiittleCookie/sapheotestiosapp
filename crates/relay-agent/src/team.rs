@@ -384,7 +384,7 @@ impl<'a> Team<'a> {
 
     /// Met un message dans la file de l'agent, et note que sa réponse est attendue.
     fn write(&self, member: &Session, text: String) -> Result<(), Refusal> {
-        let message = AddToQueue { text, images: Vec::new(), resume: false };
+        let message = AddToQueue { text, images: Vec::new(), files: Vec::new(), resume: false };
         self.app.queue.add(self.app, &member.id, message)?;
         self.app.sessions.set_owes(&member.id, true);
         Ok(())

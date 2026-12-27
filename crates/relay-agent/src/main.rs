@@ -41,6 +41,9 @@ enum Command {
         /// Use a detached process even if systemd is available
         #[arg(long)]
         no_systemd: bool,
+        /// Replace an installed agent of another version
+        #[arg(long)]
+        replace: bool,
     },
     /// Remove the agent and everything it wrote
     Uninstall {
@@ -144,7 +147,15 @@ async fn execute(command: Command) -> Result<(), String> {
         Command::Install { plan: true, no_systemd, .. } => {
             print(&install::plan(&paths, !no_systemd).await)
         }
-        Command::Install { device, no_systemd, .. } => {
+        Command::Install { device, no_systemd, replace, .. } => {
+            if !replace && let Some(other) = install::differs(&paths).await {
+                print(&other)?;
+                let installed = other.installed.as_deref().unwrap_or("unknown");
+                return Err(format!(
+                    "relay-agent {installed} is installed; run with --replace to install {}",
+                    other.proposed
+                ));
+            }
             print(&install::install(&paths, &device, !no_systemd).await?)
         }
         Command::Uninstall { force, keep_keys } => {

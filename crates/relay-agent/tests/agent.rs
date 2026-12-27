@@ -1535,3 +1535,129 @@ async fn install_update_roll_back_and_uninstall() {
     assert_eq!(crontab, "0 3 * * * sauvegarde\n");
     assert!(admin_state(&home.paths).await.is_none());
 }
+
+/// Installe l'agent comme le ferait l'app, et rend de quoi le joindre.
+fn run_install(home: &Home, flags: &[&str]) -> std::process::Output {
+    let mut command = home.command(BINARY);
+    command.args(["install", "--no-systemd", "--device", "Mac"]).args(flags);
+    command.output().unwrap()
+}
+
+fn installed_client(output: &std::process::Output) -> Client {
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let installed: Value = serde_json::from_slice(&output.stdout).unwrap();
+    Client {
+        address: installed["listening"][0].as_str().unwrap().to_owned(),
+        fingerprint: installed["fingerprint"].as_str().unwrap().to_owned(),
+        token: installed["token"].as_str().unwrap().to_owned(),
+    }
+}
+
+/// Attend la fin d'une bascule, et rend de quoi joindre l'agent revenu.
+async fn settled(home: &Home, client: &Client) -> (Client, Value) {
+    let start = Instant::now();
+    while Updates::new(&home.paths).status().phase == UpdatePhase::Restarting {
+        assert!(start.elapsed() < Duration::from_secs(80), "bascule jamais terminée");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let state = home.state().await;
+    let client = Client { address: state.listening[0].clone(), ..client.clone() };
+    let status = client.get("/v1/agent/update").await;
+    (client, status)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_previous_version_can_be_brought_back_and_left_again() {
+    let home = Home::new();
+    let client = installed_client(&run_install(&home, &[]));
+    let first = sha256_hex(&std::fs::read(BINARY).unwrap())[..12].to_owned();
+    let versions = client.get("/v1/agent/versions").await;
+    assert_eq!(versions["current"]["build_id"], *first);
+    assert_eq!(versions["previous"], Value::Null);
+    assert!(versions["installed_at_ms"].as_i64().unwrap() > 0, "{versions}");
+    let (status, body) = client.call(Method::POST, "/v1/agent/rollback", None).await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (StatusCode::CONFLICT, &json!("no_previous_version"))
+    );
+
+    let mut newer = std::fs::read(BINARY).unwrap();
+    newer.extend_from_slice(b"autre compilation");
+    let second = sha256_hex(&newer)[..12].to_owned();
+    let token = format!("Bearer {}", client.token);
+    let headers = [("authorization", &*token)];
+    let (status, body) = client.raw(Method::POST, &post_update(&newer), &headers, newer).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    let (mut client, status) = settled(&home, &client).await;
+    assert_eq!(status["phase"], "succeeded", "{status}");
+
+    // Aller, puis retour : la version quittée devient la précédente.
+    for (from, to) in [(&second, &first), (&first, &second)] {
+        let versions = client.get("/v1/agent/versions").await;
+        assert_eq!(versions["current"]["build_id"], **from);
+        assert_eq!(versions["previous"]["build_id"], **to, "{versions}");
+        assert_eq!(versions["previous"]["version"], env!("CARGO_PKG_VERSION"));
+        let (status, body) = client.call(Method::POST, "/v1/agent/rollback", None).await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+        let (back, status) = settled(&home, &client).await;
+        assert_eq!(status["phase"], "succeeded", "{status}");
+        assert_eq!(home.state().await.build_id, *to);
+        client = back;
+    }
+
+    // Une version rappelée qui ne démarre plus : l'agent revient seul, et ne la propose plus.
+    let broken = b"#!/bin/sh\n[ \"$1\" = self-check ] && echo '{\"version\":\"0.0.1\",\"api\":\"v1\"}' && exit 0\nexit 1\n";
+    let digest = sha256_hex(broken);
+    relay_agent::update::store(&home.paths, broken, &digest).unwrap();
+    let record = home.paths.state().join("versions.json");
+    let mut known: Value = serde_json::from_slice(&std::fs::read(&record).unwrap()).unwrap();
+    known["previous"] = json!(&digest[..12]);
+    std::fs::write(&record, known.to_string()).unwrap();
+    assert_eq!(client.get("/v1/agent/versions").await["previous"]["version"], "0.0.1");
+    let (status, body) = client.call(Method::POST, "/v1/agent/rollback", None).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    let (client, status) = settled(&home, &client).await;
+    assert_eq!(status["phase"], "rolled_back", "{status}");
+    assert_eq!(home.state().await.build_id, second);
+    assert_eq!(client.get("/v1/agent/versions").await["previous"], Value::Null);
+
+    // Un binaire abîmé n'est pas une version à laquelle revenir.
+    let kept = home.paths.versions().join(&first);
+    std::fs::create_dir_all(&kept).unwrap();
+    std::fs::write(kept.join("relay-agent"), "#!/bin/sh\necho abime\n").unwrap();
+    known["previous"] = json!(&first);
+    std::fs::write(&record, known.to_string()).unwrap();
+    assert_eq!(client.get("/v1/agent/versions").await["previous"], Value::Null);
+    let (status, body) = client.call(Method::POST, "/v1/agent/rollback", None).await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (StatusCode::CONFLICT, &json!("no_previous_version"))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn installing_over_another_version_asks_first() {
+    let home = Home::new();
+    let other =
+        b"#!/bin/sh\n[ \"$1\" = self-check ] && echo '{\"version\":\"9.9.9\",\"api\":\"v1\"}'\n";
+    let folder = relay_agent::update::store(&home.paths, other, &sha256_hex(other)).unwrap();
+    relay_agent::update::activate(&home.paths, &folder).unwrap();
+    let before = home.files();
+
+    let refused = run_install(&home, &[]);
+    assert!(!refused.status.success());
+    let said: Value = serde_json::from_slice(&refused.stdout).unwrap();
+    let expected = json!({
+        "code": "agent_version_differs", "installed": "9.9.9", "proposed": env!("CARGO_PKG_VERSION"),
+    });
+    assert_eq!(said, expected);
+    assert_eq!(home.files(), before, "un refus n'écrit rien");
+    assert_eq!(std::fs::read(home.paths.binary()).unwrap(), other);
+
+    let client = installed_client(&run_install(&home, &["--replace"]));
+    let versions = client.get("/v1/agent/versions").await;
+    assert_eq!(versions["previous"]["version"], "9.9.9", "{versions}");
+    // La même version se réinstalle sans rien demander, et la précédente reste.
+    let client = installed_client(&run_install(&home, &[]));
+    assert_eq!(client.get("/v1/agent/versions").await["previous"]["version"], "9.9.9");
+}

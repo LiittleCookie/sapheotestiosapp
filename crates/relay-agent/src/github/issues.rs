@@ -173,7 +173,8 @@ impl Store {
         let (session, copy) = app.open_session(request, None).await?;
         assigned.insert(key, session.id.clone());
         let queued = save(&app.paths, &assigned).and_then(|()| {
-            let message = AddToQueue { text: message, images: Vec::new(), resume: false };
+            let message =
+                AddToQueue { text: message, images: Vec::new(), files: Vec::new(), resume: false };
             app.queue.add(app, &session.id, message)
         });
         if let Err(error) = queued {
