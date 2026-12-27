@@ -93,7 +93,7 @@ pub async fn read(account: &AccountRef, home: &Path, state_dir: &Path) -> Option
         _ => None,
     };
     if readings.is_none() {
-        tracing::debug!("limites d'un compte non relevées");
+        tracing::debug!("the limits of an account could not be read");
     }
     readings
 }
