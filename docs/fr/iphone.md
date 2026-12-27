@@ -187,6 +187,20 @@ Le mode se choisit en premier :
 Il se change aussi par un appui long sur l'icône de l'app, ou par un bouton du centre de contrôle qui passe au mode
 suivant. Serveur injoignable, le choix est gardé et lui est transmis à la liaison suivante.
 
+## Sons
+
+Quatre moments s'entendent : votre message est parti, un agent attend votre réponse, un agent a terminé, une erreur ou une
+limite. *Réglages → Être prévenu → Sons* coupe tout, règle le volume et choisit l'un des six styles, les mêmes que sur le
+[Mac](app.md#sons). Chaque moment peut prendre le son d'un autre style, ou aucun. Un choix se fait entendre aussitôt, et
+chaque moment s'écoute à part, sons coupés compris.
+
+- **App à l'écran.** Les sons suivent le bouton silencieux et se mélangent à la musique. Un seul quand plusieurs sessions
+  changent ensemble, la question d'abord. Rien à l'ouverture ni au retour dans l'app, pour une session neuve, pour un
+  sous-agent, ni pendant une dictée ou les mains libres. Une notification du serveur affiché n'ajoute pas un second son.
+- **App en arrière-plan ou fermée.** La notification porte le son choisi, au volume de la sonnerie de l'iPhone ; le mode
+  silencieux coupe tout. Le volume de Merja ne compte pas, sauf à zéro, qui rend les notifications muettes. Une session en
+  cours ne sonne jamais. Agent avec `push.sounds` ; un agent plus ancien garde le son d'iOS.
+
 ## Dynamic Island, écran verrouillé et widgets
 
 Une seule activité en direct résume tout le serveur : la session la plus importante, son étape, son temps et la
@@ -369,6 +383,8 @@ s'est figé plus d'une seconde et demie, `charge-*.log` ce qui occupait le Mac.
 - Trousseau partagé entre l'app et ses extensions, qui demande une app signée, et la copie de secours de la clé.
 - Modes de notification : réveil en arrière-plan, notification écrite par l'app, raccourcis de l'icône, bouton du centre de
   contrôle, demande d'autorisation au premier lancement.
+- Sons : l'écoute, le volume, le bouton silencieux, le mélange avec la musique, le silence pendant une dictée ou les mains
+  libres, et le son d'une notification envoyée par Apple ou écrite par l'app.
 - Activités en double ou balayées, sur un vrai iPhone.
 - Une app en développement ouverte sur un vrai iPhone, en réseau mobile, avec un gros projet. Dans le simulateur, la page
   passe par un faux agent.

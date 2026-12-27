@@ -84,6 +84,7 @@ struct SettingsView: View {
             Toggle("Un agent a terminé", isOn: $done).tint(Ink.action)
             Toggle("Un compte atteint sa limite", isOn: $limits).tint(Ink.action)
           }
+          NavigationLink("Sons") { SoundsView() }
           if let store, !store.server.isDemo { NavigationLink { PushView() } label: { LabeledContent("Envois du serveur", value: Phone.pushEnvironment == nil ? "Indisponibles" : store.push.map { $0.key == nil ? "À configurer" : $0.registered ? "Prêts" : "En attente" } ?? "") } }
         } header: { SectionTitle("Être prévenu") } footer: { Note(explanation) }
           .listRowBackground(Ink.card)

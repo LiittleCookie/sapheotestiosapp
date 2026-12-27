@@ -222,6 +222,8 @@ nonisolated enum Choice {
   static let asks = "notifyAsks"
   static let done = "notifyDone"
   static let limits = "notifyLimits"
+  /// Les sons choisis (`SoundSettings`).
+  static let sounds = "sounds"
 
   /// Face ID ne se demande que dans l'app : l'île, les widgets et les notifications n'autorisent alors rien.
   static var asksFace: Bool { isOn(faceForApproval, default: false) }

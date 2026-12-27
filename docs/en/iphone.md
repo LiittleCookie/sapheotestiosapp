@@ -186,6 +186,20 @@ The mode comes first:
 It can also be changed by long-pressing the app icon, or with a Control Center button that moves to the next mode. If a
 server is unreachable, the choice is kept and passed on at the next connection.
 
+## Sounds
+
+Four moments can be heard: your message has left, an agent is waiting for your answer, an agent has finished, an error or a
+limit. *Réglages → Être prévenu → Sons* (sounds) mutes everything, sets the volume and picks one of six styles, the same as
+on the [Mac](app.md#sounds). Each moment can take the sound of another style, or none. A choice is heard right away, and each
+moment can be listened to on its own, even with sounds muted.
+
+- **App on screen.** Sounds follow the silent switch and mix with music. One only when several sessions change together, the
+  question first. Nothing when opening or coming back to the app, for a new session, for a sub-agent, or during dictation or
+  hands-free. A notification from the server on screen adds no second sound.
+- **App in the background or closed.** The notification carries the chosen sound, at the iPhone's ringer volume; silent mode
+  mutes everything. Merja's volume does not count, except at zero, which makes notifications silent. A session still working
+  never rings. Agent with `push.sounds`; an older agent keeps the iOS sound.
+
 ## Dynamic Island, Lock Screen and widgets
 
 A single Live Activity sums up the whole server: the most important session, its step, its time and the waiting
@@ -366,6 +380,8 @@ and a half, `charge-*.log` what kept the Mac busy.
 - Keychain shared between the app and its extensions, which requires a signed app, and the fallback copy of the key.
 - Notification modes: background wake, notification written by the app, icon shortcuts, Control Center button, permission
   request on first launch.
+- Sounds: playback, volume, the silent switch, mixing with music, silence during dictation or hands-free, and the sound of a
+  notification sent by Apple or written by the app.
 - Duplicate or swiped-away activities, on a real iPhone.
 - An app in development opened on a real iPhone, on mobile data, with a heavy project. In the simulator, the page goes
   through a fake agent.

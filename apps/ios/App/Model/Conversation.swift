@@ -111,7 +111,7 @@ import SwiftUI
   private func deliver(_ text: String, _ joined: [Picture], _ documents: [Joined]) async throws {
     let message = Outgoing(text: text, images: joined.count, files: documents.map(\.name), after: chat?.lastUserOrder ?? -1)
     outgoing.append(message)
-    do { try await api.say(session, text, images: joined.compactMap(\.saved), files: documents.compactMap(\.saved)) } catch {
+    do { try await Chime.shared.send { try await api.say(session, text, images: joined.compactMap(\.saved), files: documents.compactMap(\.saved)) } } catch {
       outgoing.removeAll { $0.id == message.id }
       pictures = joined + pictures
       files = documents + files
@@ -128,7 +128,8 @@ import SwiftUI
     if !resume { (pictures, files) = ([], []) }
     for picture in joined { if let id = picture.saved { kept[id] = picture } }
     for file in documents { if let id = file.saved { keptFiles[id] = file } }
-    do { queue = try await api.enqueue(session, AddToQueue(files: documents.compactMap(\.saved), images: joined.compactMap(\.saved), resume: resume, text: text)) } catch {
+    let next = AddToQueue(files: documents.compactMap(\.saved), images: joined.compactMap(\.saved), resume: resume, text: text)
+    do { queue = try await Chime.shared.send { try await api.enqueue(session, next) } } catch {
       pictures = joined + pictures
       files = documents + files
       throw error
@@ -214,7 +215,7 @@ import SwiftUI
     let message = Outgoing(text: text, images: 1, after: chat?.lastUserOrder ?? -1)
     outgoing.append(message)
     do {
-      try await api.say(session, text, images: [saved.id])
+      try await Chime.shared.send { try await api.say(session, text, images: [saved.id]) }
       return true
     } catch {
       outgoing.removeAll { $0.id == message.id }
@@ -235,13 +236,17 @@ import SwiftUI
       for _ in 0..<40 {
         await read()
         if chat?.state == .ready {
-          do { return try await api.say(session, text) } catch let error as Failure where error.code != "session_starting" && error.code != "chat_not_ready" { break } catch {}
+          do {
+            try await api.say(session, text)
+            return Chime.shared.ring(.sent)
+          } catch let error as Failure where error.code != "session_starting" && error.code != "chat_not_ready" { break } catch {}
         } else if let state = chat?.state, state != .starting { break }
         try? await Task.sleep(for: .milliseconds(700))
       }
       // Rien n'est perdu : le message revient dans le champ.
       outgoing.removeAll { $0.id == message.id }
       if draft.isEmpty { draft = text }
+      Chime.shared.ring(.error)
       await AppModel.shared.attempt { throw Failure("session_starting") }
     }
   }

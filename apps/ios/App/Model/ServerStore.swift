@@ -59,6 +59,8 @@ struct Ask: Identifiable, Hashable {
   @ObservationIgnored private var drawn = ""
   /// L'état tel que l'agent le dit : les noms y sont reposés quand ils changent.
   @ObservationIgnored private var heard: Live?
+  /// Les sessions à la dernière lecture, pour les sons.
+  @ObservationIgnored private var ear = SoundWatch()
   /// Écrans de projet affichés.
   @ObservationIgnored private var onScreen: [String: Int] = [:]
   /// Dossiers des sessions et des apps déjà pris en compte : chacun ne fait relire qu'une fois.
@@ -85,6 +87,8 @@ struct Ask: Identifiable, Hashable {
   func stop() {
     running?.cancel()
     running = nil
+    // Au retour, la première lecture ne sonne pas : la notification a déjà dit ce qui a changé.
+    ear = SoundWatch()
     resume()
   }
 
@@ -271,6 +275,8 @@ struct Ask: Identifiable, Hashable {
 
   private func adopt(_ new: [Session]) {
     withAnimation(.snappy) { sessions = new }
+    // Une lecture finie hors de l'écran ne sert pas de repère.
+    if UIApplication.shared.applicationState == .background { ear = SoundWatch() } else if let moment = ear.read(new) { Chime.shared.ring(moment) }
     let known = Set(new.map(\.id))
     conversations = conversations.filter { known.contains($0.key) || $0.value.isWatched }
     for session in new where session.waiting { Task { await conversation(session.id).read() } }
@@ -391,7 +397,11 @@ struct Ask: Identifiable, Hashable {
   // MARK: Sessions
 
   func create(_ request: CreateSession, message: String) async throws -> Session {
-    let session = try await api.create(request)
+    let session: Session
+    do { session = try await api.create(request) } catch {
+      if request.kind.talks, !message.isEmpty { Chime.shared.ring(.error) }
+      throw error
+    }
     await read(.sessions)
     if request.kind.talks, !message.isEmpty { conversation(session.id).open(with: message) }
     return session

@@ -62,7 +62,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     if writing.text.request != nil, live.waiting == 0 { return }
     let content = UNMutableNotificationContent()
     Notice.write(writing.text, into: content, link: wake.link)
-    content.sound = writing.sound ? .default : nil
+    content.sound = writing.sound ? SoundMoment(note: wake.note).flatMap { SoundSettings.current.notification($0) } : nil
     try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: writing.id, content: content, trigger: nil))
   }
 
@@ -76,7 +76,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
   func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
     let info = notification.request.content.userInfo
-    // L'app ouverte sur ce serveur montre déjà la demande : pas de bandeau par-dessus.
+    // L'app ouverte sur ce serveur montre déjà la demande et la fait entendre : ni bandeau ni second son.
     // Un envoi manqué se dit toujours.
     let shown = info["failed"] == nil && AppModel.shared.store?.server.id == info["link"] as? String && UIApplication.shared.applicationState == .active
     return shown ? [] : [.banner, .sound, .list]

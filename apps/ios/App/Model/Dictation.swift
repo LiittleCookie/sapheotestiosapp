@@ -14,7 +14,17 @@ import Synchronization
     case failed
   }
 
-  private(set) var step = Step.idle
+  private(set) var step = Step.idle {
+    didSet {
+      switch step {
+      case .asking, .recording, .writing: Self.busy.insert(ObjectIdentifier(self))
+      case .idle, .failed: Self.busy.remove(ObjectIdentifier(self))
+      }
+    }
+  }
+  /// Dictées en cours, du micro à la transcription : rien d'autre ne sonne pendant ce temps.
+  private static var busy: Set<ObjectIdentifier> = []
+  static var isListening: Bool { !busy.isEmpty }
   /// Volume entre 0 et 1, le plus récent à la fin.
   private(set) var levels: [Double] = []
   /// Le micro est ouvert, mais n'entend rien depuis un moment.

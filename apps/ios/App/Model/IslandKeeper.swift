@@ -250,7 +250,8 @@ final class IslandKeeper {
           activity: Choice.isOn(Choice.island) && areActivitiesAllowed, asks: Choice.isOn(Choice.asks), done: Choice.isOn(Choice.done),
           limits: Choice.isOn(Choice.limits), when: when)
         try await api.register(PushDevice(
-          alertToken: allowed ? alertToken : nil, bundle: bundle, environment: environment, preferences: preferences, sealKey: secrets.sealKey, startToken: startToken))
+          alertToken: allowed ? alertToken : nil, bundle: bundle, environment: environment, preferences: preferences, sealKey: secrets.sealKey,
+          sounds: SoundSettings.current.push, startToken: startToken))
       }
       told.insert(server.id)
     } catch {

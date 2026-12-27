@@ -219,6 +219,12 @@
 			path = Watch;
 			sourceTree = "<group>";
 		};
+		7E1A00000000000000000060 /* sounds */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = sounds;
+			path = ../../sounds;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -290,6 +296,7 @@
 				7E1A00000000000000000007 /* Config */,
 				7E1A00000000000000000006 /* Demo */,
 				7E1A000000000000000000A1 /* notes.json */,
+				7E1A00000000000000000060 /* sounds */,
 				7E1A0000000000000000000D /* Products */,
 			);
 			sourceTree = "<group>";
@@ -317,6 +324,7 @@
 			fileSystemSynchronizedGroups = (
 				7E1A00000000000000000001 /* App */,
 				7E1A00000000000000000004 /* Shared */,
+				7E1A00000000000000000060 /* sounds */,
 			);
 			name = Merja;
 			packageProductDependencies = (
