@@ -1,7 +1,7 @@
 import MerjaKit
 import SwiftUI
 
-/// L'état d'une session en une goutte. Pleine et bleue : au travail. Ambre : elle vous attend.
+/// L'état d'une session dans la marque de Merja. Aux bleus du logo : au travail. Ambre : elle vous attend.
 struct DropMark: View {
   var mood: LiveMood
   var count = 1
@@ -12,25 +12,29 @@ struct DropMark: View {
       switch mood {
       case .asking:
         DropShape().fill(Ink.warn.gradient)
-        Text("?").font(.system(size: size * 0.52, weight: .heavy, design: .rounded)).foregroundStyle(Ink.card).offset(y: size * 0.1)
+        sign("?", Ink.card, 0.46)
       case .working:
-        DropShape().fill(Ink.water.gradient)
-        if count > 1 {
-          Text("\(count)").font(.system(size: size * 0.48, weight: .heavy, design: .rounded)).foregroundStyle(Ink.card)
-            .contentTransition(.numericText()).offset(y: size * 0.1)
-        }
+        LogoInk().clipShape(DropShape())
+        // Le bleu du logo est le même en clair et en sombre : le nombre aussi.
+        if count > 1 { sign("\(count)", Color(red: 0.043, green: 0.12, blue: 0.227), count > 9 ? 0.34 : 0.42).contentTransition(.numericText()) }
       case .limited:
-        DropShape().stroke(Ink.danger, style: StrokeStyle(lineWidth: size * 0.09))
-        Capsule().fill(Ink.danger).frame(width: size * 0.32, height: size * 0.09).offset(y: size * 0.12)
+        DropShape().stroke(Ink.danger, style: StrokeStyle(lineWidth: size * 0.08)).padding(size * 0.03)
+        Capsule().fill(Ink.danger).frame(width: size * 0.28, height: size * 0.08).offset(heart)
       case .done:
-        DropShape().fill(Ink.ok.opacity(0.16))
-        Image(systemName: "checkmark").font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(Ink.ok).offset(y: size * 0.1)
+        DropShape().fill(Ink.ok.opacity(0.2))
+        Image(systemName: "checkmark").font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(Ink.ok).offset(heart)
       case .unknown:
         DropShape().fill(.quaternary)
       }
     }
     .frame(width: size, height: size)
     .accessibilityHidden(true)
+  }
+
+  private var heart: CGSize { CGSize(width: DropShape.heart.width * size, height: DropShape.heart.height * size) }
+
+  private func sign(_ text: String, _ color: Color, _ part: CGFloat) -> some View {
+    Text(text).font(.system(size: size * part, weight: .heavy, design: .rounded)).foregroundStyle(color).offset(heart)
   }
 }
 

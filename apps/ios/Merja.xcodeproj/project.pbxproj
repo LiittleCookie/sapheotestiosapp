@@ -174,7 +174,7 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		// La montre reprend de Shared les couleurs et la goutte, rien d'autre.
+		// La montre reprend de Shared les couleurs et la marque, rien d'autre.
 		7E1A00000000000000000058 /* Shared dans MerjaWatch */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (

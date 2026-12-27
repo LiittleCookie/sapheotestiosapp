@@ -364,9 +364,9 @@ struct SlideToConfirm: View {
         Text(phase == .done ? done : label).font(.body.weight(.semibold)).frame(maxWidth: .infinity)
           .opacity(phase == .waiting ? 1 - shift / course * 1.6 : 1).foregroundStyle(phase == .waiting ? .primary : Ink.soft)
         ZStack {
-          DropShape().fill(phase == .done ? Ink.ok : Ink.accent).rotationEffect(.degrees(phase == .done ? 0 : 90)).padding(11)
+          DropShape().fill(phase == .done ? Ink.ok : Ink.accent).padding(7)
           if phase == .sending { ProgressView().tint(Ink.card).controlSize(.small) }
-          if phase == .done { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Ink.card).offset(y: 3) }
+          if phase == .done { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Ink.card).offset(x: DropShape.heart.width * 38, y: DropShape.heart.height * 38) }
         }
         .frame(width: knob, height: knob)
         .glassEffect(.regular.interactive(), in: .circle)

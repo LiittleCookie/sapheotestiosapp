@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="800" height="600">
+  <g id="Notes" font-family="sans-serif" font-size="13">
+    <text id="template-version" x="785" y="575" text-anchor="end">Template v.3.0</text>
+  </g>
+  <g id="Guides" stroke="rgb(39,170,225)" stroke-width="0.5">
+    <path id="Capline-S" d="M18,76 l764,0" />
+    <path id="Baseline-S" d="M18,146 l764,0" />
+    <path id="Capline-M" d="M18,276 l764,0" />
+    <path id="Baseline-M" d="M18,346 l764,0" />
+    <path id="Capline-L" d="M18,476 l764,0" />
+    <path id="Baseline-L" d="M18,546 l764,0" />
+    <path id="left-margin-Regular-S" d="M254.00,56 l0,104" />
+    <path id="right-margin-Regular-S" d="M355.76,56 l0,104" />
+  </g>
+  <g id="Symbols">
+    <g id="Regular-S"><path d="M326.99 119.87C320.73 124.98 320.89 134.01 310.43 141.79C303.27 147.12 294.16 149.12 285.42 147.29C276.69 145.46 269.17 139.97 264.75 132.23C260.34 124.50 259.44 115.25 262.28 106.82C265.13 98.37 271.46 91.55 279.67 88.07C291.47 83.07 299.00 87.67 306.61 84.18C313.24 81.14 317.60 73.37 329.19 73.72C336.61 73.95 343.37 78.01 347.05 84.46C350.73 90.91 350.79 98.80 347.21 105.30C341.66 115.37 332.66 115.26 326.99 119.87Z" /></g>
+  </g>
+</svg>

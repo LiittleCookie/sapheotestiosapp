@@ -72,6 +72,40 @@ const logo = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" v
 </svg>
 `;
 
+/** Le logo en symbole d'iOS, pour les places où le système n'accepte que cela : centre de contrôle, écran verrouillé, onglets.
+ *  Repères du modèle d'Apple : la ligne de base à 146, le haut des capitales à 76. */
+const symbol = () => {
+  const [scale, left, middle] = [0.68, 260, 111];
+  const wide = 132 * scale;
+  const line = (id, at) => `<path id="${id}" d="M18,${at} l764,0" />`;
+  const margin = (id, at) => `<path id="${id}" d="M${at.toFixed(2)},56 l0,104" />`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="800" height="600">
+  <g id="Notes" font-family="sans-serif" font-size="13">
+    <text id="template-version" x="785" y="575" text-anchor="end">Template v.3.0</text>
+  </g>
+  <g id="Guides" stroke="rgb(39,170,225)" stroke-width="0.5">
+    ${line("Capline-S", 76)}
+    ${line("Baseline-S", 146)}
+    ${line("Capline-M", 276)}
+    ${line("Baseline-M", 346)}
+    ${line("Capline-L", 476)}
+    ${line("Baseline-L", 546)}
+    ${margin("left-margin-Regular-S", left - 6)}
+    ${margin("right-margin-Regular-S", left + wide + 6)}
+  </g>
+  <g id="Symbols">
+    <g id="Regular-S"><path d="${moved(DROPS, ([x, y]) => [left + (x - 33.2) * scale, middle + (y - 103.5) * scale])}" /></g>
+  </g>
+</svg>
+`;
+};
+
+/** Le même contour, chaque point déplacé : un symbole ne garde pas les transformations. */
+function moved(shape, move) {
+  return shape.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => move([Number(x), Number(y)]).map((value) => value.toFixed(2)).join(" "));
+}
+
 /** La forme au milieu d'une icône de 1024, `scale` fois plus grande. */
 const centered = (scale, [x, y] = MIDDLE, shape = drops) =>
   `<g transform="translate(${512 - x * scale} ${512 - y * scale}) scale(${scale})">
@@ -102,6 +136,7 @@ const full = (paper, ink = BLUE, shine = SHINE) => `<svg xmlns="http://www.w3.or
 </svg>`;
 
 writeFileSync(join(root, "docs/images/logo.svg"), logo);
+writeFileSync(join(root, "apps/ios/Shared/Marks.xcassets/merja.drops.symbolset/merja.svg"), symbol());
 writeFileSync(join(mac, "icon.svg"), tile(centered(4)));
 
 /** Images d'un `.icns` : un nom de quatre lettres, une longueur en-tête compris, puis les données. */

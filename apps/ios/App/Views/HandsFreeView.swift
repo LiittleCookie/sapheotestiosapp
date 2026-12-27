@@ -165,7 +165,8 @@ private struct HandsFreeMark: View {
   private func symbol(_ name: String, _ color: Color) -> some View {
     DropShape().fill(color.gradient).frame(width: size, height: size)
       .overlay {
-        Image(systemName: name).font(.system(size: size * 0.24, weight: .semibold)).foregroundStyle(Ink.card).offset(y: size * 0.12)
+        Image(systemName: name).font(.system(size: size * 0.24, weight: .semibold)).foregroundStyle(Ink.card)
+          .offset(x: DropShape.heart.width * size, y: DropShape.heart.height * size)
           .contentTransition(.symbolEffect(.replace))
       }
   }

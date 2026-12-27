@@ -67,7 +67,7 @@ private struct Tabs: View {
   var body: some View {
     @Bindable var model = model
     TabView(selection: $model.tab) {
-      Tab("Agents", systemImage: "drop", value: AppTab.agents) { AgentsView() }
+      Tab("Agents", image: "merja.drops", value: AppTab.agents) { AgentsView() }
         .badge(store.asks.count)
       Tab("Projets", systemImage: "folder", value: AppTab.projects) { ProjectsView() }
       Tab("Relectures", systemImage: "arrow.triangle.pull", value: AppTab.pulls) { PullsView() }

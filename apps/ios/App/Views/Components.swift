@@ -12,8 +12,8 @@ struct LivingDrop: View {
     if still { DropMark(mood: .working, size: size) } else {
       TimelineView(.animation(minimumInterval: 1 / 30, paused: phase != .active)) { time in
         let at = time.date.timeIntervalSinceReferenceDate
-        Canvas { context, box in
-          context.addFilter(.alphaThreshold(min: 0.5, color: Ink.water))
+        LogoInk().mask { Canvas { context, box in
+          context.addFilter(.alphaThreshold(min: 0.5, color: .black))
           context.addFilter(.blur(radius: box.width * 0.09))
           context.drawLayer { layer in
             let middle = CGPoint(x: box.width / 2, y: box.height / 2)
@@ -25,7 +25,7 @@ struct LivingDrop: View {
             drop(box.width * 0.25, at * 1.1, box.width * 0.07)
             drop(box.width * 0.15, at * 1.1 + .pi + sway * 0.5, box.width * (0.24 + 0.07 * sway))
           }
-        }
+        } }
       }
       .frame(width: size, height: size)
       .accessibilityHidden(true)
