@@ -49,6 +49,12 @@ and sends notifications by itself. It starts again with the server if the latter
 The Mac app installs the agent it carries. If it is older than the one on the server, it replaces it and the iPhone loses
 live tracking and notifications: keep both apps on the same version.
 
+**Updating the agent without the Mac.** *Réglages → État du serveur* (settings, server status) shows the agent's version and the
+published one. "Installer la version …" (install) asks for your consent, then the agent downloads it by itself, checks its
+signature and restarts. Sessions keep running. If the new version does not hold, the former one comes back by itself and the
+screen gives the reason. "Revenir à la version …" (go back) takes the previous one. The agent must have been published with this
+ability (`agent.release`): an older one is updated one last time from the Mac. Not yet proven with a real release.
+
 To do without the Mac from the start, [install the agent by hand](agent.md#commands), then run `merja-agent pair`.
 
 « Essayer la démonstration » opens the app on recorded data, without a server.

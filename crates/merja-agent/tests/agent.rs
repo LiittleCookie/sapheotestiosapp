@@ -9,6 +9,8 @@ use std::process::{Child, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use futures_util::{SinkExt, StreamExt};
 use http_body_util::{BodyExt, Full};
 use hyper::{Method, Request, StatusCode};
@@ -1635,6 +1637,88 @@ async fn the_previous_version_can_be_brought_back_and_left_again() {
     assert_eq!(
         (status, &body["error"]["code"]),
         (StatusCode::CONFLICT, &json!("no_previous_version"))
+    );
+}
+
+/// Publie `binary` comme la version `version`, signée par `keys`. Le faux `curl` lit dans le dossier `publié`.
+fn publish(home: &Home, keys: &minisign::KeyPair, version: &str, signed_as: &str, binary: &[u8]) {
+    let folder = home.root().join("publié");
+    std::fs::create_dir_all(&folder).unwrap();
+    let arch = std::env::consts::ARCH;
+    let comment = format!("timestamp:1\tfile:merja-agent-{arch}\tversion:{signed_as}");
+    let made = minisign::sign(Some(&keys.pk), &keys.sk, binary, Some(&comment), None).unwrap();
+    let url = format!("https://exemple.test/merja-agent-{arch}");
+    let signature = BASE64.encode(made.to_string());
+    let build = json!({ "url": url, "signature": signature });
+    let notice = json!({ "version": version, "builds": { arch: build } });
+    std::fs::write(folder.join("agent.json"), notice.to_string()).unwrap();
+    std::fs::write(folder.join(format!("merja-agent-{arch}")), binary).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_agent_fetches_the_published_version_and_refuses_any_other() {
+    let home = Home::new();
+    let keys =
+        minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::Ed25519).unwrap();
+    // `--output` puis le fichier, `--` puis l'adresse : seul le dernier morceau de l'adresse compte.
+    home.script(
+        "curl",
+        r#"while [ $# -gt 0 ]; do case "$1" in --output) out="$2"; shift;; --) url="$2"; shift;; esac; shift; done
+case "$url" in https://exemple.test/*) cp "$HOME/publié/${url##*/}" "$out" || exit 22;; *) exit 3;; esac"#,
+    );
+    let public = BASE64.encode(keys.pk.to_box().unwrap().to_string());
+    let mut command = home.command(BINARY);
+    command
+        .args(["install", "--no-systemd", "--device", "Mac"])
+        .env("MERJA_AGENT_URL", "https://exemple.test/agent.json")
+        .env("MERJA_UPDATE_PUBKEY", public);
+    let client = installed_client(&command.output().unwrap());
+    let running = home.state().await.build_id;
+    let capabilities = client.get("/v1/health").await["capabilities"].clone();
+    assert!(capabilities.as_array().unwrap().contains(&json!("agent.release")));
+    let ask = async || client.call(Method::POST, "/v1/agent/release", None).await;
+
+    // Rien n'est encore publié : la version reste inconnue, sans rien prétendre.
+    let unknown = json!({ "version": null, "update_available": null, "checked_at_ms": null });
+    assert_eq!(client.get("/v1/agent/release").await, unknown);
+    let (status, body) = ask().await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (StatusCode::BAD_GATEWAY, &json!("release_unreachable"))
+    );
+
+    let mut newer = std::fs::read(BINARY).unwrap();
+    newer.extend_from_slice(b"version publiee");
+    let refused = async |code: &str| {
+        let (status, body) = ask().await;
+        assert!(status.is_client_error(), "{status} {body}");
+        assert_eq!(body["error"]["code"], *code, "{body}");
+        assert_eq!(home.state().await.build_id, running, "rien ne doit avoir bougé");
+        assert_eq!(client.get("/v1/agent/update").await["phase"], "idle");
+    };
+    publish(&home, &keys, env!("CARGO_PKG_VERSION"), env!("CARGO_PKG_VERSION"), &newer);
+    refused("already_installed").await;
+    let stranger =
+        minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::Ed25519).unwrap();
+    publish(&home, &stranger, "99.0.0", "99.0.0", &newer);
+    refused("signature_refused").await;
+    publish(&home, &keys, "99.0.0", "0.1.0", &newer);
+    refused("signature_refused").await;
+    let left = std::fs::read_dir(home.paths.state().join("download")).unwrap().count();
+    assert_eq!(left, 0, "aucun téléchargement ne reste sur le disque");
+
+    publish(&home, &keys, "99.0.0", "99.0.0", &newer);
+    // La version lue plus haut est gardée dix minutes : seule l'installation relit toujours.
+    let (status, body) = ask().await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    let (client, status) = settled(&home, &client).await;
+    assert_eq!(status["phase"], "succeeded", "{status}");
+    assert_eq!(home.state().await.build_id, sha256_hex(&newer)[..12]);
+    assert_eq!(client.get("/v1/agent/versions").await["previous"]["build_id"], *running);
+    let release = client.get("/v1/agent/release").await;
+    assert_eq!(
+        (&release["version"], &release["update_available"]),
+        (&json!("99.0.0"), &json!(true))
     );
 }
 

@@ -18,7 +18,7 @@ const roots = [
   "PushKey", "PushDevice", "PushActivity", "PushOutcome", "VoiceStatus", "SetVoice", "Transcript", "Port",
   "Routine", "RoutineSettings", "SavedPrompt", "PromptSettings", "Points", "PointDetail", "Restored", "SearchResults",
   "OpenConversation", "Digest", "Issues", "IssueDetail", "StartIssue",
-  "AddAccount", "RenameAccount", "SavedFile",
+  "AddAccount", "RenameAccount", "SavedFile", "AgentVersions", "AgentRelease", "UpdateStatus",
 ];
 
 /** Noms déjà pris par Swift ou SwiftUI. */

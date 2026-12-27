@@ -186,6 +186,16 @@ pub struct AgentVersions {
     pub previous: Option<AgentBuild>,
 }
 
+/// Version de l'agent publiée pour tous. Capacité `agent.release`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct AgentRelease {
+    /// `null` : la version publiée n'a pas pu être lue.
+    pub version: Option<String>,
+    /// Elle est plus récente que celle qui tourne ici. `null` : inconnu.
+    pub update_available: Option<bool>,
+    pub checked_at_ms: Option<i64>,
+}
+
 /// Sujet dont l'état a changé : le client recharge la ressource correspondante.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]

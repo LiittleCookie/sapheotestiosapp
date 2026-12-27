@@ -38,6 +38,7 @@ ancien ignore un champ qu'il ne connaît pas, sans le dire.
 | `usage.limits` | limites Claude relevées sans session ouverte |
 | `accounts.rename` | nom d'un compte |
 | `agent.rollback` | versions de l'agent, retour à la précédente |
+| `agent.release` | version publiée de l'agent, qu'il va chercher et installe lui-même |
 
 ## Ouvrir une session
 

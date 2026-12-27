@@ -41,7 +41,8 @@ extension MerjaUITests {
     settle()
   }
 
-  private func reveal(_ element: XCUIElement) {
+  /// Fait défiler jusqu'à ce que l'élément soit sous le doigt.
+  func reveal(_ element: XCUIElement) {
     for _ in 0..<5 where !(element.exists && element.isHittable) { app.swipeUp() }
   }
 

@@ -15,6 +15,10 @@ jobs:
     name: Agents Linux
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      # Inscrites dans l'agent, qui va lui-même chercher les versions suivantes. Sans clé, il attend l'app Mac.
+      MERJA_UPDATE_PUBKEY: ${{ vars.MERJA_UPDATE_PUBKEY }}
+      MERJA_AGENT_URL: ${{ vars.MERJA_UPDATE_PUBKEY && format('https://github.com/{0}/releases/latest/download/agent.json', github.repository) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Vérifier la version
@@ -106,6 +110,9 @@ jobs:
             apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
             apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/Merja_*.app.tar.gz
             apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/latest.json
+            apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/agents/agent.json
+            apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/agents/merja-agent-x86_64
+            apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/agents/merja-agent-aarch64
           if-no-files-found: error
       - name: Effacer la clé Apple
         if: always()
@@ -131,7 +138,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir depot
-          find livraison -type f \( -name '*.dmg' -o -name '*.app.tar.gz' -o -name latest.json \) -exec mv {} depot \;
+          find livraison -type f \( -name '*.dmg' -o -name '*.app.tar.gz' -o -name latest.json -o -name agent.json -o -name 'merja-agent-*' \) -exec mv {} depot \;
           node scripts/notes.mjs release "${GITHUB_REF_NAME#v}" > notes.md
           cd depot
           sha256sum -- * > ../SHA256SUMS

@@ -10,6 +10,12 @@
   / Mac and iPhone: sounds when a message leaves, when an agent waits for an answer, finishes or stops on an error. Five styles
   made for Merja, a volume, and another sound or none for each moment, in the settings. One sound at a time, never for a
   sub-agent. On the iPhone, notifications take the chosen sound, at ringer volume. Not yet proven on a real iPhone.
+- iPhone : l'agent du serveur se met à jour depuis le téléphone, dans **Réglages**, **État du serveur**, et revient à la version
+  d'avant de la même façon. L'agent va chercher la version publiée, vérifie sa signature, redémarre, et reprend seul l'ancienne si
+  la nouvelle ne tient pas (capacité `agent.release`). À prouver avec une vraie publication.
+  / iPhone: the server's agent updates from the phone, in **Réglages** (settings), **État du serveur** (server status), and goes
+  back to the previous version the same way. The agent fetches the published version, checks its signature, restarts, and takes
+  the former one back by itself if the new one does not hold (`agent.release` capability). Not yet proven with a real release.
 - Agent : chaque iPhone choisit le son de ses notifications (capacité `push.sounds`).
   / Agent: each iPhone chooses the sound of its notifications (`push.sounds` capability).
 - iPhone : trois modes de notification (Toujours, App ouverte, Jamais), dans les réglages, par un appui long sur l'icône et au
@@ -25,6 +31,8 @@
 
 ### Changé / Changed
 
+- iPhone et montre : le nouveau logo remplace la goutte dans l'île, sur l'écran verrouillé, dans les widgets et dans l'app.
+  / iPhone and watch: the new logo replaces the drop in the island, on the lock screen, in the widgets and in the app.
 - iPhone : le micro reste à côté de « Mettre à la suite » et d'« Envoyer ».
   / iPhone: the microphone stays next to "Mettre à la suite" (queue) and "Envoyer" (send).
 - Agent : l'activité en direct de l'iPhone et la montre portent le nom choisi du worktree à la place de son dossier.

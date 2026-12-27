@@ -97,6 +97,7 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(system::update_status, system::update))
         .routes(routes!(system::versions))
         .routes(routes!(system::rollback))
+        .routes(routes!(system::release, system::upgrade))
         .routes(routes!(live::live))
         .routes(routes!(live::status))
         .routes(routes!(live::set_key, live::remove_key))

@@ -6,7 +6,7 @@ import Foundation
 public actor DemoServer: Wire {
   private let folder: URL
   /// Durée d'une étape. Zéro pour les tests.
-  private let pace: Duration
+  let pace: Duration
   private let shift: Int
   var sessions: [Session] = []
   var chats: [String: Chat] = [:]
@@ -35,6 +35,7 @@ public actor DemoServer: Wire {
   var points: [String: [RestorePoint]] = [:]
   var taken: [Int: String] = [:]
   var count = 0
+  var agent = DemoAgent()
   private var started = false
 
   public init(folder: URL, pace: Duration = .milliseconds(900), now: Date = .now) {
@@ -371,7 +372,7 @@ public actor DemoServer: Wire {
     func body<T: Decodable>(_ type: T.Type) throws -> T { try MerjaAPI.decode(type, from: request.body ?? Data()) }
     let path = request.path.split(separator: "/").dropFirst().map { String($0).removingPercentEncoding ?? String($0) }
     let id = path.count > 1 ? path[1] : ""
-    if let data = try features(request, path) { return data }
+    if let data = try features(request, path) ?? agentAnswer(request, path) { return data }
 
     switch (request.method, path.first ?? "", path.count) {
     case ("GET", "sessions", 1): return try answer(sessions)

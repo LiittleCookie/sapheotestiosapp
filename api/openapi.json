@@ -204,6 +204,48 @@
         ]
       }
     },
+    "/v1/agent/release": {
+      "get": {
+        "summary": "Version publiée de l'agent, à comparer à celle qui tourne ici. Relue toutes les dix minutes au plus.",
+        "operationId": "get_agent_release",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRelease"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Installe la version publiée : l'agent la télécharge, vérifie sa signature, puis redémarre, et revient en\narrière si l'essai échoue. Se suit par `GET /v1/agent/update`.",
+        "operationId": "post_agent_release",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/agent/rollback": {
       "post": {
         "summary": "Revient à la version précédente. Même surveillance qu'une mise à jour, dont il partage le suivi.",
@@ -4189,6 +4231,33 @@
           },
           "version": {
             "type": "string"
+          }
+        }
+      },
+      "AgentRelease": {
+        "type": "object",
+        "description": "Version de l'agent publiée pour tous. Capacité `agent.release`.",
+        "properties": {
+          "checked_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "update_available": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Elle est plus récente que celle qui tourne ici. `null` : inconnu."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` : la version publiée n'a pas pu être lue."
           }
         }
       },

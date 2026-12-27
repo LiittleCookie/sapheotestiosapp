@@ -145,6 +145,63 @@ public struct AddToQueue: Codable, Hashable, Sendable {
   }
 }
 
+public struct AgentBuild: Codable, Hashable, Sendable {
+  /// Empreinte courte du binaire.
+  public var buildId: String
+  public var version: String
+
+  public init(buildId: String, version: String) {
+    self.buildId = buildId
+    self.version = version
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case buildId = "build_id"
+    case version
+  }
+}
+
+/// Version de l'agent publiée pour tous. Capacité `agent.release`.
+public struct AgentRelease: Codable, Hashable, Sendable {
+  public var checkedAtMs: Int?
+  /// Elle est plus récente que celle qui tourne ici. `null` : inconnu.
+  public var updateAvailable: Bool?
+  /// `null` : la version publiée n'a pas pu être lue.
+  public var version: String?
+
+  public init(checkedAtMs: Int? = nil, updateAvailable: Bool? = nil, version: String? = nil) {
+    self.checkedAtMs = checkedAtMs
+    self.updateAvailable = updateAvailable
+    self.version = version
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case checkedAtMs = "checked_at_ms"
+    case updateAvailable = "update_available"
+    case version
+  }
+}
+
+/// Versions de l'agent sur ce serveur.
+public struct AgentVersions: Codable, Hashable, Sendable {
+  public var current: AgentBuild
+  /// Mise en service de la version actuelle. `null` si elle n'a pas été notée.
+  public var installedAtMs: Int?
+  public var previous: AgentBuild?
+
+  public init(current: AgentBuild, installedAtMs: Int? = nil, previous: AgentBuild? = nil) {
+    self.current = current
+    self.installedAtMs = installedAtMs
+    self.previous = previous
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case current
+    case installedAtMs = "installed_at_ms"
+    case previous
+  }
+}
+
 public struct ApprovalChoice: Codable, Hashable, Sendable, Identifiable {
   public var effect: ChoiceEffect
   /// À renvoyer tel quel.
@@ -4382,6 +4439,45 @@ public struct UnsavedFile: Codable, Hashable, Sendable {
     self.change = change
     self.from = from
     self.stamp = stamp
+  }
+}
+
+public enum UpdatePhase: String, Codable, Hashable, Sendable, CaseIterable {
+  case idle
+  case restarting
+  case succeeded
+  case rolledBack = "rolled_back"
+  case failed
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public struct UpdateStatus: Codable, Hashable, Sendable {
+  public var from: String?
+  public var phase: UpdatePhase
+  /// Raison du retour à l'ancienne version.
+  public var reason: String?
+  public var to: String?
+  public var updatedAtMs: Int?
+
+  public init(from: String? = nil, phase: UpdatePhase, reason: String? = nil, to: String? = nil, updatedAtMs: Int? = nil) {
+    self.from = from
+    self.phase = phase
+    self.reason = reason
+    self.to = to
+    self.updatedAtMs = updatedAtMs
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case from
+    case phase
+    case reason
+    case to
+    case updatedAtMs = "updated_at_ms"
   }
 }
 

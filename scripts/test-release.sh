@@ -58,6 +58,18 @@ manifest() { # clé publique, options
 check "archive signée" "$work/latest.json : version 0.2.0, signature vérifiée" "$(manifest mine --arch universal)"
 check "manifeste pour les deux architectures" "darwin-aarch64,darwin-x86_64" \
     "$(node -p "Object.keys(JSON.parse(fs.readFileSync('$work/latest.json')).platforms).join()")"
+
+mkdir "$work/agents"
+for arch in x86_64 aarch64; do head -c 40000 /dev/urandom >"$work/agents/$arch"; done
+agents() { # clé publique, adresse
+    TAURI_SIGNING_PRIVATE_KEY="$(cat "$work/mine")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=essai MERJA_AGENTS="$work/agents" \
+        MERJA_UPDATE_PUBKEY="$(cat "$work/$1.pub")" MERJA_DOWNLOAD_URL="$2" scripts/sign-agents.sh "$work/out" 2>&1 | tail -1 || true
+}
+check "agents signés" "agent.json : version $(scripts/version.sh), deux agents signés" "$(agents mine https://example.com/v1)"
+check "agents publiés" "https://example.com/v1/merja-agent-x86_64 https://example.com/v1/merja-agent-aarch64" \
+    "$(node -p "const { builds } = JSON.parse(fs.readFileSync('$work/out/agent.json')); builds.x86_64.url + ' ' + builds.aarch64.url")"
+check "agents signés par une autre clé" "L'archive est signée par une autre clé que celle inscrite dans l'app." "$(agents other https://example.com/v1)"
+check "agents par une adresse non chiffrée" "L'agent n'accepte que des adresses https." "$(agents mine http://example.com/v1)"
 check "adresse non chiffrée" "L'app n'accepte que des adresses https." "$(manifest mine --url http://example.com/r)"
 check "autre version que celle signée" "L'archive n'a pas été signée pour la version 0.3.0. L'app la refuserait." \
     "$(manifest mine --version 0.3.0)"

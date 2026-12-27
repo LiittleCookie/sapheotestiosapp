@@ -50,6 +50,9 @@ struct Ask: Identifiable, Hashable {
   /// Conversation ou terminal, retenu pour chaque session.
   private(set) var panes = PaneChoices()
 
+  /// La version de l'agent, et ses mises à jour.
+  let desk: AgentDesk
+
   private var conversations: [String: Conversation] = [:]
   @ObservationIgnored private var running: Task<Void, Never>?
   @ObservationIgnored private var reading: Set<Part> = []
@@ -72,6 +75,7 @@ struct Ask: Identifiable, Hashable {
   init(_ server: Server) {
     self.server = server
     api = Access.api(server) ?? MerjaAPI(NoWire())
+    desk = AgentDesk(api)
     // La démonstration repart de zéro avant de relire ses choix.
     if server.isDemo { Vault.forgetDemo() }
     panes = PaneChoices(saved: Vault.shared.data(forKey: "panes.\(server.id)"))
@@ -251,7 +255,10 @@ struct Ask: Identifiable, Hashable {
     case .sessions: adopt(try await api.sessions())
     case .live: adopt(try await api.live())
     case .health:
+      let former = health?.buildId
       health = try await api.health()
+      // Un nouvel agent, ou la première lecture : que vaut sa version ?
+      if former != health?.buildId { Task { await desk.look(canFetch: can("agent.release"), canGoBack: can("agent.rollback")) } }
       // La liaison vient de se faire ou de revenir, ou l'agent a changé.
       Task { await read(.worktrees) }
     case .projects: projects = try await api.projects()

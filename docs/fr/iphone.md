@@ -50,6 +50,12 @@ envoie lui-même les notifications. Il redémarre avec le serveur si celui-ci ga
 L'app Mac installe l'agent qu'elle contient. Si elle est plus ancienne que celui du serveur, elle le remplace et l'iPhone
 perd le suivi en direct et les notifications : gardez les deux apps dans la même version.
 
+**Mettre l'agent à jour sans le Mac.** *Réglages → État du serveur* montre la version de l'agent et celle qui est publiée.
+« Installer la version … » demande votre accord, puis l'agent la télécharge lui-même, vérifie sa signature et redémarre. Les
+sessions continuent. Si la nouvelle version ne tient pas, l'ancienne revient seule et l'écran donne la raison. « Revenir à la
+version … » reprend celle d'avant. Il faut un agent publié avec cette possibilité (`agent.release`) : un agent plus ancien se met
+à jour une dernière fois depuis le Mac. À prouver avec une vraie publication.
+
 Pour se passer du Mac dès le départ, [installez l'agent à la main](agent.md#commandes), puis `merja-agent pair`.
 
 « Essayer la démonstration » ouvre l'app sur des données enregistrées, sans serveur.

@@ -38,6 +38,7 @@ field it does not know.
 | `usage.limits` | Claude limits read without an open session |
 | `accounts.rename` | name of an account |
 | `agent.rollback` | agent versions, return to the previous one |
+| `agent.release` | published version of the agent, which it fetches and installs by itself |
 
 ## Open a session
 

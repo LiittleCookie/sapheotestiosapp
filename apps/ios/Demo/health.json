@@ -42,6 +42,8 @@
   "push.when",
   "team",
   "agent.update",
+  "agent.rollback",
+  "agent.release",
   "routines",
   "prompts",
   "sessions.points",

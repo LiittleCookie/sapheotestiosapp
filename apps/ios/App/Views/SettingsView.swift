@@ -56,7 +56,7 @@ struct SettingsView: View {
 
         if let store {
           Section {
-            NavigationLink("État du serveur") { ServerView() }
+            NavigationLink { ServerView() } label: { LabeledContent("État du serveur", value: store.desk.available.map { "Version \($0) disponible" } ?? "") }
             NavigationLink("Outils IA") { ToolsView() }
             if store.can("accounts") { NavigationLink("Comptes") { AccountsView() } }
             NavigationLink("Dictée") { VoiceView() }
@@ -175,7 +175,6 @@ private struct ServerView: View {
         Section {
           LabeledContent("Machine", value: health.host.hostname)
           LabeledContent("Système", value: health.host.os)
-          LabeledContent("Agent Merja", value: health.version)
           LabeledContent("Allumé depuis", value: health.host.uptimeS.map(Self.lasting) ?? "indisponible")
         }.listRowBackground(Ink.card)
         Section {
@@ -183,6 +182,7 @@ private struct ServerView: View {
           Load(name: "Mémoire", capacity: health.memory)
           Load(name: "Disque", capacity: health.disk)
         }.listRowBackground(Ink.card)
+        AgentSection(health: health)
       }
     }
     .page().navigationTitle("État du serveur").toolbarTitleDisplayMode(.inline)

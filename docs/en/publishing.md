@@ -53,6 +53,10 @@ updated; with it, anyone can sign a version they will accept.
 Without these settings the `.dmg` is still produced and the app looks for no update. A version built
 without the key has to be replaced by hand once.
 
+The same Linux agents as in the app also go into the Release, signed with the same key, along with `agent.json`: that is what a
+server updated from an iPhone reads. The public key and the address are written into the agent when it is built
+(`MERJA_UPDATE_PUBKEY`, `MERJA_AGENT_URL`). Built without them, it waits for the Mac app.
+
 The workflow verifies the signature before writing `latest.json`. Moving from one version to the next was
 tried on a Mac, from 0.1.0 to 0.2.1.
 

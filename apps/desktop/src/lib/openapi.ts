@@ -91,6 +91,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Version publiée de l'agent, à comparer à celle qui tourne ici. Relue toutes les dix minutes au plus. */
+        get: operations["get_agent_release"];
+        put?: never;
+        /**
+         * Installe la version publiée : l'agent la télécharge, vérifie sa signature, puis redémarre, et revient en
+         *     arrière si l'essai échoue. Se suit par `GET /v1/agent/update`.
+         */
+        post: operations["post_agent_release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent/rollback": {
         parameters: {
             query?: never;
@@ -1806,6 +1827,15 @@ export interface components {
             /** @description Empreinte courte du binaire. */
             build_id: string;
             version: string;
+        };
+        /** @description Version de l'agent publiée pour tous. Capacité `agent.release`. */
+        AgentRelease: {
+            /** Format: int64 */
+            checked_at_ms?: number | null;
+            /** @description Elle est plus récente que celle qui tourne ici. `null` : inconnu. */
+            update_available?: boolean | null;
+            /** @description `null` : la version publiée n'a pas pu être lue. */
+            version?: string | null;
         };
         /** @description Versions de l'agent sur ce serveur. */
         AgentVersions: {
@@ -4130,6 +4160,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_agent_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRelease"];
+                };
+            };
+        };
+    };
+    post_agent_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
             };
         };
     };

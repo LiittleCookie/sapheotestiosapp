@@ -992,8 +992,8 @@ fn carries_a_message(path: &str, body: Option<&Value>) -> bool {
 }
 
 fn open_to_interface(path: &str) -> bool {
-    // Deux routes de la famille `agent`, et elles seules.
-    if matches!(path, "/v1/agent/versions" | "/v1/agent/rollback") {
+    // Trois routes de la famille `agent`, et elles seules.
+    if matches!(path, "/v1/agent/versions" | "/v1/agent/release" | "/v1/agent/rollback") {
         return true;
     }
     let family = path.strip_prefix("/v1/").and_then(|rest| rest.split(['/', '?']).next());

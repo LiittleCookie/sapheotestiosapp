@@ -276,6 +276,16 @@ public struct MerjaAPI: Sendable {
     try Self.decode(from: await call("POST", "/v1/tools/\(tool.rawValue)/update"))
   }
 
+  // MARK: Agent du serveur
+
+  public func agentVersions() async throws -> AgentVersions { try await get("/v1/agent/versions") }
+  /// La version publiée (capacité `agent.release`). L'agent la lit sur GitHub.
+  public func agentRelease() async throws -> AgentRelease { try await get("/v1/agent/release", timeout: 25) }
+  func agentUpdate() async throws -> UpdateStatus { try await get("/v1/agent/update", timeout: 8) }
+  /// L'agent télécharge avant de répondre : la réponse peut tarder.
+  func installRelease() async throws { _ = try await call("POST", "/v1/agent/release", timeout: 270) }
+  func rollBackAgent() async throws { _ = try await call("POST", "/v1/agent/rollback", timeout: 30) }
+
   // MARK: Envois vers l'iPhone
 
   public func push() async throws -> PushStatus { try await get("/v1/push") }

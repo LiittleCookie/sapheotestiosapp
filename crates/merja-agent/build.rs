@@ -4,6 +4,8 @@ use std::path::Path;
 
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(bundled_tmux)");
+    println!("cargo::rerun-if-env-changed=MERJA_AGENT_URL");
+    println!("cargo::rerun-if-env-changed=MERJA_UPDATE_PUBKEY");
     let root = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
     let arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
     let binary = Path::new(&root).join("../../dist/tmux").join(arch);
