@@ -232,8 +232,8 @@ export function TerminalView({
   useEffect(() => {
     if (!active) return;
     const open = () => setSearching(true);
-    window.addEventListener("relay:find", open);
-    return () => window.removeEventListener("relay:find", open);
+    window.addEventListener("merja:find", open);
+    return () => window.removeEventListener("merja:find", open);
   }, [active]);
 
   const stopped = phase.name === "ended" || phase.name === "failed";

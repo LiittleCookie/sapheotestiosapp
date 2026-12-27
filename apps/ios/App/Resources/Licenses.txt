@@ -1,4 +1,4 @@
-Relay pour iPhone
+Merja pour iPhone
 
 SwiftTerm, https://github.com/migueldeicaza/SwiftTerm
 

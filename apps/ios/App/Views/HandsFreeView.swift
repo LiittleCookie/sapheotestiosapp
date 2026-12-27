@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 /// Parler à un agent sans regarder : un grand repère dit où l'on en est, et le dernier texte entendu ou dit.
@@ -89,10 +89,10 @@ struct HandsFreeView: View {
   private var title: String {
     switch talk.phase {
     case .off, .starting: "Ouverture du micro"
-    case .listening: "Relay écoute"
+    case .listening: "Merja écoute"
     case .sending: "Envoi"
     case .waiting: "\(tool) travaille"
-    case .speaking: "Relay parle"
+    case .speaking: "Merja parle"
     case .screen: "À vous de décider"
     case .paused: "En pause"
     case .unset(let failure), .failed(let failure): failure.what
@@ -102,7 +102,7 @@ struct HandsFreeView: View {
   private var hint: String? {
     switch talk.phase {
     case .listening: "Parlez, puis marquez une pause. «\u{a0}Stop\u{a0}» pour quitter"
-    case .waiting: "Gardez Relay ouvert pour entendre la réponse"
+    case .waiting: "Gardez Merja ouvert pour entendre la réponse"
     case .speaking: "Touchez la goutte pour interrompre"
     case .screen: "La voix n’autorise rien : répondez à l’écran"
     case .paused: "Touchez la goutte pour reprendre"
@@ -130,12 +130,12 @@ struct HandsFreeView: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: last.isMine ? .trailing : .leading)
         .background(last.isMine ? Ink.accent.opacity(0.15) : Ink.card, in: .rect(cornerRadius: 24))
-        .accessibilityLabel(last.isMine ? "Vous : \(last.text)" : "Relay : \(last.text)")
+        .accessibilityLabel(last.isMine ? "Vous : \(last.text)" : "Merja : \(last.text)")
     }
   }
 }
 
-/// La goutte de Relay en grand, une allure par étape.
+/// La goutte de Merja en grand, une allure par étape.
 private struct HandsFreeMark: View {
   @Environment(\.accessibilityReduceMotion) private var still
   var phase: Talk.Phase

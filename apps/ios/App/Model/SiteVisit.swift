@@ -1,5 +1,5 @@
 import Foundation
-import RelayKit
+import MerjaKit
 
 /// Une app en développement regardée sur l'iPhone : sa page, et les ports ouverts le temps de la visite.
 @Observable final class SiteVisit: Identifiable {
@@ -11,7 +11,7 @@ import RelayKit
   @ObservationIgnored private var doors: [Int: SiteDoor] = [:]
   @ObservationIgnored private var last: Task<Void, Never>?
   @ObservationIgnored let store: ServerStore
-  @ObservationIgnored private let api: RelayAPI
+  @ObservationIgnored private let api: MerjaAPI
 
   init(_ site: Site, session: Session? = nil, store: ServerStore) {
     (self.site, self.session, self.store) = (site, session, store)

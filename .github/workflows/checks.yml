@@ -30,7 +30,7 @@ jobs:
       - run: scripts/toolchain.sh
       - run: . scripts/env.sh && cargo fmt --check
       - run: . scripts/env.sh && cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: . scripts/env.sh && cargo build --locked -p relay-agent && cargo test --locked --workspace --no-fail-fast -- --test-threads=2
+      - run: . scripts/env.sh && cargo build --locked -p merja-agent && cargo test --locked --workspace --no-fail-fast -- --test-threads=2
 
   interface:
     name: Interface
@@ -58,7 +58,7 @@ jobs:
       - run: . scripts/env.sh && node scripts/licenses.mjs --check
       - run: npm run typecheck && npm run lint && npm test && npm run build
         working-directory: apps/desktop
-      - run: . scripts/env.sh && cargo build --locked -p relay-agent -p relay-client --example bridge --bins
+      - run: . scripts/env.sh && cargo build --locked -p merja-agent -p merja-client --example bridge --bins
       - run: npx playwright install --with-deps chromium && npm run test:app
         working-directory: apps/desktop
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

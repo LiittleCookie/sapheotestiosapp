@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 extension VoiceService {
@@ -87,7 +87,7 @@ struct VoiceView: View {
     switch service {
     case nil: "Votre iPhone transcrit seul, sans rien envoyer. L’app Mac, elle, a besoin d’un service."
     case .own: "Votre voix ne va qu’à cette adresse. Convient à whisper.cpp, faster-whisper, LocalAI et à tout service compatible avec l’API d’OpenAI."
-    default: "Votre voix passe par votre serveur, puis part vers ce service, qui la transcrit et facture l’usage à votre compte. Relay ne garde pas l’enregistrement."
+    default: "Votre voix passe par votre serveur, puis part vers ce service, qui la transcrit et facture l’usage à votre compte. Merja ne garde pas l’enregistrement."
     }
   }
 

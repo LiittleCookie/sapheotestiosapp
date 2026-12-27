@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 struct ProjectsView: View {
@@ -11,7 +11,7 @@ struct ProjectsView: View {
       List {
         Loaded(value: store.projects, failure: store.failures[.projects], retry: { await store.read(.projects) }) { projects in
           let found = sorted(projects)
-          if projects.isEmpty { Quiet(title: "Aucun projet", message: "Relay montre les dépôts Git de votre dossier personnel sur le serveur.").bare() } else if found.isEmpty { ContentUnavailableView.search(text: search).bare() }
+          if projects.isEmpty { Quiet(title: "Aucun projet", message: "Merja montre les dépôts Git de votre dossier personnel sur le serveur.").bare() } else if found.isEmpty { ContentUnavailableView.search(text: search).bare() }
           Section { ForEach(found) { project in NavigationLink(value: Route.project(project.id)) { ProjectRow(project: project, working: working(in: project)) }.rowCard() } }
         }
       }

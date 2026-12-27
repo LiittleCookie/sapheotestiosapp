@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 import WidgetKit
 
@@ -159,7 +159,7 @@ nonisolated extension AgentsEntry.State {
     switch self {
     case .live(let live): live.headline
     case .offline: "Serveur injoignable"
-    case .none: "Reliez un serveur dans Relay"
+    case .none: "Reliez un serveur dans Merja"
     }
   }
 }

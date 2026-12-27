@@ -11,7 +11,7 @@ import { Button, FailureNotice, Notice, Select } from "@/ui";
 import css from "./panel.module.css";
 
 const text = t.panel.new;
-const TOOL = "relay:panel:tool";
+const TOOL = "merja:panel:tool";
 
 /** Projet, outil, texte, envoyer. */
 export function Fresh({

@@ -2,10 +2,10 @@ import { plural } from "./plural";
 
 /** Le panneau de la barre de menus. */
 export const panel = {
-  title: "Relay",
-  label: "Relay, barre de menus",
-  open: "Ouvrir Relay",
-  openIn: "Ouvrir dans Relay",
+  title: "Merja",
+  label: "Merja, barre de menus",
+  open: "Ouvrir Merja",
+  openIn: "Ouvrir dans Merja",
   add: "Nouvelle demande",
   back: "Retour",
   loading: "Chargement",
@@ -22,9 +22,9 @@ export const panel = {
     idle: "Au repos",
     interrupted: "Interrompue",
   },
-  terminal: "Terminal, s’ouvre dans Relay",
+  terminal: "Terminal, s’ouvre dans Merja",
   noServerTitle: "Aucun serveur",
-  noServerBody: "Ajoutez un serveur dans Relay pour suivre vos agents d’ici.",
+  noServerBody: "Ajoutez un serveur dans Merja pour suivre vos agents d’ici.",
   emptyTitle: "Aucune session",
   emptyBody: "Vos sessions apparaîtront ici.",
   offline: "Hors ligne",

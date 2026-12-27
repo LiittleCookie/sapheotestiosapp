@@ -1,4 +1,4 @@
-# Références d'interface Relay (nom provisoire)
+# Références d'interface Merja
 
 Date : 2026-12-22. Recherche faite avant tout code d'interface. Stack visée : React et TypeScript dans Tauri (`ARCHITECTURE.md`).
 Les mesures sont estimées à l'oeil sur des vignettes (800 px de large pour Refero), pas relevées dans les fichiers sources.
@@ -214,7 +214,7 @@ Recherche du 24/12/2026, avant le premier code de ces deux écrans.
 
 | Service | Requête | Résultat |
 |---|---|---|
-| 21st | page de statut avec incidents | Frises de disponibilité sur 60 ou 90 jours (Uptime Card, Status Bar). Écartées : Relay n'a pas cet historique |
+| 21st | page de statut avec incidents | Frises de disponibilité sur 60 ou 90 jours (Uptime Card, Status Bar). Écartées : Merja n'a pas cet historique |
 | 21st | relecture d'une pull request | Très utile : [Pull Request Card](https://21st.dev/@aadixc0de/components/pull-request-card), fichiers, vérifications, accord, fusion, une ligne chacun puis une seule action |
 | Refero | liste de pull requests | GitHub seulement : liste dense à étiquettes et arbre de fichiers. Gardé : fichiers repliables |
 | Refero | page de statut | Utile : [Zendesk](https://refero.design/pages/7957c520-682f-4b22-ba1d-d86b77ed661c), la réponse en une phrase, le détail ensuite |
@@ -273,11 +273,11 @@ Recherche du 25/12/2026, avant le premier code de ces quatre écrans.
 - **Suite** : posée sur la saisie, dans le même verre, une ligne par demande. L'état tient en une phrase, qui dit ce que la
   suite attend. Les actions d'une ligne n'apparaissent qu'au survol ou au clavier ; sur iPhone, un menu.
 - **Copies et équipes** : trois choix en toutes lettres, avec ce que chacun change. Une équipe se lit par le retrait sous
-  celle qui la dirige. Pas de nouvelle recherche : l'écran reprend les listes de Relay.
-- **Relecture** : une seule colonne, les fichiers l'un sous l'autre comme dans les pull requests de Relay, plutôt que la liste à
+  celle qui la dirige. Pas de nouvelle recherche : l'écran reprend les listes de Merja.
+- **Relecture** : une seule colonne, les fichiers l'un sous l'autre comme dans les pull requests de Merja, plutôt que la liste à
   gauche de GitHub. La case est à côté de la ligne : choisir n'est pas déplier. Le message et le bouton restent en bas
   pendant la lecture, sur un fond plein. Un refus montre la réponse du projet, sans la cacher derrière un détail.
-- **App en développement sur iPhone** : les gestes et la barre de Safari, sans autre décor. Le seul bouton de Relay est celui
+- **App en développement sur iPhone** : les gestes et la barre de Safari, sans autre décor. Le seul bouton de Merja est celui
   qui montre la page à l'agent. Pas de nouvelle recherche : l'écran suit les barres d'iOS.
 
 ## Tâches programmées, historique, tickets et nouveautés

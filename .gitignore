@@ -10,6 +10,6 @@ dist-bridge/
 test-results/
 apps/ios/build/
 apps/ios/Config/Local.xcconfig
-apps/ios/RelayKit/.build/
+apps/ios/MerjaKit/.build/
 xcuserdata/
 apps/ios/TestFlight/

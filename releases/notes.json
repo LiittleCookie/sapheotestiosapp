@@ -8,7 +8,7 @@
         "kind": "new",
         "on": ["mac"],
         "title": "Répondre depuis la barre de menus",
-        "body": "Cliquez sur l’icône de Relay : répondez, écrivez ou lancez une demande sans quitter ce que vous faites."
+        "body": "Cliquez sur l’icône de Merja : répondez, écrivez ou lancez une demande sans quitter ce que vous faites."
       },
       {
         "kind": "new",
@@ -60,7 +60,7 @@
         "kind": "new",
         "on": ["iphone"],
         "title": "Continuer depuis la notification",
-        "body": "Quand un agent a fini, écrivez ou dictez la suite sans ouvrir Relay."
+        "body": "Quand un agent a fini, écrivez ou dictez la suite sans ouvrir Merja."
       },
       {
         "kind": "new",
@@ -78,13 +78,13 @@
         "kind": "new",
         "on": ["iphone"],
         "title": "Demander à Siri",
-        "body": "Dites « Demander à un agent avec Relay » ou « Dernière réponse de Relay », sans ouvrir l’app."
+        "body": "Dites « Demander à un agent avec Merja » ou « Dernière réponse de Merja », sans ouvrir l’app."
       },
       {
         "kind": "better",
         "on": ["mac"],
         "title": "Un menu d’icône plus court",
-        "body": "Le clic droit propose d’ouvrir ou de quitter Relay. Les sessions sont désormais dans le panneau."
+        "body": "Le clic droit propose d’ouvrir ou de quitter Merja. Les sessions sont désormais dans le panneau."
       },
       {
         "kind": "better",
@@ -96,7 +96,7 @@
         "kind": "security",
         "on": ["iphone"],
         "title": "La voix n’autorise rien",
-        "body": "En mains libres, une autorisation est lue puis attend votre doigt. Siri refuse si le verrou Face ID de Relay est actif."
+        "body": "En mains libres, une autorisation est lue puis attend votre doigt. Siri refuse si le verrou Face ID de Merja est actif."
       },
       {
         "kind": "security",
@@ -197,7 +197,7 @@
         "kind": "better",
         "on": ["mac"],
         "title": "Comprendre une recherche sans réponse",
-        "body": "Quand la recherche de mise à jour reste sans réponse, Relay dit mieux pourquoi."
+        "body": "Quand la recherche de mise à jour reste sans réponse, Merja dit mieux pourquoi."
       },
       {
         "kind": "better",

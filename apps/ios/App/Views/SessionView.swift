@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 /// Une session : la conversation, et le terminal de l'autre côté.

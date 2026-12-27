@@ -9,7 +9,7 @@ import { FailureNotice, IconButton, Notice } from "@/ui";
 import { useSessionsOf } from "./data";
 import { Head, Loading, type Route } from "./Panel";
 import css from "./panel.module.css";
-import { openRelay } from "./shell";
+import { openMerja } from "./shell";
 
 const text = t.panel;
 
@@ -59,7 +59,7 @@ export function Talk({
   }
   const { server, session } = shown;
   const open = (mode: "chat" | "terminal") =>
-    openRelay({ server: server.id, session: session.id, mode });
+    openMerja({ server: server.id, session: session.id, mode });
   return (
     <>
       <Head
@@ -85,7 +85,7 @@ export function Talk({
             onAgent={setAgent}
             onTerminal={() => open("terminal")}
             onReopen={() => reopen.mutate(session.id)}
-            onSettings={() => openRelay()}
+            onSettings={() => openMerja()}
             since={since}
             stopKey={false}
           />

@@ -1,5 +1,5 @@
 import Charts
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 struct UsageView: View {

@@ -1,4 +1,4 @@
-# Relay : plan
+# Merja : plan
 
 Mis à jour le 26/12/2026. Le détail technique est dans [ARCHITECTURE.md](ARCHITECTURE.md), les changements
 dans [CHANGELOG.md](CHANGELOG.md).
@@ -26,11 +26,11 @@ L'essentiel est codé et testé sous Linux. Ce qui manque presque partout est l'
 | 14. Sécuriser le serveur | codée, essayée sur de vrais Debian et Ubuntu en conteneurs | un VPS neuf n'accepte plus que les clés, filtre ses ports et bannit les essais répétés, sans jamais avoir perdu la connexion |
 | 15. Un Mac comme serveur | non commencée | voir plus bas |
 | 16. État des services | codée, pages réelles lues, incident passé rejoué | pendant une vraie panne d'un fournisseur, le bandeau l'annonce dans la session concernée |
-| 17. Pull requests | codée, lecture essayée sur de vrais dépôts publics | à deux sur un vrai dépôt, une pull request est relue, corrigée puis fusionnée depuis Relay |
+| 17. Pull requests | codée, lecture essayée sur de vrais dépôts publics | à deux sur un vrai dépôt, une pull request est relue, corrigée puis fusionnée depuis Merja |
 | 18. App iPhone | codée, essayée dans un simulateur, installée par TestFlight en test interne | sur un vrai iPhone, app fermée et téléphone verrouillé, on autorise une commande depuis l'île et l'agent repart |
 | 19. Images, dictée et demandes à la suite | codée, face à des outils et des services simulés | on dicte une demande, on y joint une capture, on la met à la suite, et elle part Mac fermé |
 | 20. Plusieurs serveurs sur le Mac | codée | deux serveurs reliés, une question posée sur l'un s'annonce pendant qu'on travaille sur l'autre |
-| 21. Copies, équipes, relecture et commit | codée, face à des agents simulés et de vrais dépôts Git | une équipe de vrais agents travaille chacun dans sa copie, son travail est relu puis enregistré depuis Relay |
+| 21. Copies, équipes, relecture et commit | codée, face à des agents simulés et de vrais dépôts Git | une équipe de vrais agents travaille chacun dans sa copie, son travail est relu puis enregistré depuis Merja |
 | 22. Apps en développement sur l'iPhone | codée, essayée dans un simulateur | sur un vrai iPhone, en réseau mobile, on parcourt l'app et on en montre une capture à l'agent |
 | 23. Tâches programmées et demandes enregistrées | codée, face à un faux Claude Code | une tâche part à son heure, Mac fermé, avec un vrai agent |
 | 24. Recherche et résumé du jour | codée, sur des journaux d'essai | on retrouve et rouvre une vraie conversation de plusieurs semaines |

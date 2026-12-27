@@ -2,7 +2,7 @@ import SwiftTerm
 import SwiftUI
 import UIKit
 
-/// Le terminal lui-même, dessiné par SwiftTerm aux couleurs de Relay.
+/// Le terminal lui-même, dessiné par SwiftTerm aux couleurs de Merja.
 struct TerminalCanvas: UIViewRepresentable {
   var link: TerminalLink
   var fontSize: CGFloat

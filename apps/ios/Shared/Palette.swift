@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Les couleurs de Relay, reprises de `apps/desktop/src/styles/tokens.css`.
+/// Les couleurs de Merja, reprises de `apps/desktop/src/styles/tokens.css`.
 nonisolated enum Ink {
   static let accent = dynamic(0x2F5070, 0xA6C3DE)
   /// Fond d'un bouton principal, sous du texte blanc.
@@ -53,7 +53,7 @@ nonisolated extension UIColor {
 }
 #endif
 
-/// Une goutte prête à tomber : la marque de Relay.
+/// Une goutte prête à tomber : la marque de Merja.
 nonisolated struct DropShape: Shape {
   func path(in rect: CGRect) -> Path {
     let side = min(rect.width, rect.height)

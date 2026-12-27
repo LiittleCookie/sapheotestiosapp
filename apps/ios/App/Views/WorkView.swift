@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 /// Les gestes d'un agent entre deux messages, réunis en une ligne. Dépliée, un filet les relie.

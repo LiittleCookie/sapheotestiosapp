@@ -5,7 +5,7 @@ export const issues = {
   tab: "Tickets",
   tabs: "Ce que montre cette page",
   loading: "Lecture de GitHub",
-  offline: "Relay relira GitHub dès le retour du serveur.",
+  offline: "Merja relira GitHub dès le retour du serveur.",
   all: "Tous les tickets",
   verdict: {
     mine: (count: number) =>
@@ -23,7 +23,7 @@ export const issues = {
   taken: "Une session s’en occupe",
   proposed: (number: number) => `Pull request #${number} ouverte`,
   more: (shown: number, open: number, name: string) =>
-    `${name} a ${open} tickets ouverts. Relay montre les ${shown} derniers modifiés.`,
+    `${name} a ${open} tickets ouverts. Merja montre les ${shown} derniers modifiés.`,
   hidden: (names: string[]) =>
     `GitHub ne montre pas les tickets de ${list.format(names)}. Ils sont fermés sur ce dépôt, ou ce compte n’y a pas accès.`,
 
@@ -45,7 +45,7 @@ export const issues = {
   give: "Confier à un agent",
   dialog: {
     title: "Confier ce ticket à un agent",
-    what: "Relay ouvre une session dans une copie du projet, sur sa propre branche. L’agent corrige, vérifie, puis ouvre une pull request, avec la consigne de ne pas la fusionner.",
+    what: "Merja ouvre une session dans une copie du projet, sur sa propre branche. L’agent corrige, vérifie, puis ouvre une pull request, avec la consigne de ne pas la fusionner.",
     strangers: "N’importe qui peut écrire un ticket. Relisez-le avant de le confier.",
     tool: "Outil",
     account: "Compte",

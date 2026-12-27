@@ -1,5 +1,5 @@
 import PhotosUI
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 /// Images jointes au message en cours, au-dessus du champ.

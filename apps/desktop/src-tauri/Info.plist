@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Relay écoute le micro quand vous dictez un message, et seulement à ce moment.</string>
+  <string>Merja écoute le micro quand vous dictez un message, et seulement à ce moment.</string>
 </dict>
 </plist>

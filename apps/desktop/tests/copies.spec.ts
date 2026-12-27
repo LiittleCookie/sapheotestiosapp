@@ -49,7 +49,7 @@ test("une session dans sa copie, puis une équipe, sans toucher au dossier du pr
   await expect(graph.getByText("Branche page-d-ete").first()).toBeVisible();
   await shot("copies-2-session");
 
-  // Une équipe : celle qui dirige ouvre ses agents avec les outils de Relay.
+  // Une équipe : celle qui dirige ouvre ses agents avec les outils de Merja.
   await apart();
   await dialog.getByRole("radio", { name: "En équipe" }).click();
   await shot("copies-3-equipe-choix");
@@ -61,7 +61,7 @@ test("une session dans sa copie, puis une équipe, sans toucher au dossier du pr
   const team = nav.getByRole("list", { name: /^Équipe de / });
   await expect(team.getByRole("button", { name: /^Page des tarifs/ })).toBeVisible();
   await expect(team.getByRole("button", { name: /^Page de contact/ })).toBeVisible();
-  await expect(page.getByText(/Relay : « Page de contact » a rendu la main/)).toBeVisible({
+  await expect(page.getByText(/Merja : « Page de contact » a rendu la main/)).toBeVisible({
     timeout: 40_000,
   });
   await shot("copies-4-equipe");

@@ -248,7 +248,7 @@ function Login({
             <Disclosure label={text.whatChanges}>
               <div className={css.detail}>
                 <p>{text.keyLine}</p>
-                <pre className={css.lines}>ssh-ed25519 AAAA… relay-app:…</pre>
+                <pre className={css.lines}>ssh-ed25519 AAAA… merja-app:…</pre>
               </div>
             </Disclosure>
           </>

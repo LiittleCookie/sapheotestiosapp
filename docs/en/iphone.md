@@ -2,7 +2,7 @@
 
 [Français](../fr/iphone.md) · [Index](README.md) · [The Mac app](app.md) · [The agent](agent.md)
 
-The app talks directly to the agent on your server, over its Tailscale address. No Relay service sits in
+The app talks directly to the agent on your server, over its Tailscale address. No Merja service sits in
 between. It requires iOS 26.1. Its interface is in French.
 
 **Status on 26/12/2026**: tried in a simulator, on the demo and against a fake agent, then installed on a real
@@ -11,7 +11,7 @@ iPhone through TestFlight, in internal testing. It is not open to the public. Wh
 ## Connect a server
 
 1. Install Tailscale on the iPhone and sign in with the account you use on the Mac.
-2. Open Relay on the iPhone and leave the welcome screen open. It announces the server it found: check its name, then tap
+2. Open Merja on the iPhone and leave the welcome screen open. It announces the server it found: check its name, then tap
    *Oui, relier*.
 
 ### How the server is found
@@ -20,7 +20,7 @@ iOS does not let an app see the other machines of the Tailscale network. So the 
 and only an iPhone of the same owner. The Mac app does it too, as long as it is open. The iPhone app only listens on its
 welcome screen and in its scanner, and never outside its Tailscale address.
 
-It takes a few seconds after *Ajouter un iPhone* on the Mac or `relay-agent pair`. Otherwise up to ten seconds on the first
+It takes a few seconds after *Ajouter un iPhone* on the Mac or `merja-agent pair`. Otherwise up to ten seconds on the first
 day, then up to a minute. Calls stop once a second device is connected: for another iPhone, use *Ajouter un iPhone*.
 
 If your Tailscale access rules keep your servers from calling your devices, leave the Mac app open, or add a rule that
@@ -30,9 +30,9 @@ connected through Tailscale.
 ### With a code
 
 1. Show the code, either way:
-   - on the server, in a terminal: `relay-agent pair`;
+   - on the server, in a terminal: `merja-agent pair`;
    - on the Mac: *Réglages → Appareils autorisés → Ajouter un iPhone*.
-2. In Relay on the iPhone, scan the code. It works once and expires after five minutes.
+2. In Merja on the iPhone, scan the code. It works once and expires after five minutes.
 
 Without a camera, copy the link under the code and paste it in the app's scanner.
 
@@ -44,12 +44,12 @@ its own token, kept in this device's Keychain. It can be revoked from the Mac or
 The iPhone does not need the Mac. The agent is a service on the server: it runs with the Mac closed, keeps sessions open
 and sends notifications by itself. It starts again with the server if the latter keeps your services after you log out
 (“linger”), which the installation checks. The iPhone reaches it over Tailscale, connected on both sides. A server linked to the Mac through a plain SSH tunnel has no address for the iPhone:
-`relay-agent pair` says so.
+`merja-agent pair` says so.
 
 The Mac app installs the agent it carries. If it is older than the one on the server, it replaces it and the iPhone loses
 live tracking and notifications: keep both apps on the same version.
 
-To do without the Mac from the start, [install the agent by hand](agent.md#commands), then run `relay-agent pair`.
+To do without the Mac from the start, [install the agent by hand](agent.md#commands), then run `merja-agent pair`.
 
 « Essayer la démonstration » opens the app on recorded data, without a server.
 
@@ -124,7 +124,7 @@ These screens need an agent as recent as the app. They follow the Mac's rules.
 ## Hands-free and Siri
 
 **Mains libres** (hands-free), in a session's menu or in the message field's menu, opens a spoken conversation with Claude
-Code or Codex. Relay listens, sends after a pause, waits for the agent, reads a summary of the reply, then listens again. It
+Code or Codex. Merja listens, sends after a pause, waits for the agent, reads a summary of the reply, then listens again. It
 needs dictation: the chosen service, or the iPhone's own recognition.
 
 - "Stop" quits. "Suite" reads the rest of a long reply. The voice and the recognised words are French.
@@ -133,15 +133,15 @@ needs dictation: the chosen service, or the iPhone's own recognition.
 - **Voice approves nothing**: a permission request or a plan is read aloud, then waits for your finger.
 - Touching the drop ends your sentence, interrupts the reading or resumes after a pause. Three silences in a row, or
   removed earphones, pause it.
-- Keep Relay open: locked or in the background, the app no longer reads. The loop resumes when you come back.
+- Keep Merja open: locked or in the background, the app no longer reads. The loop resumes when you come back.
 
 **Siri**, without opening the app. The phrases are French:
 
-- "Demander à un agent avec Relay" (ask an agent) sends a request;
-- "Dernière réponse de Relay" (last reply) says the last reply, or that the agent is waiting for you. Nothing gets approved
+- "Demander à un agent avec Merja" (ask an agent) sends a request;
+- "Dernière réponse de Merja" (last reply) says the last reply, or that the agent is waiting for you. Nothing gets approved
   from there.
 
-With no session named, Siri takes the last one that moved; for the last reply, a waiting session comes first. With Relay's
+With no session named, Siri takes the last one that moved; for the last reply, a waiting session comes first. With Merja's
 Face ID lock on, Siri refuses these two commands. Otherwise they are meant to work with the iPhone locked, once it has been
 unlocked since startup.
 
@@ -165,16 +165,16 @@ request. It offers the short answers. With the phone locked, iOS asks for Face I
 
 - App open: it keeps the activity up to date itself.
 - App closed: your server writes it, provided it has the [push key](#pushes-from-the-server).
-- An activity lives eight hours at most; Relay starts another one before that if an agent is still working.
+- An activity lives eight hours at most; Merja starts another one before that if an agent is still working.
 
 There are also two widgets (agents, account limits), a “Nouvelle session” button for Control Center, and Siri
-shortcuts: « Que font mes agents dans Relay ». To send a request by voice, see
+shortcuts: « Que font mes agents dans Merja ». To send a request by voice, see
 [Hands-free and Siri](#hands-free-and-siri).
 
 **Continue.** The notification of an agent that has finished has a *Continuer* button: type or dictate what comes next, iOS
 asks you to unlock, and the message is sent without opening the app. If it does not leave, a notification says so and the text
 is kept in the conversation's field. After an uncertain send nothing can be resent with one gesture: check the conversation.
-The button is absent when Relay is not sure which session is concerned.
+The button is absent when Merja is not sure which session is concerned.
 
 ## Apple Watch
 
@@ -195,7 +195,7 @@ Tried through screenshots in a simulator, with made-up data. On a real watch, al
 ## CarPlay
 
 Prepared but **inactive**: Apple must grant the entitlement first. The car would list the running conversations; tapping one
-opens a [hands-free](#hands-free-and-siri) conversation. Nothing can be approved in the car, and with Relay's Face ID lock on
+opens a [hands-free](#hands-free-and-siri) conversation. Nothing can be approved in the car, and with Merja's Face ID lock on
 nothing is available. Switching to another CarPlay app suspends the conversation; microphone permission is granted on the
 iPhone. None of these screens has ever run: not yet proven.
 
@@ -203,7 +203,7 @@ Once the entitlement is granted:
 
 1. On the developer portal, turn on the CarPlay capability for voice-based conversational apps on the app's identifier, then
    regenerate the profiles.
-2. Set `RELAY_CARPLAY = 1` in `apps/ios/Config/Relay.xcconfig`. If `Local.xcconfig` forces `RELAY_APP_ENTITLEMENTS`, remove
+2. Set `MERJA_CARPLAY = 1` in `apps/ios/Config/Merja.xcconfig`. If `Local.xcconfig` forces `MERJA_APP_ENTITLEMENTS`, remove
    that line.
 3. Build with Xcode 26.4 or later.
 
@@ -225,20 +225,20 @@ What to know:
   sending notifications to **all** the apps of your developer account: keep it on a server you trust, and revoke
   it at Apple if in doubt.
 - It must come from the account that signed the app. With an app signed by someone else, pushes are impossible:
-  there is no shared relay.
+  there is no shared merja.
 
 A request settled in under three seconds notifies no one. A task under twenty seconds starts no activity.
 
 ## Build
 
 You need a Mac with Xcode 26.4 or later, even with CarPlay inactive (check the version set in Xcode Cloud), and Xcode 27 for an iPhone running iOS 27. The app was compiled with
-Xcode 26.6, and archived with Xcode 27.3. `apps/ios/Relay.xcodeproj` opens as is.
+Xcode 26.6, and archived with Xcode 27.3. `apps/ios/Merja.xcodeproj` opens as is.
 
 For a real iPhone, create `apps/ios/Config/Local.xcconfig`, ignored by Git:
 
 ```
 DEVELOPMENT_TEAM = your Team ID
-RELAY_BUNDLE_ID = your.identifier
+MERJA_BUNDLE_ID = your.identifier
 ```
 
 The identifier and the app group `group.<identifier>` must exist in your account. Xcode creates them on the first
@@ -252,9 +252,9 @@ need an active membership and admin rights on the GitHub repository.
 
 1. In Xcode, clone the repository and pick your branch: a ZIP folder will not do, Xcode Cloud reads the address of the
    repository from Git. Run the app once on the iPhone first, which creates the identifiers and the app group.
-2. In *Signing & Capabilities*, target *Relay*, write the identifier in full: Xcode does not always read it from an
+2. In *Signing & Capabilities*, target *Merja*, write the identifier in full: Xcode does not always read it from an
    `.xcconfig` file.
-3. *Report navigator → Cloud → Get Started*: choose *Relay*, then *Edit Workflow*. In *Branch Changes*, replace the default
+3. *Report navigator → Cloud → Get Started*: choose *Merja*, then *Edit Workflow*. In *Branch Changes*, replace the default
    branch with yours (*Custom Branches*). Keep only the *Archive* action, set to *TestFlight (Internal Testing Only)*.
 4. Grant access to GitHub and let Xcode create the app record. Its name must be free on the App Store: if it is taken, pick
    another one, the name under the icon does not change. Start the first build.
@@ -278,13 +278,13 @@ Apple does not open its pushes to free accounts: Xcode would refuse to sign the 
 `Local.xcconfig` instead:
 
 ```
-RELAY_BUNDLE_ID = your.identifier.trial
-RELAY_APP_ENTITLEMENTS = Config/Extension.entitlements
+MERJA_BUNDLE_ID = your.identifier.trial
+MERJA_APP_ENTITLEMENTS = Config/Extension.entitlements
 ```
 
 1. In Xcode, *Settings → Accounts*: add your Apple account.
-2. *Relay* project, *Signing & Capabilities* tab: choose your team for *Relay*, *RelayIsland*,
-   *RelayNotice* and *RelayWatch*.
+2. *Merja* project, *Signing & Capabilities* tab: choose your team for *Merja*, *MerjaIsland*,
+   *MerjaNotice* and *MerjaWatch*.
 3. Plug in the iPhone, turn on *Settings → Privacy & Security → Developer Mode*, then run the app.
 4. On the first launch, trust your account in *Settings → General → VPN & Device Management*.
 
@@ -319,7 +319,7 @@ and a half, `charge-*.log` what kept the Mac busy.
 | Just after installing, tapping *Autoriser* (allow) in the island does nothing | wait a few seconds and tap again: iOS has not registered the app's buttons yet (seen in a simulator). Nothing gets approved by mistake |
 | L'identité du serveur a changé | expected after reinstalling the agent: remove the server and connect it again. Otherwise, do not go on |
 | Cet iPhone n'est plus autorisé | access was revoked: connect again |
-| Pushes stay « En attente » | allow notifications; an app installed by Xcode and a TestFlight app do not use the same Apple service, Relay detects it when registering |
+| Pushes stay « En attente » | allow notifications; an app installed by Xcode and a TestFlight app do not use the same Apple service, Merja detects it when registering |
 
 ## Not proven yet
 

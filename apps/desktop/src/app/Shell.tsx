@@ -209,9 +209,9 @@ export function Shell({
       go({ kind: "settings" });
       void appUpdate.check.refetch();
     } else if (id === "find") {
-      window.dispatchEvent(new Event("relay:find"));
+      window.dispatchEvent(new Event("merja:find"));
     } else if (id === "dictate") {
-      window.dispatchEvent(new Event("relay:dictate"));
+      window.dispatchEvent(new Event("merja:dictate"));
     }
   };
   // Un raccourci peut arriver deux fois : par la page et par le menu du Mac.

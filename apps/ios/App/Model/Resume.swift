@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import UserNotifications
 
 /// « Continuer » sur la notification d'un agent qui a fini : le message part sans ouvrir l'app.
@@ -31,7 +31,7 @@ enum Resume {
     let unsure = outcome == .uncertain
     content.title = unsure ? "Envoi incertain" : "Message non envoyé"
     content.subtitle = name
-    content.body = "« \(text) »\n\(unsure ? "Vérifiez la conversation avant de renvoyer" : outcome.words). Le texte est gardé dans Relay."
+    content.body = "« \(text) »\n\(unsure ? "Vérifiez la conversation avant de renvoyer" : outcome.words). Le texte est gardé dans Merja."
     content.sound = .default
     content.threadIdentifier = link
     content.userInfo = ["link": link, "session": session, "name": name, "failed": true]

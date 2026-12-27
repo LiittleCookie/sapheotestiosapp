@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 import VisionKit
 
@@ -12,12 +12,12 @@ struct WelcomeView: View {
         DropMark(mood: .working, size: 64).padding(.top, 72)
         VStack(alignment: .leading, spacing: 10) {
           Text("Vos agents travaillent, vous gardez la main").font(.largeTitle.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-          Text("Relay montre ce que font Claude Code et Codex sur votre serveur, et vous laisse répondre d’un geste.").font(.title3).foregroundStyle(Ink.soft)
+          Text("Merja montre ce que font Claude Code et Codex sur votre serveur, et vous laisse répondre d’un geste.").font(.title3).foregroundStyle(Ink.soft)
         }
         Search()
         VStack(alignment: .leading, spacing: 6) {
           Text("Il ne le trouve pas ?").font(.headline)
-          Text("Tapez relay-agent pair dans un terminal du serveur. Ou, dans Relay sur le Mac : Réglages, Appareils autorisés, Ajouter un iPhone. Puis scannez le code affiché.").foregroundStyle(Ink.soft)
+          Text("Tapez merja-agent pair dans un terminal du serveur. Ou, dans Merja sur le Mac : Réglages, Appareils autorisés, Ajouter un iPhone. Puis scannez le code affiché.").foregroundStyle(Ink.soft)
         }
       }
       .padding(.horizontal, 22).padding(.bottom, 24)
@@ -58,12 +58,12 @@ struct WelcomeView: View {
           }
         } else if doorbell.state == .noTailscale {
           Text("Connectez Tailscale sur cet iPhone").font(.headline)
-          Text("Avec le même compte que le serveur. Relay le trouvera ensuite tout seul.").foregroundStyle(Ink.soft)
+          Text("Avec le même compte que le serveur. Merja le trouvera ensuite tout seul.").foregroundStyle(Ink.soft)
           Button("Ouvrir Tailscale") { Task { await openTailscale() } }.buttonStyle(.glass).controlSize(.large)
         } else {
           HStack(spacing: 12) {
             ProgressView()
-            Text("Relay cherche votre serveur").font(.headline)
+            Text("Merja cherche votre serveur").font(.headline)
           }
           .accessibilityElement(children: .combine)
           Text("Cela peut prendre une minute s’il est déjà configuré avec l’app Mac. Laissez cet écran ouvert.").foregroundStyle(Ink.soft)
@@ -92,7 +92,7 @@ struct ScannerView: View {
         if DataScannerViewController.isSupported, DataScannerViewController.isAvailable { Scanner { read($0) }.ignoresSafeArea() } else {
           VStack(alignment: .leading, spacing: 8) {
             Text("L’appareil photo n’est pas disponible").font(.headline)
-            Text("Autorisez-le dans Réglages, Relay. Vous pouvez aussi copier le lien affiché sous le code, puis le coller ici.").foregroundStyle(Ink.soft)
+            Text("Autorisez-le dans Réglages, Merja. Vous pouvez aussi copier le lien affiché sous le code, puis le coller ici.").foregroundStyle(Ink.soft)
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(24).background(Ink.page)
         }
@@ -201,7 +201,7 @@ struct PairingView: View {
     do {
       // Sans jeton : seul le code du lien donne droit à un accès, et le certificat est déjà connu.
       let wire = PinnedWire(host: link.host, port: link.port, fingerprint: link.fingerprint, token: nil)
-      let access = try await RelayAPI(wire).claim(code: link.code, device: UIDevice.current.name)
+      let access = try await MerjaAPI(wire).claim(code: link.code, device: UIDevice.current.name)
       let server = Server(id: access.deviceId, name: link.name, host: link.host, port: link.port, fingerprint: link.fingerprint)
       try Vault.add(server, Secrets(token: access.token, sealKey: Seal.newKey()))
       Haptics.drop()

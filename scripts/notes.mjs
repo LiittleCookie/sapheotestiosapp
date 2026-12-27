@@ -6,13 +6,13 @@
 //   node scripts/notes.mjs release X.Y.Z    texte Markdown de la Release GitHub
 //   node scripts/notes.mjs manifest X.Y.Z   JSON compact de la version, pour latest.json
 //
-// RELAY_NOTES remplace le fichier lu, pour les essais.
+// MERJA_NOTES remplace le fichier lu, pour les essais.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const FILE = process.env.RELAY_NOTES ?? `${root}releases/notes.json`;
+const FILE = process.env.MERJA_NOTES ?? `${root}releases/notes.json`;
 
 const KINDS = { new: "Nouveautés", better: "Amélioré", fixed: "Corrigé", security: "Sécurité" };
 const PLATFORMS = ["mac", "iphone"];

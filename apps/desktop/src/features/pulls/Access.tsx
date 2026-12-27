@@ -80,7 +80,7 @@ function SignIn({ signIn }: { signIn: GitHubSignIn }) {
 export type GitHubSignIn = ReturnType<typeof useGitHubSignIn>;
 
 /**
- * Connexion à GitHub dans un vrai terminal : Relay n'en voit pas le code. Elle vit hors de la liste, qui
+ * Connexion à GitHub dans un vrai terminal : Merja n'en voit pas le code. Elle vit hors de la liste, qui
  * change dès que GitHub répond.
  */
 export function useGitHubSignIn(server: string) {

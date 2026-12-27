@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => ({
   },
   define: {
     // Le pont de développement n'existe pas dans une app livrée.
-    __BRIDGE__: JSON.stringify(mode === "bridge" ? (process.env.RELAY_BRIDGE ?? "self") : ""),
+    __BRIDGE__: JSON.stringify(mode === "bridge" ? (process.env.MERJA_BRIDGE ?? "self") : ""),
   },
   build: {
     outDir: mode === "bridge" ? "dist-bridge" : "dist",

@@ -25,7 +25,7 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
-	<key>RelayGroup</key>
-	<string>$(RELAY_GROUP)</string>
+	<key>MerjaGroup</key>
+	<string>$(MERJA_GROUP)</string>
 </dict>
 </plist>

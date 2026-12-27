@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 struct RootView: View {
@@ -42,7 +42,7 @@ private struct UpdateAlert: ViewModifier {
 
   func body(content: Content) -> some View {
     content.alert(
-      "Relay \(update.available?.version ?? "") est disponible",
+      "Merja \(update.available?.version ?? "") est disponible",
       isPresented: Binding { update.isAnnounced && isFree } set: { if !$0, isFree { update.isAnnounced = false } }
     ) {
       Button("Mettre à jour") { Task { await update.open() } }
@@ -145,12 +145,12 @@ private struct LockView: View {
   var body: some View {
     VStack(spacing: 24) {
       DropMark(mood: .working, size: 72)
-      Button("Déverrouiller Relay") { Task { await unlock() } }.prominent().controlSize(.large)
+      Button("Déverrouiller Merja") { Task { await unlock() } }.prominent().controlSize(.large)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Ink.page)
     .task { await unlock() }
   }
 
-  private func unlock() async { if await Guard.confirm("Ouvrir Relay") { model.isLocked = false } }
+  private func unlock() async { if await Guard.confirm("Ouvrir Merja") { model.isLocked = false } }
 }

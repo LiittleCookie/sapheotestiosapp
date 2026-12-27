@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 /// Une demande d'un agent. On glisse vers la droite pour autoriser, vers la gauche pour refuser ; les
@@ -39,7 +39,7 @@ struct AskCard: View {
       case .plan(let body): Plan(text: body.plan) { reading = true }
       case .folder(let body): Folder(path: body.path, tool: ask.session.kind.toolName)
       case .questions(let body): QuestionForm(questions: body.questions, isSending: isSending) { answer($0, allows: false) }
-      case .unknown: Text("Cette demande vient d’un agent plus récent. Répondez-y dans le terminal, ou mettez Relay à jour.").font(.subheadline)
+      case .unknown: Text("Cette demande vient d’un agent plus récent. Répondez-y dans le terminal, ou mettez Merja à jour.").font(.subheadline)
       }
       if !content.choices.isEmpty { buttons(content) }
     }

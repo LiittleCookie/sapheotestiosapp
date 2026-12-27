@@ -9,11 +9,11 @@ nonisolated enum Place: Hashable, Sendable {
 
   /// Où un raccourci laisse sa demande, le temps que l'app s'ouvre.
   static let pendingKey = "pendingPlace"
-  static let pendingName = Notification.Name("RelayPendingPlace")
+  static let pendingName = Notification.Name("MerjaPendingPlace")
 
   var url: URL {
     var parts = URLComponents()
-    (parts.scheme, parts.host) = ("relay", "open")
+    (parts.scheme, parts.host) = ("merja", "open")
     let (server, extra): (String, [URLQueryItem]) = switch self {
     case .session(let server, let id): (server, [URLQueryItem(name: "session", value: id)])
     case .server(let server): (server, [])
@@ -25,7 +25,7 @@ nonisolated enum Place: Hashable, Sendable {
   }
 
   init?(_ url: URL) {
-    guard url.scheme == "relay", url.host() == "open", let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
+    guard url.scheme == "merja", url.host() == "open", let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
     func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
     guard let server = value("server") else { return nil }
     if let session = value("session") { self = .session(server: server, id: session) } else {

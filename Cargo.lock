@@ -1368,6 +1368,85 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "merja-agent"
+version = "0.5.0"
+dependencies = [
+ "aws-lc-rs",
+ "axum",
+ "base64 0.22.1",
+ "bytes",
+ "clap",
+ "futures-util",
+ "getrandom 0.4.4",
+ "hex",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "jiff",
+ "merja-protocol",
+ "qrcodegen",
+ "rcgen",
+ "rustix",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite 0.30.0",
+ "toml",
+ "tower",
+ "tower-service",
+ "tracing",
+ "tracing-subscriber",
+ "utoipa",
+ "utoipa-axum",
+ "vt100",
+ "webpki-roots",
+]
+
+[[package]]
+name = "merja-client"
+version = "0.5.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "getrandom 0.4.4",
+ "hex",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "if-addrs",
+ "merja-protocol",
+ "qrcodegen",
+ "russh",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite 0.30.0",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
+name = "merja-protocol"
+version = "0.5.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "utoipa",
+]
+
+[[package]]
 name = "mime"
 version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1908,85 +1987,6 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
-
-[[package]]
-name = "relay-agent"
-version = "0.5.0"
-dependencies = [
- "aws-lc-rs",
- "axum",
- "base64 0.22.1",
- "bytes",
- "clap",
- "futures-util",
- "getrandom 0.4.4",
- "hex",
- "http-body-util",
- "hyper",
- "hyper-util",
- "jiff",
- "qrcodegen",
- "rcgen",
- "relay-protocol",
- "rustix",
- "rustls",
- "serde",
- "serde_json",
- "sha2",
- "subtle",
- "tempfile",
- "thiserror",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite 0.30.0",
- "toml",
- "tower",
- "tower-service",
- "tracing",
- "tracing-subscriber",
- "utoipa",
- "utoipa-axum",
- "vt100",
- "webpki-roots",
-]
-
-[[package]]
-name = "relay-client"
-version = "0.5.0"
-dependencies = [
- "axum",
- "base64 0.22.1",
- "bytes",
- "futures-util",
- "getrandom 0.4.4",
- "hex",
- "http-body-util",
- "hyper",
- "hyper-util",
- "if-addrs",
- "qrcodegen",
- "relay-protocol",
- "russh",
- "rustls",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite 0.30.0",
- "tracing",
- "zeroize",
-]
-
-[[package]]
-name = "relay-protocol"
-version = "0.5.0"
-dependencies = [
- "serde",
- "serde_json",
- "utoipa",
-]
 
 [[package]]
 name = "rfc6979"

@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.." || exit 0
 
 write() {
-    version="$(sed -n 's/^MARKETING_VERSION = //p' Config/Relay.xcconfig)"
+    version="$(sed -n 's/^MARKETING_VERSION = //p' Config/Merja.xcconfig)"
     mkdir -p TestFlight || return 1
     # Python est livré avec les outils d'Apple, Node non.
     python3 - "$version" ../../releases/notes.json TestFlight/WhatToTest.fr-FR.txt <<'PY'

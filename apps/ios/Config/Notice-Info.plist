@@ -27,7 +27,7 @@
 		<key>NSExtensionPrincipalClass</key>
 		<string>$(PRODUCT_MODULE_NAME).NotificationService</string>
 	</dict>
-	<key>RelayGroup</key>
-	<string>$(RELAY_GROUP)</string>
+	<key>MerjaGroup</key>
+	<string>$(MERJA_GROUP)</string>
 </dict>
 </plist>

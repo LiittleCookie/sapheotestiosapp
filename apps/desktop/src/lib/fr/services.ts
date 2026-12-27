@@ -9,7 +9,7 @@ const of = (name: string) => (/^[aeiouy]/i.test(name) ? `d’${name}` : `de ${na
 export const services = {
   title: "État des services",
   loading: "Lecture des pages de statut",
-  offline: "Relay saura quels outils suivre dès le retour du serveur.",
+  offline: "Merja saura quels outils suivre dès le retour du serveur.",
   refresh: "Relire maintenant",
   readAt: (when: string) => `Lu ${when}`,
 
@@ -29,7 +29,7 @@ export const services = {
       names.length === 1
         ? `L’état ${of(names[0] ?? "")} n’a pas pu être lu`
         : `L’état de ${list.format(names)} n’a pas pu être lu`,
-    partialBody: "Les autres fournisseurs n’annoncent aucune panne. Relay réessaie de lui-même.",
+    partialBody: "Les autres fournisseurs n’annoncent aucune panne. Merja réessaie de lui-même.",
     unknown: "Les pages de statut ne répondent pas",
     unknownBody: "Vérifiez la connexion Internet de ce Mac, puis relisez l’état.",
   },
@@ -37,7 +37,7 @@ export const services = {
   yours: "Vos outils",
   others: "Les autres outils",
   apart: "À consulter en ligne",
-  apartBody: "Relay ne sait pas lire l’état de ces fournisseurs.",
+  apartBody: "Merja ne sait pas lire l’état de ces fournisseurs.",
   noPage: "Aucune page publiée",
   page: "Page officielle",
   openPage: (name: string) => `Ouvrir la page de statut ${of(name)}`,
