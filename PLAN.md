@@ -60,13 +60,15 @@ L'essentiel est codé et testé sous Linux. Ce qui manque presque partout est l'
 - **Protection du serveur** : le script est appliqué à de vrais Debian 12 et 13, Ubuntu 22.04 et 24.04 jetables, avec
   leurs vrais SSH, `ufw` et `fail2ban` : réglages gardés, retour arrière, terminal fermé en route, serveur coupé net
   pendant l'attente, deux passages à la fois.
+- **Changement de version** : un vrai agent 0.5.0, sans systemd, n'est pas remplacé sans accord ; mis à jour en 0.6.0, ramené
+  à la 0.5.0, puis remis à jour, il garde son terminal ouvert.
 - **App livrée** : sur un Mac de GitHub, elle démarre et reste ouverte 15 secondes.
 - **App iPhone** : modèles Swift et vraies réponses de l'agent comparés sous Linux ; sur un Mac de GitHub, liaison
   épinglée face à un faux agent, parcours et captures dans un simulateur, île comprise.
 
 ## Pas encore testé
 
-- Gemini connecté à un vrai compte. Une limite atteinte suivie d'un nouveau relevé. Un agent en 0.6 ramené à une vraie 0.5.
+- Gemini connecté à un vrai compte. Une limite atteinte suivie d'un nouveau relevé.
 - Tâches programmées, retour en arrière et tickets avec de vrais agents et un vrai dépôt GitHub.
 - Panneau de la barre de menus utilisé à la main sur un Mac.
 - Mains libres et Siri sur un vrai iPhone.

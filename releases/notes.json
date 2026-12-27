@@ -51,6 +51,12 @@
       {
         "kind": "better",
         "on": ["mac"],
+        "title": "L’app s’appelle désormais Merja",
+        "body": "Vos serveurs, vos réglages et vos terminaux ouverts suivent."
+      },
+      {
+        "kind": "better",
+        "on": ["mac"],
         "title": "L’agent ne change pas sans vous",
         "body": "Merja demande avant de remplacer l’agent du serveur, et permet de revenir à la version précédente.",
         "open": "settings"
