@@ -5,7 +5,7 @@ import { expectScreen, setup, test } from "./app";
 
 test.use({ demo: true });
 
-test("outils : un outil d'un autre éditeur s'ouvre dans son terminal, sans chat", async ({
+test("outils : un outil d'un autre éditeur s'ouvre dans son terminal, la conversation grisée et expliquée", async ({
   page,
   stage,
 }) => {
@@ -41,5 +41,11 @@ echo "Faux Goose pour la démonstration"; exec sleep 600
   await dialog.getByRole("button", { name: "Ouvrir la session" }).click();
   await expectScreen(page, "Faux Goose pour la démonstration");
   await expect(page.getByRole("tab", { name: /^Goose/ })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Mode chat" })).toHaveCount(0);
+  // Sans journal à lire, la conversation reste à sa place et dit pourquoi.
+  const chat = page.getByRole("radio", { name: "Mode chat" });
+  await expect(chat).toHaveAttribute("aria-disabled", "true");
+  await expect(chat).toHaveAccessibleDescription(
+    "Cet outil ne garde pas de journal que Relay sache lire.",
+  );
+  await expect(page.getByRole("radio", { name: "Mode terminal" })).toBeChecked();
 });

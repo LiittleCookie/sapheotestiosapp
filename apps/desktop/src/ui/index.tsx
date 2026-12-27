@@ -83,7 +83,7 @@ export function Button({
         className,
       )}
       // Un bouton réellement désactivé perdrait le focus clavier pendant l'attente.
-      aria-disabled={blocked || undefined}
+      aria-disabled={blocked || rest["aria-disabled"]}
       aria-busy={busy || undefined}
       data-spinning={spinning || undefined}
       onClick={(event) => {
