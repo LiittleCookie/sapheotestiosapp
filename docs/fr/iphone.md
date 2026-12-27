@@ -281,7 +281,7 @@ Apple, que Xcode Cloud ne crée pas toujours seul. Sur la page *Identifiers* de 
 `group.<identifiant>`, choisi dans *App Groups* pour l'app, `.island` et `.notice` ; l'App ID `.watchkitapp`, sans capacité ; *Push Notifications* et *Time Sensitive
 Notifications* pour l'app seule. Relancez ensuite la compilation.
 
-`ci_scripts/ci_post_clone.sh` donne votre équipe au projet et approuve le plugin de SwiftTerm. Les versions des paquets
+`ci_scripts/ci_post_clone.sh` donne au projet votre équipe et l'identifiant de votre fiche, et approuve le plugin de SwiftTerm. Les versions des paquets
 sont figées dans `Package.resolved` : gardez ce fichier dans Git, Xcode Cloud s'arrête sans lui.
 
 ### Avec un compte Apple gratuit, ou pas encore validé

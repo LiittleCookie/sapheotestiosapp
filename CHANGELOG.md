@@ -74,10 +74,12 @@
 
 ### Rupture / Breaking
 
-- iPhone et Apple Watch : l'identifiant change, donc iOS voit une autre app. Mettez d'abord l'agent à jour, installez Merja, reliez-la
-  à vos serveurs, puis supprimez l'ancienne app : elle ne se relie plus à un agent à jour et n'en lit plus les notifications.
-  / iPhone and Apple Watch: the identifier changes, so iOS sees another app. Update the agent first, install Merja, connect it to
-  your servers, then delete the former app: it can no longer pair with an updated agent or read its notifications.
+- iPhone et Apple Watch : mettez à jour l'app et l'agent ensemble. L'app précédente ne se relie plus à un agent à jour et n'en lit
+  plus les notifications. L'identifiant du projet change aussi : compilée avec lui, Merja est une autre app pour iOS, à relier à vos
+  serveurs. Avec le même identifiant qu'avant, elle remplace l'ancienne et garde vos serveurs (à prouver).
+  / iPhone and Apple Watch: update the app and the agent together. The former app can no longer pair with an updated agent or read its
+  notifications. The project identifier changes too: built with it, Merja is another app for iOS, to be connected to your servers.
+  With the same identifier as before, it replaces the former one and keeps your servers (to be proven).
 
 ## 0.5.0, 26/12/2026
 

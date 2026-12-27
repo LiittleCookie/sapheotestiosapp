@@ -7,6 +7,9 @@ cd "$(dirname "$0")"
 # L'équipe Apple n'est pas dans le dépôt : elle vient du compte qui lance la compilation.
 printf 'DEVELOPMENT_TEAM = %s\n' "$CI_TEAM_ID" > ../Config/Local.xcconfig
 
+# L'identifiant est celui de la fiche App Store Connect, qui ne peut plus en changer : l'app installée se met à jour sur place.
+[ -z "${CI_BUNDLE_ID:-}" ] || printf 'MERJA_BUNDLE_ID = %s\n' "$CI_BUNDLE_ID" >> ../Config/Local.xcconfig
+
 # SwiftTerm génère un fichier avec un petit programme, que Xcode fait approuver d'un clic. Sa version est figée dans
 # Package.resolved. La faute de frappe dans le nom du réglage est d'Apple.
 defaults write com.apple.dt.Xcode IDESkipPackagePluginFingerprintValidatation -bool YES
