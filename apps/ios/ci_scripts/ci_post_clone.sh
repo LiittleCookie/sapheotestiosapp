@@ -13,3 +13,8 @@ printf 'DEVELOPMENT_TEAM = %s\n' "$CI_TEAM_ID" > ../Config/Local.xcconfig
 # SwiftTerm génère un fichier avec un petit programme, que Xcode fait approuver d'un clic. Sa version est figée dans
 # Package.resolved. La faute de frappe dans le nom du réglage est d'Apple.
 defaults write com.apple.dt.Xcode IDESkipPackagePluginFingerprintValidatation -bool YES
+
+# Après un changement de nom du projet, App Store Connect demande encore l'ancien schéma et ne propose pas le nouveau, qu'il n'a
+# jamais vu. Celui de l'app répond alors sous le nom demandé, sur cette machine seulement.
+schemes=../Merja.xcodeproj/xcshareddata/xcschemes
+[ -z "${CI_XCODE_SCHEME:-}" ] || [ -e "$schemes/$CI_XCODE_SCHEME.xcscheme" ] || cp "$schemes/Merja.xcscheme" "$schemes/$CI_XCODE_SCHEME.xcscheme"
