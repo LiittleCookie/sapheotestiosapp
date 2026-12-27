@@ -9,8 +9,7 @@ struct IssueSections: View {
     Loaded(value: store.issues, failure: store.failures[.issues], retry: { await store.read(.issues) }) { issues in
       let groups = TicketGroups(issues)
       switch issues.access {
-      case .toolMissing: Quiet(title: "L’outil de GitHub manque sur le serveur", message: "Installez-le depuis l’app Mac, dans Pull requests.").bare()
-      case .signedOut: Quiet(title: "GitHub n’est pas connecté", message: "Connectez le compte du serveur depuis l’app Mac, dans Pull requests.").bare()
+      case .toolMissing, .signedOut: GitHubAccess(isMissing: issues.access == .toolMissing) { await store.read(.issues) }
       case .noRepository: Quiet(title: "Aucun projet n’est relié à GitHub", message: "Les tickets apparaissent ici pour les projets dont le dépôt distant est sur github.com.").bare()
       default: if groups.isEmpty { Quiet(title: "Aucun ticket ouvert", message: "Un ticket décrit un problème ou une demande. Vous pouvez le confier à un agent.").bare() }
       }

@@ -59,6 +59,8 @@ struct SettingsView: View {
             NavigationLink { ServerView() } label: { LabeledContent("État du serveur", value: store.desk.available.map { "Version \($0) disponible" } ?? "") }
             NavigationLink("Outils IA") { ToolsView() }
             if store.can("accounts") { NavigationLink("Comptes") { AccountsView() } }
+            NavigationLink("Skills") { LibraryView() }
+            NavigationLink("MCP et consignes") { ConfigView() }
             NavigationLink("Dictée") { VoiceView() }
             if store.can("prompts") { NavigationLink("Demandes enregistrées") { PromptSettingsView() } }
             NavigationLink("Appareils autorisés") { DevicesView() }
@@ -183,10 +185,12 @@ private struct ServerView: View {
           Load(name: "Disque", capacity: health.disk)
         }.listRowBackground(Ink.card)
         AgentSection(health: health)
+        NeedsNotice()
       }
     }
     .page().navigationTitle("État du serveur").toolbarTitleDisplayMode(.inline)
     .refreshable { await store.read(.health) }
+    .task { await store.read(.needs) }
     .task {
       while !Task.isCancelled {
         await store.read(.health)
@@ -225,53 +229,6 @@ private struct ServerView: View {
       .padding(.vertical, 3)
       .animation(.snappy, value: part)
     }
-  }
-}
-
-private struct ToolsView: View {
-  @Environment(AppModel.self) private var model
-  @Environment(ServerStore.self) private var store
-
-  var body: some View {
-    List {
-      Loaded(value: store.tools, failure: store.failures[.tools], retry: { await store.read(.tools) }) { tools in
-        Section {
-          ForEach(tools) { tool in
-            let job = store.jobs.values.filter { $0.subject == tool.id.rawValue }.max { $0.startedAtMs < $1.startedAtMs }
-            VStack(alignment: .leading, spacing: 8) {
-              HStack {
-                VStack(alignment: .leading, spacing: 1) {
-                  Text(tool.name).font(.body.weight(.semibold))
-                  Text(state(tool)).font(.subheadline).foregroundStyle(Ink.soft)
-                }
-                Spacer(minLength: 8)
-                if job?.state == .running { ProgressView() } else if tool.updateAvailable == true, tool.updateCommand != nil {
-                  Button("Mettre à jour") { Task { await model.attempt { _ = try await store.api.update(tool: tool.id); await store.read(.tools) } } }.buttonStyle(.bordered)
-                }
-              }
-              if job?.state == .failed { Text("La mise à jour a échoué. Le détail est dans l’app Mac.").font(.subheadline).foregroundStyle(Ink.danger) }
-            }
-            .padding(.vertical, 3)
-          }
-        }.listRowBackground(Ink.card)
-        if let others = store.assistants?.filter(\.installed), !others.isEmpty {
-          Section { ForEach(others) { LabeledContent($0.name, value: $0.version ?? "installé") } } header: { SectionTitle("Autres assistants") }.listRowBackground(Ink.card)
-        }
-      }
-    }
-    .page().navigationTitle("Outils IA").toolbarTitleDisplayMode(.inline)
-    .refreshable { await store.read(.tools) }
-    .task {
-      await store.read(.tools)
-      await store.read(.assistants)
-    }
-  }
-
-  private func state(_ tool: Tool) -> String {
-    guard tool.installed else { return "Absent. S’installe depuis l’app Mac." }
-    let version = tool.version ?? "version indisponible"
-    if tool.updateAvailable == true, let latest = tool.latestVersion { return "\(version), la \(latest) est sortie" }
-    return tool.updateAvailable == false ? "\(version), à jour" : version
   }
 }
 

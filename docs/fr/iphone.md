@@ -71,7 +71,26 @@ Pour se passer du Mac dès le départ, [installez l'agent à la main](agent.md#c
 | **Relectures** | pull requests : vérifications, fichiers, discussion, avis, fusion, relecture par une IA ; tickets GitHub |
 | **Consommation** | ce qui reste à chaque compte, compte conseillé, jetons par jour et par projet |
 
-Installer un outil, connecter un compte ou protéger le serveur se fait toujours depuis le Mac.
+### Préparer le serveur sans le Mac
+
+Dans **Réglages** :
+
+- **Outils IA** : installer Claude Code, Codex ou un assistant d'un autre éditeur, les mettre à jour, laisser le serveur s'en
+  charger, approuver d'office les nouveaux dossiers. Un échec montre ses dernières lignes. S'il manque un programme au serveur,
+  la commande à lancer s'affiche, et un terminal s'ouvre pour y taper votre mot de passe.
+- **Comptes** : ajouter un compte, le connecter, renouveler une connexion qui expire.
+- **Skills** : les conseillées, les banques, une adresse GitHub collée ; ce qu'une skill contient avant de l'installer, puis la
+  mettre à jour ou la retirer. [Mêmes règles que sur le Mac](app.md#skills).
+- **MCP et consignes** : l'état de chaque serveur MCP et sa connexion, et la lecture des `CLAUDE.md` et `AGENTS.md`.
+
+**Projets**, **Ajouter un projet** copie un dépôt ou en crée un. **Relectures** installe l'outil de GitHub et le connecte.
+**Consommation** signale les réglages qui coûtent cher et les retire.
+
+Une connexion se fait dans un vrai terminal du serveur. Merja y lit l'adresse et le code affichés pour en faire des boutons :
+ouvrir la page dans Safari, copier le code, coller la réponse. Il n'en garde rien. Le terminal se ferme avec l'écran.
+
+Restent au Mac : la première installation par SSH, la protection du serveur, qui se vérifie par une nouvelle connexion SSH, et
+le code qui relie un nouvel iPhone (ou `merja-agent pair`).
 
 **Conversation ou terminal.** Le bouton en haut de la session passe de l'un à l'autre, et le choix est retenu pour chaque session.
 Il apparaît aussi pour un agent lancé à la main ou par un autre programme :
@@ -138,7 +157,7 @@ Ces écrans demandent un agent aussi récent que l'app. Ils suivent les règles 
 - **[Retour en arrière](app.md#revenir-en-arrière).** Menu « … » d'une session Claude Code ou Codex, ou appui long sur une de
   vos demandes. Vous voyez ce qui changera avant de confirmer, et le retour s'annule.
 - **[Tickets](app.md#tickets).** Dans Relectures, onglet *Tickets*, ceux qui vous sont confiés d'abord. *Confier à un agent*
-  ouvre une session dans une copie du projet. GitHub se connecte depuis le Mac.
+  ouvre une session dans une copie du projet. GitHub se connecte depuis cet onglet.
 
 ## Mains libres et Siri
 

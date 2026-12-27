@@ -70,7 +70,27 @@ To do without the Mac from the start, [install the agent by hand](agent.md#comma
 | **Relectures** | pull requests: checks, files, discussion, review, merge, review by an AI; GitHub issues |
 | **Consommation** | what each account has left, recommended account, tokens per day and per project |
 
-Installing a tool, signing in to an account or protecting the server still happens on the Mac.
+### Prepare the server without the Mac
+
+In **Réglages** (settings):
+
+- **Outils IA** (AI tools): install Claude Code, Codex or another vendor's assistant, update them, let the server do it, approve
+  new folders in advance. A failure shows its last lines. If the server lacks a program, the command to run is shown, and a
+  terminal opens for you to type your password.
+- **Comptes** (accounts): add an account, sign in, renew a sign-in about to expire.
+- **Skills**: the recommended ones, the banks, a pasted GitHub address; what a skill contains before installing it, then update
+  or remove it. [Same rules as on the Mac](app.md#skills).
+- **MCP et consignes** (MCP and instructions): the state of each MCP server and its sign-in, and the content of `CLAUDE.md` and
+  `AGENTS.md`.
+
+**Projets** (projects), **Ajouter un projet** (add a project) copies a repository or creates one. **Relectures** (reviews)
+installs GitHub's tool and signs it in. **Consommation** (usage) points out costly settings and removes them.
+
+Signing in happens in a real terminal on the server. Merja reads the address and the code shown there to turn them into buttons:
+open the page in Safari, copy the code, paste the answer. It keeps none of them. The terminal closes with the screen.
+
+Still on the Mac: the first installation over SSH, protecting the server, which is checked by a new SSH connection, and the code
+that links a new iPhone (or `merja-agent pair`).
 
 **Conversation or terminal.** The button at the top of the session switches between them, and the choice is kept for each session. It
 also appears for an agent started by hand or by another program: [the same rules as on the Mac](app.md#chat-or-terminal).
@@ -136,7 +156,7 @@ These screens need an agent as recent as the app. They follow the Mac's rules.
 - **[Rewind](app.md#rewind).** The "…" menu of a Claude Code or Codex session, or a long press on one of your requests. You
   see what will change before you confirm, and the rewind can be undone.
 - **[Issues](app.md#issues).** In Relectures (reviews), *Tickets* tab, those assigned to you first. *Confier à un agent* (hand
-  to an agent) opens a session in a copy of the project. GitHub is signed in from the Mac.
+  to an agent) opens a session in a copy of the project. GitHub is signed in from this tab.
 
 ## Hands-free and Siri
 

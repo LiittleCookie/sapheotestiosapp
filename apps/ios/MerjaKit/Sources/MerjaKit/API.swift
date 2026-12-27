@@ -145,6 +145,14 @@ public struct AddToQueue: Codable, Hashable, Sendable {
   }
 }
 
+public struct Advice: Codable, Hashable, Sendable {
+  public var findings: [Finding]
+
+  public init(findings: [Finding]) {
+    self.findings = findings
+  }
+}
+
 public struct AgentBuild: Codable, Hashable, Sendable {
   /// Empreinte courte du binaire.
   public var buildId: String
@@ -256,6 +264,70 @@ public struct Assistant: Codable, Hashable, Sendable, Identifiable {
     case updateCommand = "update_command"
     case vendor
     case version
+  }
+}
+
+/// Mise à jour des outils sans intervention, quand aucune session ne s'en sert.
+public struct AutoUpdate: Codable, Hashable, Sendable {
+  public var enabled: Bool
+
+  public init(enabled: Bool) {
+    self.enabled = enabled
+  }
+}
+
+/// Dépôt GitHub public qui contient des skills.
+public struct Bank: Codable, Hashable, Sendable {
+  /// `propriétaire/dépôt`.
+  public var source: String
+  /// À quoi elle sert, en une phrase simple.
+  public var summary: String
+  public var title: String
+
+  public init(source: String, summary: String, title: String) {
+    self.source = source
+    self.summary = summary
+    self.title = title
+  }
+}
+
+public struct BankContent: Codable, Hashable, Sendable {
+  public var commit: String
+  public var committedAtMs: Int?
+  public var skills: [BankSkill]
+  public var source: String
+  /// Vrai si la liste a été coupée.
+  public var truncated: Bool
+
+  public init(commit: String, committedAtMs: Int? = nil, skills: [BankSkill], source: String, truncated: Bool) {
+    self.commit = commit
+    self.committedAtMs = committedAtMs
+    self.skills = skills
+    self.source = source
+    self.truncated = truncated
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case commit
+    case committedAtMs = "committed_at_ms"
+    case skills
+    case source
+    case truncated
+  }
+}
+
+/// Skill trouvée dans une banque.
+public struct BankSkill: Codable, Hashable, Sendable {
+  public var description: String?
+  public var name: String
+  public var path: String
+  public var tree: String
+
+  public init(description: String? = nil, name: String, path: String, tree: String) {
+    self.description = description
+    self.name = name
+    self.path = path
+    self.tree = tree
   }
 }
 
@@ -890,6 +962,38 @@ public struct CommitChanges: Codable, Hashable, Sendable {
   }
 }
 
+/// Fichier de configuration illisible : signalé plutôt qu'ignoré.
+public struct ConfigProblem: Codable, Hashable, Sendable {
+  public var message: String
+  public var path: String
+
+  public init(message: String, path: String) {
+    self.message = message
+    self.path = path
+  }
+}
+
+/// Création d'un projet : dossier vide, ou clone si `clone_url` est fourni.
+public struct CreateProject: Codable, Hashable, Sendable {
+  public var cloneUrl: String?
+  /// Nom du dossier. Déduit de l'adresse pour un clone.
+  public var name: String?
+  /// Dossier racine qui recevra le projet. Doit être l'une des racines réglées.
+  public var root: String
+
+  public init(cloneUrl: String? = nil, name: String? = nil, root: String) {
+    self.cloneUrl = cloneUrl
+    self.name = name
+    self.root = root
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case cloneUrl = "clone_url"
+    case name
+    case root
+  }
+}
+
 public struct CreateSession: Codable, Hashable, Sendable {
   /// Compte à utiliser pour Claude ou Codex. Par défaut, celui de la CLI.
   public var accountId: String?
@@ -970,6 +1074,26 @@ public struct CreateSession: Codable, Hashable, Sendable {
     prompt = try box.decodeIfPresent(String.self, forKey: .prompt)
     rows = try box.decodeIfPresent(Int.self, forKey: .rows)
     team = try box.decodeIfPresent(Bool.self, forKey: .team) ?? false
+  }
+}
+
+/// Résultat d'une création : le projet, ou l'opération de clonage à suivre.
+public struct CreatedProject: Codable, Hashable, Sendable {
+  public var job: Job?
+  public var path: String
+  /// Identifiant du projet, valable dès la fin de l'opération.
+  public var projectId: String
+
+  public init(job: Job? = nil, path: String, projectId: String) {
+    self.job = job
+    self.path = path
+    self.projectId = projectId
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case job
+    case path
+    case projectId = "project_id"
   }
 }
 
@@ -1217,6 +1341,58 @@ public struct FileChange: Codable, Hashable, Sendable {
     self.path = path
     self.removed = removed
     self.truncated = truncated
+  }
+}
+
+/// Réglage de Claude Code à revoir. Aucune valeur de fichier n'est transmise.
+public struct Finding: Codable, Hashable, Sendable, Identifiable {
+  public var accountId: String?
+  /// L'agent sait retirer ce réglage. Sinon, le fichier se modifie à la main.
+  public var fixable: Bool
+  /// À passer à `/v1/advice/{id}/fix`.
+  public var id: String
+  public var kind: FindingKind
+  /// Ligne du réglage, ou nombre de lignes du fichier de consignes.
+  public var lines: Int?
+  public var path: String
+  public var projectPath: String?
+  /// Nom du réglage en cause.
+  public var setting: String?
+
+  public init(accountId: String? = nil, fixable: Bool, id: String, kind: FindingKind, lines: Int? = nil, path: String, projectPath: String? = nil, setting: String? = nil) {
+    self.accountId = accountId
+    self.fixable = fixable
+    self.id = id
+    self.kind = kind
+    self.lines = lines
+    self.path = path
+    self.projectPath = projectPath
+    self.setting = setting
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case accountId = "account_id"
+    case fixable
+    case id
+    case kind
+    case lines
+    case path
+    case projectPath = "project_path"
+    case setting
+  }
+}
+
+public enum FindingKind: String, Codable, Hashable, Sendable, CaseIterable {
+  case cacheOff = "cache_off"
+  case cacheShort = "cache_short"
+  case toolsUpfront = "tools_upfront"
+  case compactionOff = "compaction_off"
+  case longInstructions = "long_instructions"
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
   }
 }
 
@@ -1527,6 +1703,141 @@ public enum InstallMethod: String, Codable, Hashable, Sendable, CaseIterable {
   }
 }
 
+public struct InstallSkill: Codable, Hashable, Sendable {
+  /// Celui de l'aperçu accepté.
+  public var commit: String
+  public var path: String
+  /// Remplace aussi une skill installée par Merja puis modifiée à la main.
+  public var replace: Bool
+  public var source: String
+  public var tools: [ToolId]
+
+  public init(commit: String, path: String, replace: Bool = false, source: String, tools: [ToolId]) {
+    self.commit = commit
+    self.path = path
+    self.replace = replace
+    self.source = source
+    self.tools = tools
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case commit
+    case path
+    case replace
+    case source
+    case tools
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    commit = try box.decode(String.self, forKey: .commit)
+    path = try box.decode(String.self, forKey: .path)
+    replace = try box.decodeIfPresent(Bool.self, forKey: .replace) ?? false
+    source = try box.decode(String.self, forKey: .source)
+    tools = try box.decode([ToolId].self, forKey: .tools)
+  }
+}
+
+/// Skill installée par Merja.
+public struct InstalledSkill: Codable, Hashable, Sendable, Identifiable {
+  public var commit: String
+  public var folders: [String]
+  public var id: String
+  public var installedAtMs: Int
+  /// Fichiers changés, ajoutés ou effacés depuis l'installation.
+  public var modified: Bool
+  public var name: String
+  public var path: String
+  public var source: String
+  public var tools: [ToolId]
+  /// Empreinte Git du dossier installé : une autre dans la banque signale une nouvelle version.
+  public var tree: String
+
+  public init(commit: String, folders: [String], id: String, installedAtMs: Int, modified: Bool, name: String, path: String, source: String, tools: [ToolId], tree: String) {
+    self.commit = commit
+    self.folders = folders
+    self.id = id
+    self.installedAtMs = installedAtMs
+    self.modified = modified
+    self.name = name
+    self.path = path
+    self.source = source
+    self.tools = tools
+    self.tree = tree
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case commit
+    case folders
+    case id
+    case installedAtMs = "installed_at_ms"
+    case modified
+    case name
+    case path
+    case source
+    case tools
+    case tree
+  }
+}
+
+public struct InstructionContent: Codable, Hashable, Sendable {
+  public var content: String
+  public var file: InstructionFile
+  public var truncated: Bool
+
+  public init(content: String, file: InstructionFile, truncated: Bool) {
+    self.content = content
+    self.file = file
+    self.truncated = truncated
+  }
+}
+
+public struct InstructionFile: Codable, Hashable, Sendable, Identifiable {
+  public var accountId: String?
+  /// Identifiant à passer à `/v1/config/instructions/{id}`.
+  public var id: String
+  public var modifiedAtMs: Int?
+  /// `CLAUDE.md`, `AGENTS.md`…
+  public var name: String
+  public var path: String
+  public var projectPath: String?
+  public var scope: Scope
+  public var sizeBytes: Int
+  public var tool: ToolId
+
+  public init(accountId: String? = nil, id: String, modifiedAtMs: Int? = nil, name: String, path: String, projectPath: String? = nil, scope: Scope, sizeBytes: Int, tool: ToolId) {
+    self.accountId = accountId
+    self.id = id
+    self.modifiedAtMs = modifiedAtMs
+    self.name = name
+    self.path = path
+    self.projectPath = projectPath
+    self.scope = scope
+    self.sizeBytes = sizeBytes
+    self.tool = tool
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case accountId = "account_id"
+    case id
+    case modifiedAtMs = "modified_at_ms"
+    case name
+    case path
+    case projectPath = "project_path"
+    case scope
+    case sizeBytes = "size_bytes"
+    case tool
+  }
+}
+
+public struct Instructions: Codable, Hashable, Sendable {
+  public var files: [InstructionFile]
+
+  public init(files: [InstructionFile]) {
+    self.files = files
+  }
+}
+
 /// `GET /v1/projects/{id}/issues/{number}`.
 public struct IssueDetail: Codable, Hashable, Sendable {
   public var assignees: [String]
@@ -1696,6 +2007,18 @@ public enum JobState: String, Codable, Hashable, Sendable, CaseIterable {
 
   public init(from decoder: any Decoder) throws {
     self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public struct Library: Codable, Hashable, Sendable {
+  public var banks: [Bank]
+  public var installed: [InstalledSkill]
+  public var picks: [Pick]
+
+  public init(banks: [Bank], installed: [InstalledSkill], picks: [Pick]) {
+    self.banks = banks
+    self.installed = installed
+    self.picks = picks
   }
 }
 
@@ -1991,6 +2314,154 @@ public enum LoginState: String, Codable, Hashable, Sendable, CaseIterable {
   }
 }
 
+public struct McpCheck: Codable, Hashable, Sendable {
+  /// Fin de la dernière vérification.
+  public var checkedAtMs: Int?
+  /// Une vérification est en cours.
+  public var checking: Bool
+  public var servers: [McpHealth]
+
+  public init(checkedAtMs: Int? = nil, checking: Bool, servers: [McpHealth]) {
+    self.checkedAtMs = checkedAtMs
+    self.checking = checking
+    self.servers = servers
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case checkedAtMs = "checked_at_ms"
+    case checking
+    case servers
+  }
+}
+
+/// État d'un serveur MCP, d'après la CLI du compte.
+public struct McpHealth: Codable, Hashable, Sendable {
+  public var accountId: String
+  public var name: String
+  public var state: McpState
+  public var tool: ToolId
+
+  public init(accountId: String, name: String, state: McpState, tool: ToolId) {
+    self.accountId = accountId
+    self.name = name
+    self.state = state
+    self.tool = tool
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case accountId = "account_id"
+    case name
+    case state
+    case tool
+  }
+}
+
+/// Serveur MCP à reconnecter.
+public struct McpLogin: Codable, Hashable, Sendable {
+  public var accountId: String
+  public var name: String
+
+  public init(accountId: String, name: String) {
+    self.accountId = accountId
+    self.name = name
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case accountId = "account_id"
+    case name
+  }
+}
+
+/// Serveur MCP. Les valeurs susceptibles de contenir un secret ne quittent jamais l'agent.
+public struct McpServer: Codable, Hashable, Sendable {
+  public var accountId: String?
+  /// Programme lancé, sans ses arguments.
+  public var command: String?
+  /// `null` si la configuration ne le dit pas.
+  public var enabled: Bool?
+  /// Noms des variables d'environnement, sans leur valeur.
+  public var envNames: [String]
+  /// Noms des en-têtes, sans leur valeur.
+  public var headerNames: [String]
+  /// Nombre d'arguments masqués.
+  public var hiddenArgs: Int
+  public var name: String
+  /// Protocole et hôte seulement (`https://mcp.example.com`).
+  public var origin: String?
+  public var projectPath: String?
+  public var scope: Scope
+  public var sourcePath: String
+  public var tool: ToolId
+  public var transport: McpTransport
+
+  public init(accountId: String? = nil, command: String? = nil, enabled: Bool? = nil, envNames: [String], headerNames: [String], hiddenArgs: Int, name: String, origin: String? = nil, projectPath: String? = nil, scope: Scope, sourcePath: String, tool: ToolId, transport: McpTransport) {
+    self.accountId = accountId
+    self.command = command
+    self.enabled = enabled
+    self.envNames = envNames
+    self.headerNames = headerNames
+    self.hiddenArgs = hiddenArgs
+    self.name = name
+    self.origin = origin
+    self.projectPath = projectPath
+    self.scope = scope
+    self.sourcePath = sourcePath
+    self.tool = tool
+    self.transport = transport
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case accountId = "account_id"
+    case command
+    case enabled
+    case envNames = "env_names"
+    case headerNames = "header_names"
+    case hiddenArgs = "hidden_args"
+    case name
+    case origin
+    case projectPath = "project_path"
+    case scope
+    case sourcePath = "source_path"
+    case tool
+    case transport
+  }
+}
+
+public struct McpServers: Codable, Hashable, Sendable {
+  public var problems: [ConfigProblem]
+  public var servers: [McpServer]
+
+  public init(problems: [ConfigProblem], servers: [McpServer]) {
+    self.problems = problems
+    self.servers = servers
+  }
+}
+
+public enum McpState: String, Codable, Hashable, Sendable, CaseIterable {
+  case connected
+  case signedIn = "signed_in"
+  case needsLogin = "needs_login"
+  case failed
+  case pending
+  case disabled
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public enum McpTransport: String, Codable, Hashable, Sendable, CaseIterable {
+  case stdio
+  case http
+  case sse
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
 public enum MergeMethod: String, Codable, Hashable, Sendable, CaseIterable {
   case merge
   case squash
@@ -2061,6 +2532,39 @@ public struct ModelRateLimit: Codable, Hashable, Sendable {
     case resetsAtMs = "resets_at_ms"
     case usedPercent = "used_percent"
     case windowMinutes = "window_minutes"
+  }
+}
+
+/// Ce qui manque au serveur et que seul un administrateur peut ajouter.
+public enum Need: String, Codable, Hashable, Sendable, CaseIterable {
+  case linger
+  case git
+  case curl
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public struct Needs: Codable, Hashable, Sendable {
+  /// Vrai si l'utilisateur semble pouvoir l'exécuter lui-même.
+  public var canRun: Bool
+  /// Commande unique qui règle tout. `null` si Merja ne sait pas l'écrire pour ce système.
+  public var command: String?
+  public var missing: [Need]
+
+  public init(canRun: Bool, command: String? = nil, missing: [Need]) {
+    self.canRun = canRun
+    self.command = command
+    self.missing = missing
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case canRun = "can_run"
+    case command
+    case missing
   }
 }
 
@@ -2137,6 +2641,38 @@ public enum PermissionMode: String, Codable, Hashable, Sendable, CaseIterable {
   case auto
   case plan
   case bypass
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+/// Skill conseillée à quelqu'un qui débute.
+public struct Pick: Codable, Hashable, Sendable {
+  public var name: String
+  /// Dossier de la skill dans le dépôt.
+  public var path: String
+  public var source: String
+  /// Ce qu'elle apporte, en une phrase simple.
+  public var summary: String
+  public var theme: PickTheme
+
+  public init(name: String, path: String, source: String, summary: String, theme: PickTheme) {
+    self.name = name
+    self.path = path
+    self.source = source
+    self.summary = summary
+    self.theme = theme
+  }
+}
+
+public enum PickTheme: String, Codable, Hashable, Sendable, CaseIterable {
+  case interface
+  case method
+  case quality
+  case services
   /// Valeur d'un agent plus récent.
   case unknown
 
@@ -3335,6 +3871,15 @@ public enum Rhythm: Codable, Hashable, Sendable {
   }
 }
 
+/// Dossiers dans lesquels l'agent cherche des projets.
+public struct Roots: Codable, Hashable, Sendable {
+  public var roots: [String]
+
+  public init(roots: [String]) {
+    self.roots = roots
+  }
+}
+
 public struct Routine: Codable, Hashable, Sendable, Identifiable {
   /// Compte à utiliser. Par défaut, celui de la CLI.
   public var accountId: String?
@@ -3567,6 +4112,62 @@ public struct SavedPrompt: Codable, Hashable, Sendable, Identifiable {
     case text
     case createdAtMs = "created_at_ms"
     case id
+  }
+}
+
+public enum Scope: String, Codable, Hashable, Sendable, CaseIterable {
+  case user
+  case project
+  case local
+  case plugin
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+/// Écran d'un terminal : `GET /v1/sessions/{id}/screen`.
+public struct ScreenText: Codable, Hashable, Sendable {
+  /// Application plein écran.
+  public var alternate: Bool
+  public var cols: Int
+  public var cursorVisible: Bool
+  /// Compté depuis zéro, à partir de la première ligne de l'écran, historique exclu.
+  public var cursorX: Int
+  public var cursorY: Int
+  /// Lignes d'historique placées avant l'écran, au plus celles demandées par `history`.
+  public var history: Int
+  /// Avance à chaque sortie du terminal : le même nombre veut dire que rien n'a bougé.
+  public var position: Int
+  public var rows: Int
+  /// Lignes séparées par `\n`, sans les espaces de fin. Avec `colors=true`, elles contiennent les
+  /// séquences de couleur et de style ANSI, et aucune autre.
+  public var text: String
+
+  public init(alternate: Bool, cols: Int, cursorVisible: Bool, cursorX: Int, cursorY: Int, history: Int, position: Int, rows: Int, text: String) {
+    self.alternate = alternate
+    self.cols = cols
+    self.cursorVisible = cursorVisible
+    self.cursorX = cursorX
+    self.cursorY = cursorY
+    self.history = history
+    self.position = position
+    self.rows = rows
+    self.text = text
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case alternate
+    case cols
+    case cursorVisible = "cursor_visible"
+    case cursorX = "cursor_x"
+    case cursorY = "cursor_y"
+    case history
+    case position
+    case rows
+    case text
   }
 }
 
@@ -4142,6 +4743,111 @@ public struct Site: Codable, Hashable, Sendable {
   }
 }
 
+public struct Skill: Codable, Hashable, Sendable {
+  public var accountId: String?
+  public var description: String?
+  public var name: String
+  public var path: String
+  public var projectPath: String?
+  public var scope: Scope
+  public var tool: ToolId
+
+  public init(accountId: String? = nil, description: String? = nil, name: String, path: String, projectPath: String? = nil, scope: Scope, tool: ToolId) {
+    self.accountId = accountId
+    self.description = description
+    self.name = name
+    self.path = path
+    self.projectPath = projectPath
+    self.scope = scope
+    self.tool = tool
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case accountId = "account_id"
+    case description
+    case name
+    case path
+    case projectPath = "project_path"
+    case scope
+    case tool
+  }
+}
+
+public struct SkillFile: Codable, Hashable, Sendable {
+  public var path: String
+  /// Programme que l'agent pourrait lancer.
+  public var program: Bool
+  public var sizeBytes: Int
+
+  public init(path: String, program: Bool, sizeBytes: Int) {
+    self.path = path
+    self.program = program
+    self.sizeBytes = sizeBytes
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case path
+    case program
+    case sizeBytes = "size_bytes"
+  }
+}
+
+/// Tout ce qui serait installé.
+public struct SkillPreview: Codable, Hashable, Sendable {
+  public var commit: String
+  /// `SKILL.md` en entier, ou son début.
+  public var content: String
+  public var description: String?
+  public var files: [SkillFile]
+  /// Licence reconnue, `null` si aucune ne l'est.
+  public var license: String?
+  /// Nom du dossier à créer.
+  public var name: String
+  public var path: String
+  public var source: String
+  public var tree: String
+  public var truncated: Bool
+  public var warnings: [SkillWarning]
+
+  public init(commit: String, content: String, description: String? = nil, files: [SkillFile], license: String? = nil, name: String, path: String, source: String, tree: String, truncated: Bool, warnings: [SkillWarning]) {
+    self.commit = commit
+    self.content = content
+    self.description = description
+    self.files = files
+    self.license = license
+    self.name = name
+    self.path = path
+    self.source = source
+    self.tree = tree
+    self.truncated = truncated
+    self.warnings = warnings
+  }
+}
+
+/// Ce qu'il faut savoir avant d'accepter une skill.
+public enum SkillWarning: String, Codable, Hashable, Sendable, CaseIterable {
+  case programs
+  case runsOnLoad = "runs_on_load"
+  case skipsPermission = "skips_permission"
+  case hooks
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public struct Skills: Codable, Hashable, Sendable {
+  public var problems: [ConfigProblem]
+  public var skills: [Skill]
+
+  public init(problems: [ConfigProblem], skills: [Skill]) {
+    self.problems = problems
+    self.skills = skills
+  }
+}
+
 public enum Speaker: String, Codable, Hashable, Sendable, CaseIterable {
   case user
   case assistant
@@ -4413,6 +5119,17 @@ public struct Transcript: Codable, Hashable, Sendable {
 
   public init(text: String) {
     self.text = text
+  }
+}
+
+/// Approbation des dossiers ouverts depuis Merja : `GET` et `PUT /v1/folders/trust`.
+public struct TrustFolders: Codable, Hashable, Sendable {
+  /// Répondre oui à la place de l'utilisateur quand un outil demande s'il peut travailler dans un
+  /// dossier. Les fichiers d'un dossier approuvé peuvent lancer du code.
+  public var enabled: Bool
+
+  public init(enabled: Bool) {
+    self.enabled = enabled
   }
 }
 

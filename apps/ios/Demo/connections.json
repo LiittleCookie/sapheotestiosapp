@@ -1,0 +1,24 @@
+{
+ "checking": false,
+ "checked_at_ms": 1798156068244,
+ "servers": [
+  {
+   "tool": "claude",
+   "account_id": "claude",
+   "name": "agenda-atelier",
+   "state": "connected"
+  },
+  {
+   "tool": "claude",
+   "account_id": "claude",
+   "name": "documentation",
+   "state": "needs_login"
+  },
+  {
+   "tool": "claude",
+   "account_id": "claude",
+   "name": "claude.ai Courrier",
+   "state": "connected"
+  }
+ ]
+}

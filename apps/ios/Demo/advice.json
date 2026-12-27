@@ -1,0 +1,24 @@
+{
+ "findings": [
+  {
+   "id": "9fccdd663f316e9f",
+   "kind": "compaction_off",
+   "path": "/home/demo/.claude/settings.json",
+   "setting": "autoCompactEnabled",
+   "lines": null,
+   "account_id": "claude",
+   "project_path": null,
+   "fixable": true
+  },
+  {
+   "id": "74a948d3b838e6fa",
+   "kind": "long_instructions",
+   "path": "/home/demo/projets/notes/CLAUDE.md",
+   "setting": null,
+   "lines": 241,
+   "account_id": null,
+   "project_path": "/home/demo/projets/notes",
+   "fixable": false
+  }
+ ]
+}

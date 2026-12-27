@@ -22,8 +22,7 @@ struct PullsView: View {
         Loaded(value: store.pulls, failure: store.failures[.pulls], retry: { await store.read(.pulls) }) { pulls in
           let groups = PullGroups(pulls)
           switch pulls.access {
-          case .toolMissing: Quiet(title: "L’outil de GitHub manque sur le serveur", message: "Installez-le depuis l’app Mac, dans Pull requests.").bare()
-          case .signedOut: Quiet(title: "GitHub n’est pas connecté", message: "Connectez le compte du serveur depuis l’app Mac, dans Pull requests.").bare()
+          case .toolMissing, .signedOut: GitHubAccess(isMissing: pulls.access == .toolMissing) { await store.read(.pulls) }
           case .noRepository: Quiet(title: "Aucun projet relié à GitHub", message: "Les projets de ce serveur n’ont pas de dépôt distant sur github.com.").bare()
           default: if groups.isEmpty { Quiet(title: "Rien à relire", message: "Aucune pull request ouverte dans les projets de ce serveur.").bare() }
           }
@@ -52,6 +51,43 @@ struct PullsView: View {
 extension PullStanding {
   var tint: Color {
     switch tone { case .good: Ink.ok; case .bad: Ink.danger; case .plain: Ink.soft }
+  }
+}
+
+/// Ce qui manque pour lire GitHub, et le bouton qui le règle.
+struct GitHubAccess: View {
+  @Environment(AppModel.self) private var model
+  @Environment(ServerStore.self) private var store
+  var isMissing: Bool
+  var settled: () async -> Void
+  @State private var job: Job?
+  @State private var isWorking = false
+  @State private var door: SignInRequest?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text(isMissing ? "L’outil de GitHub manque sur le serveur" : "GitHub n’est pas connecté").font(.headline)
+      Text(isMissing ? "Merja lit vos pull requests avec gh, l’outil officiel. Il s’installe dans votre dossier, sans droits particuliers." : "Reliez le compte GitHub du serveur pour lire et fusionner vos pull requests.")
+        .font(.subheadline).foregroundStyle(Ink.soft)
+      if let job, job.state == .failed { JobTrouble(job: job) }
+      Button { if isMissing { install() } else { door = .github } } label: {
+        ZStack { if isWorking { ProgressView() } else { Text(isMissing ? "Installer" : "Se connecter") } }.frame(maxWidth: .infinity)
+      }
+      .listButton().disabled(isWorking)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(18).card().bare()
+    .signIn($door, store: store, then: settled)
+  }
+
+  private func install() {
+    isWorking = true
+    Task {
+      defer { isWorking = false }
+      guard let begun = await model.attempt({ try await store.api.installGitHubTool() }) else { return }
+      job = await store.track(begun)
+      await settled()
+    }
   }
 }
 

@@ -1,0 +1,15 @@
+{
+ "file": {
+  "id": "consigne-1",
+  "name": "CLAUDE.md",
+  "tool": "claude",
+  "scope": "user",
+  "account_id": "claude",
+  "project_path": null,
+  "path": "/home/demo/.claude/CLAUDE.md",
+  "size_bytes": 244,
+  "modified_at_ms": 1798156049142
+ },
+ "content": "# Mes consignes\n\n- Répondre en français.\n- Lancer les tests avant de dire qu’une tâche est terminée.\n- Ne jamais écrire sur la branche principale.\n\n## Style\n\nDes phrases courtes, sans jargon. Les exemples utilisent toujours example.com.\n",
+ "truncated": false
+}

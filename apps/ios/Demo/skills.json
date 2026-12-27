@@ -1,0 +1,140 @@
+{
+ "skills": [
+  {
+   "name": "accessibilite",
+   "description": "Contrôler les contrastes et la navigation au clavier",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "path": "/home/demo/.claude/skills/accessibilite/SKILL.md"
+  },
+  {
+   "name": "captures",
+   "description": "Prendre des captures d’écran d’une page en clair et en sombre",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "path": "/home/demo/.claude/skills/captures/SKILL.md"
+  },
+  {
+   "name": "devis",
+   "description": "Préparer un devis de réparation à partir d’une liste de pièces et d’un temps de main-d’œuvre, puis le relire avec le client",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "path": "/home/demo/.claude/skills/devis/SKILL.md"
+  },
+  {
+   "name": "inventaire",
+   "description": "Mettre à jour le stock de pièces détachées",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "path": "/home/demo/.claude/skills/inventaire/SKILL.md"
+  },
+  {
+   "name": "notes-de-version",
+   "description": "Résumer les changements d’une version pour des personnes non techniques",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "path": "/home/demo/.claude/skills/notes-de-version/SKILL.md"
+  },
+  {
+   "name": "photos-atelier",
+   "description": "Redimensionner et nommer les photos de l’atelier",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "path": "/home/demo/.claude/skills/photos-atelier/SKILL.md"
+  },
+  {
+   "name": "relance-client",
+   "description": "Rédiger une relance courtoise pour une facture en attente",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "path": "/home/demo/.claude/skills/relance-client/SKILL.md"
+  },
+  {
+   "name": "revue-de-code",
+   "description": "Relire une modification avant de la fusionner",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "path": "/home/demo/.claude/skills/revue-de-code/SKILL.md"
+  },
+  {
+   "name": "sauvegarde",
+   "description": "Vérifier que la dernière sauvegarde se restaure",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "path": "/home/demo/.claude/skills/sauvegarde/SKILL.md"
+  },
+  {
+   "name": "theme-factory",
+   "description": "Demonstration skill. Apply a consistent theme to slides, documents and pages.",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "path": "/home/demo/.claude/skills/theme-factory/SKILL.md"
+  },
+  {
+   "name": "traduction",
+   "description": "Traduire les textes du site en anglais sans changer le ton",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "path": "/home/demo/.claude/skills/traduction/SKILL.md"
+  },
+  {
+   "name": "horaires",
+   "description": "Modifier les horaires d’ouverture affichés sur le site",
+   "tool": "claude",
+   "scope": "project",
+   "account_id": null,
+   "project_path": "/home/demo/projets/atelier-velo",
+   "path": "/home/demo/projets/atelier-velo/.claude/skills/horaires/SKILL.md"
+  },
+  {
+   "name": "migrations",
+   "description": "Écrire une migration de base réversible",
+   "tool": "codex",
+   "scope": "user",
+   "account_id": "codex",
+   "project_path": null,
+   "path": "/home/demo/.codex/skills/migrations/SKILL.md"
+  },
+  {
+   "name": "tests",
+   "description": "Ajouter un test de régression pour un défaut corrigé",
+   "tool": "codex",
+   "scope": "user",
+   "account_id": "codex",
+   "project_path": null,
+   "path": "/home/demo/.codex/skills/tests/SKILL.md"
+  },
+  {
+   "name": "tva",
+   "description": "Vérifier le calcul de la TVA sur une facture d’exemple",
+   "tool": "codex",
+   "scope": "project",
+   "account_id": null,
+   "project_path": "/home/demo/projets/facturation",
+   "path": "/home/demo/projets/facturation/.agents/skills/tva/SKILL.md"
+  }
+ ],
+ "problems": []
+}

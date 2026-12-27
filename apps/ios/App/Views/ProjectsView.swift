@@ -5,13 +5,14 @@ struct ProjectsView: View {
   @Environment(AppModel.self) private var model
   @Environment(ServerStore.self) private var store
   @State private var search = ""
+  @State private var isAdding = false
 
   var body: some View {
     NavigationStack(path: Binding { model.paths[.projects] ?? [] } set: { model.paths[.projects] = $0 }) {
       List {
         Loaded(value: store.projects, failure: store.failures[.projects], retry: { await store.read(.projects) }) { projects in
           let found = sorted(projects)
-          if projects.isEmpty { Quiet(title: "Aucun projet", message: "Merja montre les dépôts Git de votre dossier personnel sur le serveur.").bare() } else if found.isEmpty { ContentUnavailableView.search(text: search).bare() }
+          if projects.isEmpty { Quiet(title: "Aucun projet", message: "Ajoutez-en un avec le bouton +, depuis GitHub ou à partir de rien.").bare() } else if found.isEmpty { ContentUnavailableView.search(text: search).bare() }
           Section { ForEach(found) { project in NavigationLink(value: Route.project(project.id)) { ProjectRow(project: project, working: working(in: project)) }.rowCard() } }
         }
       }
@@ -19,6 +20,8 @@ struct ProjectsView: View {
       .searchable(text: $search, prompt: "Chercher un projet")
       .refreshable { await store.read(.projects) }
       .navigationTitle("Projets")
+      .toolbar { Button("Ajouter un projet", systemImage: "plus") { isAdding = true } }
+      .sheet(isPresented: $isAdding) { AddProjectView { made in model.paths[.projects] = [.project(made)] }.environment(model).environment(store).tint(Ink.accent) }
       .navigationDestination(for: Route.self) { Destination(route: $0) }
     }
     .task { await store.read(.projects) }

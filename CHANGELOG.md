@@ -16,6 +16,12 @@
   / iPhone: the server's agent updates from the phone, in **Réglages** (settings), **État du serveur** (server status), and goes
   back to the previous version the same way. The agent fetches the published version, checks its signature, restarts, and takes
   the former one back by itself if the new one does not hold (`agent.release` capability). Not yet proven with a real release.
+- iPhone : ce qui demandait le Mac. Installer et mettre à jour les outils et les assistants, ajouter et connecter un compte ou
+  GitHub, choisir et retirer des skills, voir et connecter les serveurs MCP, lire les consignes, ajouter un projet, corriger un
+  réglage coûteux, lancer la commande d'administrateur qui manque. Les connexions sont à prouver sur un vrai iPhone.
+  / iPhone: what used to require the Mac. Install and update tools and assistants, add and sign in to an account or GitHub, choose
+  and remove skills, see and sign in to MCP servers, read instructions, add a project, fix a costly setting, run the missing
+  administrator command. Sign-ins not yet proven on a real iPhone.
 - Agent : chaque iPhone choisit le son de ses notifications (capacité `push.sounds`).
   / Agent: each iPhone chooses the sound of its notifications (`push.sounds` capability).
 - iPhone : trois modes de notification (Toujours, App ouverte, Jamais), dans les réglages, par un appui long sur l'icône et au

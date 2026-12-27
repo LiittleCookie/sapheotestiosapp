@@ -1,0 +1,15 @@
+{
+ "file": {
+  "id": "consigne-2",
+  "name": "CLAUDE.md",
+  "tool": "claude",
+  "scope": "project",
+  "account_id": null,
+  "project_path": "/home/demo/projets/atelier-velo",
+  "path": "/home/demo/projets/atelier-velo/CLAUDE.md",
+  "size_bytes": 183,
+  "modified_at_ms": 1798156049143
+ },
+ "content": "# Atelier vélo\n\nSite de réservation d’un atelier fictif.\n\n## Commandes\n\n    npm run dev     # aperçu local\n    npm test        # tests\n\nLes horaires sont dans `src/horaires.ts`.\n",
+ "truncated": false
+}

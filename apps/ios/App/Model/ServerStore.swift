@@ -18,7 +18,7 @@ struct Ask: Identifiable, Hashable {
     case offline(Failure)
   }
 
-  enum Part: Hashable { case sessions, live, health, projects, worktrees, pulls, usage, accounts, tools, assistants, devices, push, routines, prompts, issues }
+  enum Part: Hashable { case sessions, live, health, projects, worktrees, pulls, usage, accounts, tools, assistants, devices, push, routines, prompts, issues, needs, advice }
 
   let server: Server
   @ObservationIgnored let api: MerjaAPI
@@ -33,6 +33,9 @@ struct Ask: Identifiable, Hashable {
   private(set) var accounts: Accounts?
   private(set) var tools: [Tool]?
   private(set) var assistants: [Assistant]?
+  /// Ce que seul un administrateur peut ajouter au serveur, et les réglages qui coûtent cher.
+  private(set) var needs: Needs?
+  private(set) var advice: [Finding]?
   private(set) var devices: [Device]?
   private(set) var push: PushStatus?
   private(set) var routines: [Routine]?
@@ -175,7 +178,10 @@ struct Ask: Identifiable, Hashable {
       for conversation in conversations.values where conversation.isWatched { Task { await conversation.read() } }
     case .job(let body):
       jobs[body.job.id] = body.job
-      if body.job.state != .running { Task { await read(.tools) } }
+      if body.job.state != .running {
+        Task { await read(.tools) }
+        if assistants != nil { Task { await read(.assistants) } }
+      }
     case .changed(let change):
       switch change.topic {
       case .sessions:
@@ -272,6 +278,8 @@ struct Ask: Identifiable, Hashable {
       remember()
     case .tools: tools = try await api.tools()
     case .assistants: assistants = try await api.assistants()
+    case .needs: needs = try await api.needs()
+    case .advice: advice = try await api.costly()
     case .devices: devices = try await api.devices()
     case .push: push = try await api.push()
     case .routines: routines = try await api.routines()
@@ -469,6 +477,18 @@ struct Ask: Identifiable, Hashable {
   func sessions(around site: Site) -> [Session] {
     let near = (sessions ?? []).filter { $0.kind.talks && $0.state == .running && sites(of: $0).contains(site) }
     return near.filter { $0.isInside(site.folder) } + near.filter { !$0.isInside(site.folder) }
+  }
+
+  // MARK: Travaux
+
+  /// Suit un travail jusqu'au bout. Les événements l'annoncent ; la relecture couvre une coupure.
+  @discardableResult func track(_ job: Job) async -> Job {
+    if jobs[job.id] == nil { jobs[job.id] = job }
+    while jobs[job.id]?.state == .running, !Task.isCancelled {
+      try? await Task.sleep(for: .seconds(2))
+      if let read = try? await api.job(job.id), jobs[job.id]?.state == .running { jobs[job.id] = read }
+    }
+    return jobs[job.id] ?? job
   }
 
   // MARK: Comptes

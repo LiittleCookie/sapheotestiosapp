@@ -36,6 +36,7 @@ public actor DemoServer: Wire {
   var taken: [Int: String] = [:]
   var count = 0
   var agent = DemoAgent()
+  var desk = DemoDesk()
   private var started = false
 
   public init(folder: URL, pace: Duration = .milliseconds(900), now: Date = .now) {
@@ -205,8 +206,11 @@ public actor DemoServer: Wire {
 
   func announce(_ topic: Topic, _ id: String? = nil) {
     let event = ServerEvent.changed(.init(id: id, topic: topic))
-    guard let data = try? MerjaAPI.encoder.encode(event) else { return }
-    for listener in listeners.values { listener.yield(.text(String(decoding: data, as: UTF8.self))) }
+    if let data = try? MerjaAPI.encoder.encode(event) { broadcast(data) }
+  }
+
+  func broadcast(_ event: Data) {
+    for listener in listeners.values { listener.yield(.text(String(decoding: event, as: UTF8.self))) }
   }
 
   private func finish(_ id: String, _ text: String) {
@@ -372,7 +376,7 @@ public actor DemoServer: Wire {
     func body<T: Decodable>(_ type: T.Type) throws -> T { try MerjaAPI.decode(type, from: request.body ?? Data()) }
     let path = request.path.split(separator: "/").dropFirst().map { String($0).removingPercentEncoding ?? String($0) }
     let id = path.count > 1 ? path[1] : ""
-    if let data = try features(request, path) ?? agentAnswer(request, path) { return data }
+    if let data = try features(request, path) ?? agentAnswer(request, path) ?? deskAnswer(request, path) { return data }
 
     switch (request.method, path.first ?? "", path.count) {
     case ("GET", "sessions", 1): return try answer(sessions)
@@ -381,8 +385,9 @@ public actor DemoServer: Wire {
     case ("POST", "sessions", 1): return try answer(open(body(CreateSession.self)))
     case (_, "sessions", _): return try session(request, id, Array(path.dropFirst(2)))
     case ("GET", "projects", 1):
-      guard let commit else { return try recorded("projects") }
-      var projects = try load("projects", [Project].self)
+      guard commit != nil || !desk.projects.isEmpty else { return try recorded("projects") }
+      var projects = try load("projects", [Project].self) + desk.projects
+      guard let commit else { return try answer(projects) }
       for index in projects.indices where projects[index].name == "atelier-velo" { projects[index].git = try summary(projects[index].git, commit) }
       return try answer(projects)
     case ("GET", "projects", 2):
@@ -451,7 +456,7 @@ public actor DemoServer: Wire {
       accounts.detected.removeAll { $0.configDir == folder }
       declared = accounts
       announce(.accounts)
-      return try answer(account)
+      return try answer(accounts)
     case ("PATCH", "accounts", 2):
       var accounts = try accounts()
       guard let index = accounts.accounts.firstIndex(where: { $0.id == id }) else { throw Failure("account_not_found") }
@@ -507,8 +512,11 @@ public actor DemoServer: Wire {
     case ("DELETE", nil, _):
       sessions.remove(at: index)
       chats[id] = nil
+      desk.doors[id] = nil
       announce(.sessions, id)
       return Data()
+    case ("GET", "screen", _):
+      return try answer(ScreenText(alternate: false, cols: 60, cursorVisible: true, cursorX: 0, cursorY: 0, history: 0, position: 0, rows: 32, text: doorScreen(id) ?? ""))
     case ("PATCH", nil, _):
       // `null` rend le titre automatique : ici, le nom de l'outil.
       sessions[index].name = try body(RenameSession.self).name ?? sessions[index].toolName
@@ -676,6 +684,14 @@ public actor DemoServer: Wire {
     return accounts
   }
 
+  func connect(account id: String) {
+    guard var accounts = try? accounts(), let index = accounts.accounts.firstIndex(where: { $0.id == id }) else { return }
+    accounts.accounts[index].login = .loggedIn
+    accounts.accounts[index].loginExpiresAtMs = now + 30 * 86_400_000
+    declared = accounts
+    announce(.accounts)
+  }
+
   private func usage() throws -> Usage {
     var usage = try load("usage", Usage.self)
     if var second = usage.accounts.first(where: { $0.tool == .claude }) {
@@ -722,6 +738,7 @@ public actor DemoServer: Wire {
 
   /// Ce que montrerait le terminal, à la largeur de cet écran.
   private func screen(_ id: String, _ columns: Int) -> String {
+    if let door = doorScreen(id) { return door.replacing("\n", with: "\r\n") }
     struct Screen: Decodable { var screen: Data }
     guard let chat = chats[id] else {
       return (try? load("screen-\(id)", Screen.self).screen).map { String(decoding: $0, as: UTF8.self) + " " } ?? Self.shell
@@ -763,7 +780,10 @@ public actor DemoServer: Wire {
   private func type(_ id: String, _ data: Data, _ output: AsyncStream<WireMessage>.Continuation) {
     func write(_ text: String) { output.yield(.data(TerminalFrame(kind: .output, position: 0, bytes: Data(text.utf8)).encoded)) }
     let text = String(decoding: data, as: UTF8.self)
-    if text == "\r" {
+    if text == "\r", desk.doors[id] != nil {
+      openDoor(id)
+      write("\r\nConnexion réussie\r\n")
+    } else if text == "\r" {
       let line = typed[id] ?? ""
       typed[id] = ""
       let next = chats[id] == nil ? Self.shell : Self.prompt

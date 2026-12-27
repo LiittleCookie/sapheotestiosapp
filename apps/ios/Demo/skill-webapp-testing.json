@@ -1,0 +1,27 @@
+{
+ "source": "anthropics/skills",
+ "commit": "d5dd9ec672d6ca209966682e72e3fb00e5adb68f",
+ "path": "skills/webapp-testing",
+ "name": "webapp-testing",
+ "description": "Demonstration skill. Drive a real browser to check a local web application.",
+ "tree": "1fc7f4984cb922e053cc261a004267bcd954b018",
+ "content": "---\nname: webapp-testing\ndescription: Demonstration skill. Drive a real browser to check a local web application.\nallowed-tools: Bash(python3 *)\n---\n\n# webapp-testing\n\nContenu de démonstration.\n",
+ "truncated": false,
+ "files": [
+  {
+   "path": "SKILL.md",
+   "size_bytes": 195,
+   "program": false
+  },
+  {
+   "path": "scripts/serveur.py",
+   "size_bytes": 46,
+   "program": true
+  }
+ ],
+ "warnings": [
+  "programs",
+  "skips_permission"
+ ],
+ "license": "Apache 2.0"
+}

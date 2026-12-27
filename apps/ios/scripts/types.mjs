@@ -19,6 +19,8 @@ const roots = [
   "Routine", "RoutineSettings", "SavedPrompt", "PromptSettings", "Points", "PointDetail", "Restored", "SearchResults",
   "OpenConversation", "Digest", "Issues", "IssueDetail", "StartIssue",
   "AddAccount", "RenameAccount", "SavedFile", "AgentVersions", "AgentRelease", "UpdateStatus",
+  "ScreenText", "AutoUpdate", "TrustFolders", "McpServers", "McpCheck", "McpLogin", "Skills", "Library", "BankContent", "SkillPreview", "InstallSkill",
+  "InstalledSkill", "Instructions", "InstructionContent", "CreateProject", "CreatedProject", "Roots", "Needs", "Advice",
 ];
 
 /** Noms déjà pris par Swift ou SwiftUI. */

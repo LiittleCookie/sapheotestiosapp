@@ -122,7 +122,8 @@ def clean(value):
 
 
 # Les réponses qui peuvent s'ajouter sans réenregistrer le reste.
-RECENT = ("worktrees", "routines", "prompts", "points", "point", "search", "digest", "issues", "issue")
+RECENT = ("worktrees", "routines", "prompts", "points", "point", "search", "digest", "issues", "issue",
+          "library", "bank", "skill", "mcp", "connections", "skills", "instructions", "instruction", "advice", "needs", "roots")
 
 
 def features(agent, opened, projects):
@@ -176,6 +177,37 @@ def features(agent, opened, projects):
     for repository in issues["repositories"]:
         for issue in repository["issues"]:
             save(f"issue-{issue['number']}", agent("GET", f"/v1/projects/{repository['projects'][0]}/issues/{issue['number']}"))
+
+
+def desk(agent):
+    """Skills, serveurs MCP, consignes, réglages coûteux et ce qui manque au serveur."""
+    save("roots", agent("GET", "/v1/roots"))
+    save("advice", agent("GET", "/v1/advice"))
+    # Rien ne manque à la démonstration : le vrai serveur qui l'enregistre n'a pas à s'y voir.
+    save("needs", {"missing": [], "can_run": False, "command": None})
+    source = "anthropics/skills"
+    bank = agent("GET", f"/v1/library/bank?source={source}")
+    save("bank", bank)
+    for skill in bank["skills"]:
+        name = skill["path"].split("/")[-1]
+        if name in ("frontend-design", "theme-factory", "webapp-testing"):
+            save(f"skill-{name}", agent("GET", f"/v1/library/skill?source={source}&commit={bank['commit']}&path={skill['path']}"))
+            if name == "theme-factory":
+                agent("POST", "/v1/library/install", {"source": source, "commit": bank["commit"], "path": skill["path"], "tools": ["claude"], "replace": False})
+    save("library", agent("GET", "/v1/library"))
+    save("skills", agent("GET", "/v1/config/skills"))
+    save("mcp", agent("GET", "/v1/config/mcp"))
+    (HOME / ".demo").mkdir(exist_ok=True)
+    (HOME / ".demo/mcp").write_text("agenda-atelier: npx agenda - ✔ Connected\ndocumentation: https://docs.example.com/mcp (HTTP) - ! Needs authentication\n"
+                                    "claude.ai Courrier: https://courrier.example.com/mcp - ✔ Connected\n")
+    agent("POST", "/v1/config/mcp/health")
+    save("connections", agent.until("/v1/config/mcp/health", lambda check: not check["checking"] and check["checked_at_ms"]))
+    found = agent("GET", "/v1/config/instructions")
+    for number, file in enumerate(found["files"], 1):
+        content = agent("GET", f"/v1/config/instructions/{file['id']}")
+        file["id"] = content["file"]["id"] = f"consigne-{number}"
+        save(f"instruction-{number}", content)
+    save("instructions", found)
 
 
 def merge(recorded, kept):
@@ -300,6 +332,7 @@ def main():
     save(f"screen-{ids[shell]}", {"screen": base64.b64encode(screen.encode()).decode()})
 
     features(agent, opened, projects)
+    desk(agent)
 
     # Identifiants stables : les réponses se renvoient les unes aux autres.
     stable = dict(ids) | {project["id"]: f"projet-{project['name']}" for project in projects}

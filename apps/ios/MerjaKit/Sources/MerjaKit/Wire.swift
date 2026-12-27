@@ -263,6 +263,11 @@ public struct MerjaAPI: Sendable {
   public func usage(days: Int = 30) async throws -> Usage { try await get("/v1/usage", ["days": String(days)]) }
   public func accounts() async throws -> Accounts { try await get("/v1/accounts") }
   public func add(account: AddAccount) async throws { _ = try await call("POST", "/v1/accounts", account, timeout: 30) }
+  /// Un compte neuf, à connecter ensuite. L'agent rend la liste entière : le nouveau est celui que `known` n'a pas.
+  public func create(account: AddAccount, besides known: [Account]) async throws -> Account? {
+    let all = try Self.decode(Accounts.self, from: await call("POST", "/v1/accounts", account, timeout: 30)).accounts
+    return all.first { one in !known.contains { $0.id == one.id } }
+  }
   public func rename(account id: String, to label: String) async throws {
     _ = try await call("PATCH", "/v1/accounts/\(Self.segment(id))", RenameAccount(label: label))
   }
@@ -272,9 +277,57 @@ public struct MerjaAPI: Sendable {
   public func askLimits() async throws { _ = try await call("POST", "/v1/usage/limits") }
   public func tools() async throws -> [Tool] { try await get("/v1/tools") }
   public func assistants() async throws -> [Assistant] { try await get("/v1/assistants") }
-  public func update(tool: ToolId) async throws -> Job {
-    try Self.decode(from: await call("POST", "/v1/tools/\(tool.rawValue)/update"))
+
+  // MARK: Outils et réglages du serveur
+
+  /// `closing` : fermer les sessions qui se servent de l'outil, que l'agent rouvre ensuite.
+  public func run(_ action: ToolAct, _ target: ToolTarget, closing: Bool = false) async throws -> Job {
+    let query = closing ? ["close_sessions": "true"] : [:]
+    return try Self.decode(from: await wire.send(WireRequest("POST", "\(target.path)/\(action.rawValue)", query: query, timeout: 30)))
   }
+  public func job(_ id: String) async throws -> Job { try await get("/v1/jobs/\(Self.segment(id))") }
+  public func autoUpdate() async throws -> Bool { try await (get("/v1/tools/auto-update") as AutoUpdate).enabled }
+  public func set(autoUpdate: Bool) async throws { _ = try await call("PUT", "/v1/tools/auto-update", AutoUpdate(enabled: autoUpdate)) }
+  public func trustsFolders() async throws -> Bool { try await (get("/v1/folders/trust") as TrustFolders).enabled }
+  public func set(trustsFolders: Bool) async throws { _ = try await call("PUT", "/v1/folders/trust", TrustFolders(enabled: trustsFolders)) }
+  public func needs() async throws -> Needs { try await get("/v1/needs") }
+  public func roots() async throws -> [String] { try await (get("/v1/roots") as Roots).roots }
+  public func set(roots: [String]) async throws -> [String] { try Self.decode(Roots.self, from: await call("PUT", "/v1/roots", Roots(roots: roots))).roots }
+  public func create(project: CreateProject) async throws -> CreatedProject { try Self.decode(from: await call("POST", "/v1/projects", project, timeout: 30)) }
+  public func costly() async throws -> [Finding] { try await (get("/v1/advice") as Advice).findings }
+  public func fix(_ finding: String) async throws { _ = try await call("POST", "/v1/advice/\(Self.segment(finding))/fix") }
+
+  /// Un terminal du serveur, le temps d'une connexion ou d'une commande d'administrateur.
+  public func signIn(_ door: SignIn) async throws -> Session {
+    switch door {
+    case .account(let id): try Self.decode(from: await call("POST", "/v1/accounts/\(Self.segment(id))/login", timeout: 30))
+    case .github: try Self.decode(from: await call("POST", "/v1/github/login", timeout: 30))
+    case .needs: try Self.decode(from: await call("POST", "/v1/needs/terminal", timeout: 30))
+    case .mcp(let account, let name): try Self.decode(from: await call("POST", "/v1/config/mcp/login", McpLogin(accountId: account, name: name), timeout: 30))
+    }
+  }
+  public func installGitHubTool() async throws -> Job { try Self.decode(from: await call("POST", "/v1/github/install", timeout: 30)) }
+  public func screen(_ id: String) async throws -> ScreenText { try await get("/v1/sessions/\(id)/screen", timeout: 8) }
+
+  // MARK: Skills, serveurs MCP et consignes
+
+  public func library() async throws -> Library { try await get("/v1/library") }
+  public func bank(_ source: String) async throws -> BankContent { try await get("/v1/library/bank", ["source": source], timeout: 60) }
+  public func skill(_ source: String, commit: String, path: String) async throws -> SkillPreview {
+    try await get("/v1/library/skill", ["source": source, "commit": commit, "path": path], timeout: 60)
+  }
+  public func install(_ skill: InstallSkill) async throws { _ = try await call("POST", "/v1/library/install", skill, timeout: 60) }
+  /// `force` : la retirer même si elle a été modifiée sur le serveur.
+  public func remove(skill id: String, force: Bool) async throws {
+    _ = try await wire.send(WireRequest("DELETE", "/v1/library/installed/\(Self.segment(id))", query: force ? ["force": "true"] : [:]))
+  }
+  public func skills() async throws -> Skills { try await get("/v1/config/skills") }
+  public func mcpServers() async throws -> McpServers { try await get("/v1/config/mcp") }
+  public func mcpCheck(again: Bool = false) async throws -> McpCheck {
+    again ? try Self.decode(from: await call("POST", "/v1/config/mcp/health")) : try await get("/v1/config/mcp/health")
+  }
+  public func instructions() async throws -> [InstructionFile] { try await (get("/v1/config/instructions") as Instructions).files }
+  public func instructions(_ id: String) async throws -> InstructionContent { try await get("/v1/config/instructions/\(Self.segment(id))") }
 
   // MARK: Agent du serveur
 
