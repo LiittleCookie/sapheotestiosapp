@@ -142,7 +142,9 @@ async fn an_answer_never_reaches_another_request() {
     stage.chat(&id, "prêt", |chat| chat["state"] == "ready").await;
 
     let shows = |request: &Value, command: &str| {
-        request["content"]["tool"].to_string().contains(command) && request["terminal"] == false
+        // Là où toutes les apps, anciennes comprises, montrent ce qui serait accordé.
+        let subject = request["content"]["tool"]["subject"].as_str().unwrap_or_default();
+        subject.lines().any(|line| line == command) && request["terminal"] == false
     };
     let first = stage.ask(&id, "enchaînées").await;
     assert!(shows(&first, "rm -r premier"), "{first:#}");
