@@ -61,7 +61,7 @@ nonisolated enum Island {
   /// Celles que l'app termine elle-même : leur disparition n'est pas un geste de l'utilisateur.
   private static let ours = Mutex<Set<String>>([])
 
-  private static func close(_ activity: Activity<AgentsAttributes>, _ content: ActivityContent<AgentsAttributes.ContentState>?, _ policy: ActivityUIDismissalPolicy) async {
+  @concurrent private static func close(_ activity: Activity<AgentsAttributes>, _ content: ActivityContent<AgentsAttributes.ContentState>?, _ policy: ActivityUIDismissalPolicy) async {
     let id = activity.id
     _ = ours.withLock { $0.insert(id).inserted }
     await activity.end(content, dismissalPolicy: policy)
