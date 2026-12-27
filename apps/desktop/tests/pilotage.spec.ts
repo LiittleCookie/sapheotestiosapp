@@ -33,7 +33,11 @@ test("claude tapé dans un terminal se lit aussi en conversation, et le choix es
   await byHand(page);
   // Le terminal reste l'affichage tant qu'on n'a rien choisi.
   await expect(terminal(page)).toBeChecked();
-  await expect(nav(page).getByRole("button", { name: /^Claude Code/ }).first()).toBeVisible();
+  await expect(
+    nav(page)
+      .getByRole("button", { name: /^Claude Code/ })
+      .first(),
+  ).toBeVisible();
   await shoot(page, "visiteur-terminal");
 
   // Au clavier : le bouton se prend au focus, comme à la souris.
@@ -42,7 +46,9 @@ test("claude tapé dans un terminal se lit aussi en conversation, et le choix es
   await expect(chat(page)).toBeChecked();
   await field(page).fill("Ajoute la TVA à la facture");
   await field(page).press("Enter");
-  await expect(thread(page)).toContainText("Reçu : Ajoute la TVA à la facture", { timeout: 20_000 });
+  await expect(thread(page)).toContainText("Reçu : Ajoute la TVA à la facture", {
+    timeout: 20_000,
+  });
   await shoot(page, "visiteur-chat");
 
   await terminal(page).click();

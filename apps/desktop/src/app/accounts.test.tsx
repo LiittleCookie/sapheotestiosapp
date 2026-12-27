@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -289,15 +290,18 @@ test("une copie part de la branche principale relue, si l'agent sait le faire", 
   serve([]);
   for (const known of [[], ["projects.copies.base"]]) {
     capabilities = known;
-    let launch: ReturnType<typeof useLaunch> | undefined;
+    const launch: { current?: ReturnType<typeof useLaunch> } = {};
     function Copying() {
-      launch = useLaunch("s", () => undefined);
+      const started = useLaunch("s", () => undefined);
       const can = useCan("s");
+      useEffect(() => {
+        launch.current = started;
+      });
       return <p>{can("projects.copies.base") ? "à jour" : "ancien"}</p>;
     }
     show(<Copying />);
     await screen.findByText(known.length ? "à jour" : "ancien");
-    await act(() => launch!.mutateAsync({ kind: "claude", place: "copy", copy: "tarifs" }));
+    await act(() => launch.current!.mutateAsync({ kind: "claude", place: "copy", copy: "tarifs" }));
     cleanup();
     client.clear();
   }

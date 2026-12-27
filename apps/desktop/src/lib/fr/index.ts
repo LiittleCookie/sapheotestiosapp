@@ -238,6 +238,10 @@ const failures: Record<string, { what: string; fix: string }> = {
     what: "Une question attend votre réponse",
     fix: "Répondez-y avant d’envoyer un nouveau message.",
   },
+  message_left: {
+    what: "Une demande est apparue pendant la saisie",
+    fix: "Votre message est resté dans le terminal, sans être envoyé. Ouvrez le terminal pour l’envoyer ou l’effacer.",
+  },
   route_not_found: {
     what: "L’agent de ce serveur ne sait pas encore faire cela",
     fix: "Mettez-le à jour dans les réglages, puis réessayez.",

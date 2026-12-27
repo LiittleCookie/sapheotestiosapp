@@ -191,6 +191,25 @@ describe("demandes", () => {
     return reply;
   };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 480));
+
+  test("montre en entier ce qui sera accordé, même pour un outil que Relay ne classe pas", () => {
+    show({
+      type: "approval",
+      tool: {
+        action: "other",
+        title: "Bash command · from the general-purpose agent",
+        subject: "touch a.txt\nCrée un fichier",
+        files: [],
+      },
+      choices: [{ id: "1", label: "Yes", effect: "once" }],
+    } as unknown as ChatRequest["content"]);
+    const granted = screen.getByText(/touch a\.txt/);
+    expect(granted.textContent).toBe("touch a.txt\nCrée un fichier");
+    expect(granted.closest("pre")).toBeTruthy();
+    const answer = screen.getAllByRole("button").at(-1)!;
+    expect(granted.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Bash command · from the general-purpose agent")).toBeTruthy();
+  });
   const question = (id: string, multiple: boolean) => ({
     id,
     question: `${id} ?`,

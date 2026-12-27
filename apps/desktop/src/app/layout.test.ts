@@ -126,9 +126,8 @@ describe("conversation ou terminal", () => {
     expect(talkOf(session("assistant", { assistant: "opencode" }), true)).toBeNull();
   });
 
-  it("n'attend pas le journal d'une session lancée par Relay, mais celui d'un visiteur", () => {
-    expect(talkOf(session("codex", live("codex", "pending")), true)).toBe("available");
-    expect(talkOf(session("claude", live("codex", "pending")), true)).toBe("pending");
+  it("suit l'agent quand il reconnaît qui tient le terminal", () => {
+    expect(talkOf(session("codex", live("codex", "pending")), true)).toBe("pending");
     expect(talkOf(session("codex", live("codex", "ambiguous")), true)).toBe("ambiguous");
   });
 
@@ -157,6 +156,10 @@ describe("conversation ou terminal", () => {
     const visitor = session("shell", live("claude"));
     expect(isVisitor(visitor)).toBe(true);
     expect(isVisitor(session("claude", live("claude")))).toBe(false);
+    // L'outil quitté, le même relancé à la main n'est plus celui que Relay a ouvert.
+    expect(isVisitor(session("claude", { ...live("claude"), tool_left: true }))).toBe(true);
+    expect(isVisitor(session("claude", { tool_left: true }))).toBe(false);
+    expect(isVisitor(session("shell", live("claude")))).toBe(true);
     expect(labelOf(visitor)).toBe("Claude Code");
     expect(labelOf({ ...visitor, name: "Serveur" })).toBe("Serveur");
     expect(labelOf({ ...visitor, title: "Tarifs" })).toBe("Tarifs");

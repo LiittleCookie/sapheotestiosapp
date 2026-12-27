@@ -36,9 +36,13 @@ export const toolOf = (session: Session): string | undefined =>
   session.agent?.tool ??
   (session.kind === "shell" ? undefined : (session.assistant ?? session.kind));
 
-/** Agent reconnu dans un terminal que Relay n'a pas ouvert pour lui. */
+/**
+ * Agent que Relay n'a pas lancé : dans un terminal, ou là où l'outil de la session a été quitté,
+ * fût-ce le même.
+ */
 export const isVisitor = (session: Session): boolean =>
-  session.agent != null && session.agent.tool !== (session.assistant ?? session.kind);
+  session.agent != null &&
+  (session.tool_left === true || session.agent.tool !== (session.assistant ?? session.kind));
 
 /** Nom de l'outil d'une session. */
 export const talkerName = (session: Session): string =>
@@ -55,8 +59,6 @@ export function talkOf(session: Session, assistants: boolean): Talk | null {
   const { agent, kind, assistant } = session;
   const own = chats(kind) || (kind === "assistant" && readsAssistant(assistant) && assistants);
   if (!agent) return own ? "available" : null;
-  // Une session que Relay a lancée reçoit le premier message avant que son journal existe.
-  if (agent.chat === "pending" && own && !isVisitor(session)) return "available";
   return agent.chat;
 }
 
