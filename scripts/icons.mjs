@@ -73,29 +73,36 @@ const logo = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" v
 `;
 
 /** Le logo en symbole d'iOS, pour les places où le système n'accepte que cela : centre de contrôle, écran verrouillé, onglets.
- *  Repères du modèle d'Apple : la ligne de base à 146, le haut des capitales à 76. */
+ *  Repères du modèle d'Apple, dans les trois tailles : la ligne de base, et le haut des capitales 70 plus haut. */
 const symbol = () => {
-  const [scale, left, middle] = [0.68, 260, 111];
-  const wide = 132 * scale;
-  const line = (id, at) => `<path id="${id}" d="M18,${at} l764,0" />`;
-  const margin = (id, at) => `<path id="${id}" d="M${at.toFixed(2)},56 l0,104" />`;
+  const left = 260;
+  const sizes = [
+    ["S", 146, 0.63],
+    ["M", 346, 0.8],
+    ["L", 546, 1.02],
+  ];
+  const line = (id, at) => `    <path id="${id}" d="M18,${at} l764,0" />`;
+  const margin = (id, at, base) => `    <path id="${id}" d="M${at.toFixed(2)},${base - 90} l0,104" />`;
+  const guides = sizes.flatMap(([size, base, scale]) => [
+    line(`Capline-${size}`, base - 70),
+    line(`Baseline-${size}`, base),
+    margin(`left-margin-Regular-${size}`, left - 6, base),
+    margin(`right-margin-Regular-${size}`, left + 132 * scale + 6, base),
+  ]);
+  const glyphs = sizes.map(([size, base, scale]) => {
+    const shape = moved(DROPS, ([x, y]) => [left + (x - 33.2) * scale, base - 35 + (y - 103.5) * scale]);
+    return `    <g id="Regular-${size}"><path d="${shape}" /></g>`;
+  });
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="800" height="600">
   <g id="Notes" font-family="sans-serif" font-size="13">
     <text id="template-version" x="785" y="575" text-anchor="end">Template v.3.0</text>
   </g>
   <g id="Guides" stroke="rgb(39,170,225)" stroke-width="0.5">
-    ${line("Capline-S", 76)}
-    ${line("Baseline-S", 146)}
-    ${line("Capline-M", 276)}
-    ${line("Baseline-M", 346)}
-    ${line("Capline-L", 476)}
-    ${line("Baseline-L", 546)}
-    ${margin("left-margin-Regular-S", left - 6)}
-    ${margin("right-margin-Regular-S", left + wide + 6)}
+${guides.join("\n")}
   </g>
   <g id="Symbols">
-    <g id="Regular-S"><path d="${moved(DROPS, ([x, y]) => [left + (x - 33.2) * scale, middle + (y - 103.5) * scale])}" /></g>
+${glyphs.join("\n")}
   </g>
 </svg>
 `;
