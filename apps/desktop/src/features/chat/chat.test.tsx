@@ -206,7 +206,7 @@ describe("demandes", () => {
               type: "approval",
               tool: { action: "other", subject: "rm -r essai", files: [] },
               choices: [{ id: "1", label: "Yes", effect: "once" }],
-            },
+            } as unknown as ChatRequest["content"],
           }}
           tool="Claude Code"
           position={undefined}
