@@ -108,8 +108,11 @@ bans_back() {
   fi
 }
 forward_policy() { "$1" -S FORWARD 2>/dev/null | awk '$1 == "-P" { print $3 }'; }
-ssh_file=$etc/ssh/sshd_config.d/00-merja.conf
-ban_file=$etc/fail2ban/jail.d/merja.local
+# Un serveur protégé quand Merja s'appelait Relay garde ses fichiers : deux jeux de réglages se gêneraient.
+ours() { if [ -e "$2" ]; then echo "$2"; else echo "$1"; fi; }
+ssh_file=$(ours "$etc/ssh/sshd_config.d/00-merja.conf" "$etc/ssh/sshd_config.d/00-relay.conf")
+ban_file=$(ours "$etc/fail2ban/jail.d/merja.local" "$etc/fail2ban/jail.d/relay.local")
+updates_file=$(ours "$etc/apt/apt.conf.d/60merja-upgrades" "$etc/apt/apt.conf.d/60relay-upgrades")
 boot_file=$etc/systemd/system/$unit-boot.service
 firewall_files="$etc/default/ufw $etc/ufw/ufw.conf $etc/ufw/user.rules $etc/ufw/user6.rules"
 COMMON
@@ -196,7 +199,7 @@ bans_present() {
   systemctl is-active --quiet crowdsec.service && return 0
   systemctl is-active --quiet sshguard.service && return 0
   for file in "$etc/fail2ban/jail.local" "$etc"/fail2ban/jail.d/*; do
-    case $file in */merja.local | */defaults-debian.conf) continue ;; esac
+    case $file in "$ban_file" | */defaults-debian.conf) continue ;; esac
     grep -qs '^\[sshd\]' "$file" && return 0
   done
   return 1
@@ -229,7 +232,7 @@ fi
 if wants updates; then
   say "Mises à jour de sécurité automatiques"
   # Lu après les vôtres, qui restent en place.
-  cat > "$etc/apt/apt.conf.d/60merja-upgrades" <<'UPDATES'
+  cat > "$updates_file" <<'UPDATES'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 UPDATES

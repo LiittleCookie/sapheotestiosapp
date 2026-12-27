@@ -57,7 +57,10 @@ fn text(path: &str) -> Option<String> {
 pub async fn read() -> Security {
     let (units, updates, admin) = tokio::join!(services(), updates(), needs::is_admin());
     let supported = installed("apt-get") && system("/run/systemd/system").is_dir();
-    let keys_only = system("/etc/ssh/sshd_config.d/00-merja.conf").exists();
+    // Un serveur protégé sous l'ancien nom garde ses fichiers : voir `apply.sh`.
+    let keys_only = ["merja", "relay"]
+        .iter()
+        .any(|name| system(&format!("/etc/ssh/sshd_config.d/00-{name}.conf")).exists());
     Security {
         ssh: if keys_only { on("Merja") } else { Guard::default() },
         firewall: firewall(&Ufw::read(), &units),

@@ -521,6 +521,13 @@ async fn removing_a_copy_never_loses_work() {
     assert_eq!(copies::remove(&path, &copy).await.unwrap(), None);
     assert!(!has("essai"));
 
+    // Créée quand Merja s'appelait Relay, elle part aussi.
+    let copy = add("relay-1").await;
+    git(&path, &["config", "--unset", "branch.relay-1.merjacopy"]);
+    git(&path, &["config", "branch.relay-1.relaycopy", "true"]);
+    assert_eq!(copies::remove(&path, &copy).await.unwrap(), None);
+    assert!(!has("relay-1"));
+
     // Une branche de l'utilisateur reste, même fusionnée.
     let copy = add("ancienne").await;
     assert_eq!(copies::remove(&path, &copy).await.unwrap().as_deref(), Some("ancienne"));

@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use tokio::net::UnixStream;
 
 use crate::error::{ApiError, ApiResult};
+use crate::legacy;
 use crate::paths::Paths;
 use crate::run;
 use crate::service::Service;
@@ -147,6 +148,9 @@ pub fn store(paths: &Paths, binary: &[u8], digest: &str) -> std::io::Result<Path
     let folder = paths.versions().join(&digest[..12]);
     create_private_dir(&folder)?;
     write_executable(&folder.join(BINARY), binary)?;
+    if legacy::installed(paths) {
+        legacy::alias(&folder)?;
+    }
     Ok(folder)
 }
 

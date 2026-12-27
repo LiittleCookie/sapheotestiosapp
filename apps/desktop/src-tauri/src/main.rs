@@ -13,6 +13,7 @@ use merja_client::appearance::Appearance;
 use merja_client::core::{Core, Host};
 use merja_client::failure::{Failure, Outcome};
 use merja_client::install::Agents;
+use merja_client::legacy::{self, Inherited};
 use merja_client::panel::{Listeners, MAIN, PANEL};
 use merja_client::pulse::Pulse;
 use merja_client::web::Web;
@@ -136,10 +137,17 @@ fn core(
     pulses: watch::Sender<Pulse>,
 ) -> Result<Arc<Core>, Box<dyn std::error::Error>> {
     let window = app.clone();
+    let data = app.path().app_data_dir()?;
+    if let Err(error) = legacy::adopt(&data) {
+        tracing::warn!(%error, "the settings of the former app could not be read");
+    }
     let host = Host {
-        data: app.path().app_data_dir()?,
+        data,
         agents: Agents(app.path().resource_dir()?.join("agent")),
-        secrets: Arc::new(keychain::Keychain(app.config().identifier.clone())),
+        secrets: Arc::new(Inherited {
+            current: Arc::new(keychain::Keychain(app.config().identifier.clone())),
+            former: Arc::new(keychain::Keychain(legacy::IDENTIFIER.to_owned())),
+        }),
         device: device_name(),
         web: Web::Live,
         emit: Arc::new(move |event| listener.send(&event)),

@@ -161,7 +161,9 @@ pub async fn undo(ssh: &Ssh) -> Outcome<()> {
 
 /// Retire l'agent et la clé dédiée. Les projets et les CLI restent.
 pub async fn uninstall(ssh: &Ssh) -> Outcome<()> {
-    let command = "~/.local/bin/merja-agent uninstall --force";
+    // Un agent jamais mis à jour depuis le changement de nom n'a que l'ancien.
+    let command = "b=~/.local/bin/merja-agent; [ -x $b ] || b=~/.local/bin/relay-agent; \
+        $b uninstall --force";
     checked(ssh.run(command, &[], COMMAND_LIMIT).await?, "uninstall_failed").map(drop)
 }
 
@@ -188,9 +190,12 @@ cp -p -- "$f" "$t" && sed "/$mark\$/d" "$f" > "$t" && mv -f -- "$t" "$f"
 
 /// Retire une clé dédiée, reconnue à son commentaire.
 pub async fn withdraw(ssh: &Ssh, server_id: &str) -> Outcome<()> {
-    let mark = quote(&format!(" {}{server_id}", crate::keys::COMMENT));
-    let script = format!("mark={mark}{WITHDRAW}");
-    checked(ssh.run(&script, &[], COMMAND_LIMIT).await?, "key_not_removed").map(drop)
+    for comment in [crate::keys::COMMENT, crate::keys::OLD_COMMENT] {
+        let mark = quote(&format!(" {comment}{server_id}"));
+        let script = format!("mark={mark}{WITHDRAW}");
+        checked(ssh.run(&script, &[], COMMAND_LIMIT).await?, "key_not_removed")?;
+    }
+    Ok(())
 }
 
 fn checked(output: crate::ssh::Output, code: &'static str) -> Outcome<String> {

@@ -19,6 +19,7 @@ pub mod images;
 pub mod install;
 pub mod jobs;
 pub mod launch;
+pub mod legacy;
 pub mod library;
 pub mod live;
 pub mod needs;

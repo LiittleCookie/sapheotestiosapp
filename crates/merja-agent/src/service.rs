@@ -6,14 +6,31 @@ use std::time::Duration;
 use merja_protocol::system::ServiceMode;
 use tokio::process::Command;
 
+use crate::legacy;
 use crate::paths::Paths;
 use crate::run::{self, RunError};
 use crate::tmux::server::Tmux;
 use crate::util::write_atomic;
 
-pub const AGENT_UNIT: &str = "merja-agent.service";
-pub const TMUX_UNIT: &str = "merja-tmux.service";
 const LIMIT: Duration = Duration::from_secs(30);
+
+/// Noms des deux unités.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Units {
+    pub agent: &'static str,
+    pub tmux: &'static str,
+}
+
+/// Un serveur installé sous l'ancien nom garde ses unités jusqu'à sa désinstallation : remplacer celle
+/// de tmux fermerait tous les terminaux en cours.
+#[must_use]
+pub fn units(paths: &Paths) -> Units {
+    if paths.units().join(legacy::AGENT_UNIT).exists() {
+        Units { agent: legacy::AGENT_UNIT, tmux: legacy::TMUX_UNIT }
+    } else {
+        Units { agent: "merja-agent.service", tmux: "merja-tmux.service" }
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct Service {
@@ -77,12 +94,19 @@ fn quote(argument: &str) -> String {
 }
 
 fn agent_unit(paths: &Paths) -> String {
+    let Units { agent, tmux } = units(paths);
+    // Un retour à la version précédente ne change que l'ancien lien.
+    let binary = if agent == legacy::AGENT_UNIT {
+        paths.binary().with_file_name(legacy::BINARY)
+    } else {
+        paths.binary()
+    };
     format!(
         "\
 [Unit]
 Description=Merja agent
-Wants={TMUX_UNIT}
-After={TMUX_UNIT}
+Wants={tmux}
+After={tmux}
 StartLimitIntervalSec=60
 StartLimitBurst=10
 
@@ -94,7 +118,7 @@ RestartSec=1
 [Install]
 WantedBy=default.target
 ",
-        quote(&paths.binary().to_string_lossy())
+        quote(&binary.to_string_lossy())
     )
 }
 
@@ -128,10 +152,11 @@ impl Service {
 
     /// Écrit les unités si elles ont changé. Rend `true` si systemd a dû les relire.
     pub async fn write_units(&self, tmux: Option<&Tmux>) -> Result<bool, String> {
-        let mut units = vec![(AGENT_UNIT, agent_unit(&self.paths))];
+        let names = units(&self.paths);
+        let mut units = vec![(names.agent, agent_unit(&self.paths))];
         if let Some(tmux) = tmux {
             let program = tmux.program().ok_or("tmux path is unknown")?;
-            units.push((TMUX_UNIT, tmux_unit(tmux, &program)));
+            units.push((names.tmux, tmux_unit(tmux, &program)));
             tmux.write_config().map_err(|error| error.to_string())?;
         }
         let mut changed = false;
@@ -150,14 +175,15 @@ impl Service {
     }
 
     pub async fn enable(&self, tmux: bool) -> Result<(), String> {
+        let names = units(&self.paths);
         let units: &[&str] =
-            if tmux { &["enable", AGENT_UNIT, TMUX_UNIT] } else { &["enable", AGENT_UNIT] };
+            if tmux { &["enable", names.agent, names.tmux] } else { &["enable", names.agent] };
         systemctl(units).await.map(drop)
     }
 
     pub async fn start_tmux(&self, tmux: &Tmux) -> Result<(), String> {
         if self.mode == ServiceMode::Systemd {
-            return systemctl(&["start", TMUX_UNIT]).await.map(drop);
+            return systemctl(&["start", units(&self.paths).tmux]).await.map(drop);
         }
         tmux.start_detached().await.map_err(|error: RunError| error.to_string())
     }
@@ -166,8 +192,9 @@ impl Service {
     pub async fn restart_agent(&self, running: Option<u32>) -> Result<(), String> {
         if self.mode == ServiceMode::Systemd {
             // Une version qui plante en boucle épuise les essais de systemd : le compteur repart.
-            let _ = systemctl(&["reset-failed", AGENT_UNIT]).await;
-            return systemctl(&["restart", AGENT_UNIT]).await.map(drop);
+            let unit = units(&self.paths).agent;
+            let _ = systemctl(&["reset-failed", unit]).await;
+            return systemctl(&["restart", unit]).await.map(drop);
         }
         if let Some(pid) = running {
             stop_process(pid).await;
@@ -218,9 +245,10 @@ impl Service {
     }
 
     pub async fn remove_units(&self) -> Vec<PathBuf> {
-        let _ = systemctl(&["disable", "--now", AGENT_UNIT, TMUX_UNIT]).await;
+        let Units { agent, tmux } = units(&self.paths);
+        let _ = systemctl(&["disable", "--now", agent, tmux]).await;
         let mut removed = Vec::new();
-        for name in [AGENT_UNIT, TMUX_UNIT] {
+        for name in [agent, tmux] {
             let path = self.paths.units().join(name);
             if std::fs::remove_file(&path).is_ok() {
                 removed.push(path);
@@ -232,7 +260,7 @@ impl Service {
             }
         }
         let _ = systemctl(&["daemon-reload"]).await;
-        let _ = systemctl(&["reset-failed", AGENT_UNIT, TMUX_UNIT]).await;
+        let _ = systemctl(&["reset-failed", agent, tmux]).await;
         removed
     }
 }
@@ -271,5 +299,17 @@ mod tests {
         assert_eq!(quote(r#"/home/a b/100%/$x/"q"\"#), r#""/home/a b/100%%/$$x/\"q\"\\""#);
         let unit = agent_unit(&Paths::at("/home/jean dupont"));
         assert!(unit.contains("ExecStart=\"/home/jean dupont/.local/bin/merja-agent\" run\n"));
+    }
+
+    #[test]
+    fn units_of_an_older_installation_keep_their_names() {
+        let home = tempfile::tempdir().unwrap();
+        let paths = Paths::at(home.path());
+        assert_eq!(units(&paths).tmux, "merja-tmux.service");
+        write_atomic(&paths.units().join(legacy::AGENT_UNIT), b"").unwrap();
+        assert_eq!(units(&paths).tmux, "relay-tmux.service");
+        let unit = agent_unit(&paths);
+        assert!(unit.contains("/.local/bin/relay-agent\" run\n"), "{unit}");
+        assert!(unit.contains("After=relay-tmux.service\n"), "{unit}");
     }
 }

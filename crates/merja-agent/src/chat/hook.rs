@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::paths::Paths;
-use crate::usage::SESSION_VARIABLE;
+use crate::usage::current_session;
 use crate::util::random_hex;
 
 pub const ROUTE: &str = "/admin/hook";
@@ -40,7 +40,7 @@ pub fn run() {
     if std::io::stdin().take(MAX_INPUT as u64).read_to_end(&mut input).is_err() {
         return;
     }
-    let Ok(session) = std::env::var(SESSION_VARIABLE) else { return };
+    let Some(session) = current_session() else { return };
     let Ok(paths) = Paths::from_env() else { return };
     let Ok(input) = serde_json::from_slice::<Value>(&input) else { return };
     let waits = input["hook_event_name"] == PERMISSION;

@@ -10,6 +10,7 @@ pub mod forward;
 pub mod glyph;
 pub mod install;
 pub mod keys;
+pub mod legacy;
 pub mod link;
 pub mod network;
 pub mod offers;

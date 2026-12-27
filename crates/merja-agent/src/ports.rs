@@ -24,7 +24,7 @@ const ANSWER_LIMIT: Duration = Duration::from_millis(1500);
 const TRIES: u8 = 8;
 const HEAD_LIMIT: u64 = 8 * 1024;
 /// Outils qui écoutent pour eux-mêmes, jamais pour montrer une page.
-const OWN: [&str; 4] = ["claude", "codex", "merja-agent", "tmux"];
+const OWN: [&str; 5] = ["claude", "codex", "merja-agent", crate::legacy::BINARY, "tmux"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Answer {

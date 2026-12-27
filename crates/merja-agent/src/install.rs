@@ -9,9 +9,10 @@ use serde::Serialize;
 use crate::app::VERSION;
 use crate::auth::Devices;
 use crate::config::Config;
+use crate::legacy;
 use crate::paths::Paths;
 use crate::run;
-use crate::service::{self, AGENT_UNIT, Service, TMUX_UNIT};
+use crate::service::{self, Service, Units};
 use crate::tls;
 use crate::tmux::server::Tmux;
 use crate::update::{activate, admin_state, store};
@@ -66,17 +67,15 @@ pub async fn plan(paths: &Paths, systemd: bool) -> Vec<Step> {
     ];
     match mode(systemd).await {
         ServiceMode::Systemd => {
+            let Units { agent, tmux } = service::units(paths);
             let units = show(paths.units());
             steps.extend([
-                Step { id: "units", action: format!("write {units}/{AGENT_UNIT}") },
-                Step { id: "units", action: format!("write {units}/{TMUX_UNIT}") },
+                Step { id: "units", action: format!("write {units}/{agent}") },
+                Step { id: "units", action: format!("write {units}/{tmux}") },
                 Step { id: "reload", action: "systemctl --user daemon-reload".into() },
-                Step {
-                    id: "enable",
-                    action: format!("systemctl --user enable {AGENT_UNIT} {TMUX_UNIT}"),
-                },
+                Step { id: "enable", action: format!("systemctl --user enable {agent} {tmux}") },
                 Step { id: "linger", action: "loginctl enable-linger".into() },
-                Step { id: "start", action: format!("systemctl --user restart {AGENT_UNIT}") },
+                Step { id: "start", action: format!("systemctl --user restart {agent}") },
             ]);
         }
         ServiceMode::Detached => steps.extend([
@@ -91,6 +90,7 @@ pub async fn plan(paths: &Paths, systemd: bool) -> Vec<Step> {
 
 pub async fn install(paths: &Paths, device: &str, systemd: bool) -> Result<Installed, String> {
     let text = |error: std::io::Error| error.to_string();
+    legacy::migrate(paths).map_err(text)?;
     let mut warnings = Vec::new();
     for directory in [paths.config(), paths.state(), paths.versions()] {
         create_private_dir(&directory).map_err(text)?;
@@ -201,7 +201,9 @@ async fn edit_crontab(binary: Option<&Path>) -> bool {
 }
 
 fn crontab(current: &str, binary: Option<&Path>) -> String {
-    let kept = current.lines().filter(|line| !line.ends_with(CRON_MARK));
+    let kept = current
+        .lines()
+        .filter(|line| ![CRON_MARK, legacy::CRON_MARK].iter().any(|mark| line.ends_with(mark)));
     let mut lines: Vec<String> = kept.map(str::to_owned).collect();
     if let Some(binary) = binary {
         // `%` a un sens particulier dans une crontab, et l'apostrophe dans le shell.
@@ -220,7 +222,9 @@ pub async fn uninstall(paths: &Paths, force: bool, keep_keys: bool) -> Result<Ve
     }
     let mut removed = Vec::new();
     let tmux = Tmux::locate(paths).await;
-    if service::systemd_available().await && paths.units().join(AGENT_UNIT).exists() {
+    if service::systemd_available().await
+        && paths.units().join(service::units(paths).agent).exists()
+    {
         let service = Service::new(ServiceMode::Systemd, paths.clone());
         removed.extend(service.remove_units().await);
     }
@@ -240,6 +244,7 @@ pub async fn uninstall(paths: &Paths, force: bool, keep_keys: bool) -> Result<Ve
     if std::fs::remove_file(paths.binary()).is_ok() {
         removed.push(paths.binary());
     }
+    removed.extend(legacy::remove_links(paths));
     // En dernier : un fichier de clés illisible n'empêche pas d'effacer le reste.
     let keys = paths.home.join(".ssh/authorized_keys");
     if !keep_keys && remove_keys(&keys).map_err(|error| error.to_string())? {
@@ -257,7 +262,8 @@ fn remove_keys(path: &Path) -> std::io::Result<bool> {
     let ours = |line: &&[u8]| {
         let line = String::from_utf8_lossy(line);
         let comment = line.split_whitespace().next_back().unwrap_or_default();
-        !line.trim_start().starts_with('#') && comment.starts_with(KEY_COMMENT)
+        !line.trim_start().starts_with('#')
+            && [KEY_COMMENT, legacy::KEY_COMMENT].iter().any(|mark| comment.starts_with(mark))
     };
     let lines = || current.split_inclusive(|byte| *byte == b'\n');
     if !lines().any(|line| ours(&line)) {
@@ -281,6 +287,9 @@ mod tests {
         assert_eq!(crontab(&once, Some(binary)), once);
         assert_eq!(crontab(&once, None), mine);
         assert_eq!(crontab("", None), "");
+        let older =
+            format!("{mine}@reboot '/home/jean/relay-agent' run --detached # relay-agent\n");
+        assert_eq!(crontab(&older, Some(binary)), once);
     }
 
     #[test]
@@ -290,9 +299,11 @@ mod tests {
         assert!(!remove_keys(&path).unwrap());
         let others =
             "ssh-ed25519 AAAA moi@mac\n# merja-app:commentaire\ncommand=\"x\" ssh-rsa BBBB";
-        std::fs::write(&path, format!("ssh-ed25519 CCCC merja-app:abc\n{others}")).unwrap();
-        assert!(remove_keys(&path).unwrap());
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), others);
+        for mark in ["merja-app", "relay-app"] {
+            std::fs::write(&path, format!("ssh-ed25519 CCCC {mark}:abc\n{others}")).unwrap();
+            assert!(remove_keys(&path).unwrap());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), others);
+        }
         assert!(!remove_keys(&path).unwrap());
     }
 }

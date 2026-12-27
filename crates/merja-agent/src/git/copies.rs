@@ -10,6 +10,7 @@ use std::time::Duration;
 use super::exec::{Repo, failure};
 use super::{in_main_worktree, open, top};
 use crate::error::{ApiError, ApiResult};
+use crate::legacy;
 
 /// Sortir tous les fichiers d'un gros dépôt prend du temps.
 const LIMIT: Duration = Duration::from_secs(120);
@@ -98,7 +99,7 @@ pub async fn add(folder: &Path, name: Option<&str>, home: &Path) -> ApiResult<Co
         return Err(refused(&output.stderr));
     }
     if created {
-        repo.succeeds(&["config", &mark(&branch), "true"]).await;
+        repo.succeeds(&["config", &mark(&branch, MARK), "true"]).await;
     }
     let top = top.canonicalize().map_err(failed)?;
     let inside = folder.strip_prefix(source).ok().filter(|inside| top.join(inside).is_dir());
@@ -143,7 +144,10 @@ pub async fn remove(project: &Path, copy: &Path) -> ApiResult<Option<String>> {
         return Err(refused(&output.stderr));
     }
     let Some(branch) = tree.branch else { return Ok(None) };
-    let ours = repo.succeeds(&["config", "--get", &mark(&branch)]).await;
+    let mut ours = false;
+    for name in [MARK, legacy::BRANCH_MARK] {
+        ours = ours || repo.succeeds(&["config", "--get", &mark(&branch, name)]).await;
+    }
     // `-d` refuse de lui-même une branche dont les commits ne sont pas ailleurs.
     let gone = ours && repo.succeeds(&["branch", "-q", "-d", &branch]).await;
     Ok((!gone).then_some(branch))
@@ -163,8 +167,8 @@ pub async fn ahead(top: &Path, branch: &str) -> Option<u32> {
     String::from_utf8_lossy(&count).trim().parse().ok()
 }
 
-fn mark(branch: &str) -> String {
-    format!("branch.{branch}.{MARK}")
+fn mark(branch: &str, name: &str) -> String {
+    format!("branch.{branch}.{name}")
 }
 
 fn text(path: &Path) -> ApiResult<&str> {

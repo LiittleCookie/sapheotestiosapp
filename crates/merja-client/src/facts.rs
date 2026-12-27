@@ -25,7 +25,7 @@ id -nG 2>/dev/null | tr ' ' '\n' | grep -qxE 'sudo|wheel|admin' && v sudo yes
 if command -v tailscale >/dev/null 2>&1; then
   v tailscale yes; v tailscale_ips "$(tailscale ip 2>/dev/null | tr '\n' ' ')"
 fi
-[ -x "$HOME/.local/bin/merja-agent" ] && v agent yes
+for name in merja relay; do [ -x "$HOME/.local/bin/$name-agent" ] && v agent yes; done
 v end yes
 "#;
 

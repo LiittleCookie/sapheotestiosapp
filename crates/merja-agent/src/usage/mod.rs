@@ -38,7 +38,8 @@ pub use moves::Move;
 pub(crate) use projects::{known, locate};
 pub(crate) use scan::{journals, next_line};
 pub use statusline::{
-    SESSION_VARIABLE, forget_link, linked_conversation, record_statusline, run_statusline,
+    SESSION_VARIABLE, current_session, forget_link, linked_conversation, record_statusline,
+    run_statusline,
 };
 
 const INDEX_VERSION: u32 = 3;

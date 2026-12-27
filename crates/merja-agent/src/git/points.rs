@@ -16,6 +16,7 @@ use super::exec::{Repo, failure};
 use super::parse;
 use super::review::{COMPARE, MAX_BYTES, MAX_LINES, MAX_TOTAL, keep};
 use crate::error::{ApiError, ApiResult};
+use crate::legacy;
 use crate::run::Output;
 use crate::util::{create_private_dir, random_hex};
 
@@ -423,12 +424,14 @@ pub async fn prune(common: &Path, session: &str, keep: &HashSet<String>) -> ApiR
         return Ok(());
     }
     let repo = Repo::open(common).await?;
-    let prefix = format!("{REFS}/{session}/");
-    let names = repo.read(&["for-each-ref", "--format=%(refname)", &prefix]).await?;
-    for name in String::from_utf8_lossy(&names).lines() {
-        let id = name.strip_prefix(&prefix).unwrap_or_default();
-        if !keep.contains(id) {
-            repo.read(&["update-ref", "-d", name]).await?;
+    for space in [REFS, legacy::REFS] {
+        let prefix = format!("{space}/{session}/");
+        let names = repo.read(&["for-each-ref", "--format=%(refname)", &prefix]).await?;
+        for name in String::from_utf8_lossy(&names).lines() {
+            let id = name.strip_prefix(&prefix).unwrap_or_default();
+            if !keep.contains(id) {
+                repo.read(&["update-ref", "-d", name]).await?;
+            }
         }
     }
     Ok(())

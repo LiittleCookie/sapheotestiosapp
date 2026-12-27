@@ -10,7 +10,7 @@ use merja_agent::paths::Paths;
 use merja_agent::service::Service;
 use merja_agent::update::{self, SelfCheck};
 use merja_agent::util::create_private_dir;
-use merja_agent::{http, install, launch, pair, serve, team, tls, usage};
+use merja_agent::{http, install, launch, legacy, pair, serve, team, tls, usage};
 use merja_protocol::system::{ServiceMode, UpdatePhase};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio_rustls::TlsAcceptor;
@@ -197,6 +197,7 @@ fn service_mode(detached: bool) -> ServiceMode {
 }
 
 async fn run(paths: Paths, detached: bool) -> std::io::Result<()> {
+    legacy::migrate(&paths)?;
     create_private_dir(&paths.state())?;
     create_private_dir(&paths.config())?;
     let identity = tls::identity(&paths)?;
