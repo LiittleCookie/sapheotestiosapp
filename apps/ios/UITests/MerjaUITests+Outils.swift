@@ -31,7 +31,7 @@ extension MerjaUITests {
     shoot("42 connexion d’un compte")
     // La connexion se termine dans le navigateur ; la démonstration attend Entrée.
     app.buttons["Plus de touches"].tap()
-    app.buttons["Fermer ou ouvrir le clavier"].tap()
+    tap({ app.buttons["Fermer ou ouvrir le clavier"].tap() }, "le clavier s'ouvre") { app.keyboards.firstMatch.exists }
     settle()
     app.typeText("\n")
     expect(find("Connexion réussie"), "la connexion aboutit", within: 20)
