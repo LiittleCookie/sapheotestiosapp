@@ -65,6 +65,9 @@ struct Line {
     running: bool,
     #[serde(default)]
     limit: Option<Limit>,
+    /// Outil lancé hors de Relay à qui ces demandes s'adressent. `None` : celui de la session.
+    #[serde(default)]
+    owner: Option<(u32, u64)>,
     /// Dernière décision de l'utilisateur ou dernier envoi : un arrêt plus ancien ne compte plus.
     #[serde(default)]
     touched_ms: i64,
@@ -193,6 +196,25 @@ impl Line {
         }
         let alone = self.watch.helped_ms.is_none_or(|since| now - since >= HELPED_MS);
         facts.state == ChatState::Ready && alone
+    }
+
+    /// Écrites pour un outil, les demandes ne partent pas vers celui qui a pris sa place. Faux si elles
+    /// doivent attendre.
+    fn addressed(&mut self, owner: Option<(u32, u64)>, now: i64) -> bool {
+        if self.owner == owner {
+            return true;
+        }
+        if self.owner.is_none() {
+            // L'outil de la session reviendra peut-être : elles l'attendent.
+            self.watch.hold = (!self.items.is_empty()).then_some(QueueHold::Closed);
+        } else {
+            // Lui ne reviendra pas : à l'utilisateur de dire si elles valent pour le suivant.
+            self.owner = owner;
+            self.stop(now);
+            self.watch.hold = self.paused.then_some(QueueHold::Paused);
+        }
+        self.watch.idle_ms = None;
+        false
     }
 
     /// Ce qui retient la suite, limite mise à part.
@@ -332,8 +354,10 @@ impl Lines {
         let announced = line.queue() != before.queue();
         // Sous le verrou : une annonce en retard sur la suivante resterait affichée.
         sessions.set_queue(id, line.count(), line.watch.hold);
-        let flags =
-            |line: &Line| (line.paused, line.failed, line.sending, line.running, line.touched_ms);
+        let flags = |line: &Line| {
+            let own = (line.touched_ms, line.owner);
+            (line.paused, line.failed, line.sending, line.running, own)
+        };
         let changed = line.items != before.items
             || flags(line) != flags(&before)
             || line.limit != before.limit;
@@ -364,7 +388,13 @@ impl Lines {
                 "this session has no conversation",
             ));
         }
-        self.push(app, id, message)
+        self.push(app, id, message, false)
+    }
+
+    /// Message à envoyer avant tout autre, dès que l'outil le permet.
+    pub fn first(&self, app: &App, id: &str, text: String) -> ApiResult<Queue> {
+        let message = AddToQueue { text, images: Vec::new(), files: Vec::new(), resume: false };
+        self.push(app, id, message, true)
     }
 
     /// Demande donnée à l'ouverture. Un outil sans journal n'a droit qu'à celle-là : rien ne dit
@@ -374,10 +404,11 @@ impl Lines {
             app,
             id,
             AddToQueue { text, images: Vec::new(), files: Vec::new(), resume: false },
+            false,
         )
     }
 
-    fn push(&self, app: &App, id: &str, message: AddToQueue) -> ApiResult<Queue> {
+    fn push(&self, app: &App, id: &str, message: AddToQueue, first: bool) -> ApiResult<Queue> {
         images::find(&self.paths, id, &message.images)?;
         let joined = !message.images.is_empty() || !message.files.is_empty();
         let alone = joined && message.text.trim().is_empty();
@@ -388,25 +419,23 @@ impl Lines {
         }
         let item = random_hex(8).map_err(|error| ApiError::internal("no random numbers", error))?;
         let now = now_ms();
+        let owner = app.sessions.watched(id).and_then(|info| info.process);
         self.change(&app.sessions, id, |line| {
             if line.items.len() >= MAX_ITEMS {
                 return Err(ApiError::conflict("queue_full", "too many messages are waiting"));
             }
             if line.items.is_empty() {
-                line.touched_ms = now;
+                (line.touched_ms, line.owner) = (now, owner);
             }
             if message.resume {
                 line.resume(Some(text), now);
             } else {
                 let (images, files) = (message.images, message.files);
-                line.items.push(QueuedMessage {
-                    id: item,
-                    at_ms: now,
-                    text,
-                    images,
-                    files,
-                    resume: false,
-                });
+                let item =
+                    QueuedMessage { id: item, at_ms: now, text, images, files, resume: false };
+                // Celle qui est en train de partir reste la première.
+                let place = if first { usize::from(line.sending) } else { line.items.len() };
+                line.items.insert(place.min(line.items.len()), item);
             }
             Ok(line.queue())
         })
@@ -510,15 +539,25 @@ async fn beat(app: &App, id: &str) {
         before: None,
     });
     let Some(position) = position else { return };
-    let tool = app.sessions.watched(id).and_then(|info| info.tool);
-    if tool.is_some_and(|tool| !tool.has_journal()) {
+    let info = app.sessions.watched(id);
+    let owner = info.as_ref().and_then(|info| info.process);
+    if info.and_then(|info| info.tool).is_some_and(|tool| !tool.has_journal()) {
         return open_with(app, id).await;
     }
-    let Ok(chat) = app.chats.read(id, &position).await else {
-        if app.sessions.get(id).is_err() {
-            queue.forget(id);
+    let chat = match app.chats.read(id, &position).await {
+        Ok(chat) => chat,
+        Err(error) => {
+            if app.sessions.get(id).is_err() {
+                queue.forget(id);
+            } else if error.code == "chat_unavailable" {
+                // L'agent lancé à la main est parti.
+                let _ = queue.change(&app.sessions, id, |line| {
+                    line.watch.hold = (!line.items.is_empty()).then_some(QueueHold::Closed);
+                    Ok(())
+                });
+            }
+            return;
         }
-        return;
     };
     let Ok(session) = app.sessions.get(id) else { return queue.forget(id) };
     let facts = Facts::read(&chat, session.limited, session.account_id.clone());
@@ -528,6 +567,9 @@ async fn beat(app: &App, id: &str) {
 
     let next = queue.change(&app.sessions, id, |line| {
         (line.watch.epoch, line.watch.since) = (Some(chat.epoch), Some(chat.revision));
+        if !line.addressed(owner, now_ms()) {
+            return Ok(None);
+        }
         let mut ready = line.step(&facts, now_ms());
         if let (Some(limit), Some(at)) = (&mut line.limit, renewal) {
             limit.until_ms = at + RENEWED_MS;

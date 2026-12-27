@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Claude Code lancé à la main : aucun hook, seulement ce qu'il note de lui-même et ce qu'il affiche.
 // Écrans et fichiers relevés sur les versions 2.1.220 et 2.1.358. Selon le message : « autorisation »,
+// « enchaînées » (deux demandes d'un sous-agent), « départ » (quitte pendant la réponse),
 // « questions », « tardive » (la question n'arrive au journal qu'après la réponse), « avertissement »
 // (menu que Relay ne connaît pas), « travail » (jusqu'à Échap), sinon « Reçu : … ».
 "use strict";
@@ -56,6 +57,32 @@ async function approval() {
   write("assistant", [{ type: "text", text: `Touche ${pressed}` }]);
 }
 
+// Un sous-agent demande deux commandes de suite : le journal principal n'a que son appel, et l'attente
+// ne change pas entre les deux.
+async function chained() {
+  const call = use("Task", { description: "Chercher des fichiers", prompt: "Cherche" });
+  write("assistant", [call]);
+  status("waiting", "permission prompt");
+  const pressed = [];
+  for (const command of ["rm -r premier", "rm -r second"]) {
+    show([RULE, " Bash command", "", `   ${command}`, "   Fait le ménage", "", " Do you want to proceed?", " ❯ 1. Yes", "   2. No", "", " Esc to cancel"]);
+    pressed.push(await key());
+  }
+  status("busy");
+  result(call.id, "fini");
+  write("assistant", [{ type: "text", text: `Touches ${pressed.join(" puis ")}` }]);
+}
+
+// L'outil s'arrête dès que la réponse libre est choisie.
+async function leaving() {
+  const asked = [{ question: "Quel nom ?", header: "Nom", multiSelect: false, options: [{ label: "Velo", description: "" }] }];
+  write("assistant", [use("AskUserQuestion", { questions: asked })]);
+  status("waiting", "input needed");
+  show([RULE, " ☐ Nom", "", "Quel nom ?", "", "❯ 1. Velo", "  2. Type something", "", "Enter to select"]);
+  await key();
+  quit();
+}
+
 async function questions(late) {
   const asked = [
     { question: "Quelle taille ?", header: "Taille", multiSelect: false, options: [{ label: "Petite", description: "Moins chère" }, { label: "Grande", description: "Plus chère" }] },
@@ -103,6 +130,8 @@ async function answer(line) {
   write("user", line);
   status("busy");
   if (line === "autorisation") await approval();
+  else if (line === "enchaînées") await chained();
+  else if (line === "départ") await leaving();
   else if (line === "questions") await questions(false);
   else if (line === "tardive") await questions(true);
   else if (line === "avertissement") {

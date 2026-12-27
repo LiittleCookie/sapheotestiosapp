@@ -42,12 +42,16 @@ impl Asked {
         Self { tool: tool.to_owned(), input: input.clone(), suggestions: Vec::new() }
     }
 
-    /// Ce qu'un dialogue cite de cet appel.
-    pub fn clue(&self) -> Option<&str> {
+    /// Ce dialogue est-il celui de cet appel ?
+    pub fn cited(&self, dialog: &Dialog) -> bool {
         let text = |key: &str| self.input[key].as_str().filter(|text| !text.is_empty());
         let path = text("file_path").or_else(|| text("notebook_path")).or_else(|| text("path"));
         let name = path.and_then(|path| Path::new(path).file_name()?.to_str());
-        text("command").or(name).or_else(|| text("url")).or_else(|| text("query"))
+        if let Some(command) = text("command") {
+            return dialog.runs(command);
+        }
+        let clue = name.or_else(|| text("url")).or_else(|| text("query"));
+        clue.is_some_and(|clue| dialog.cites(clue))
     }
 
     /// Demande à montrer avec les seuls choix que l'écran propose.

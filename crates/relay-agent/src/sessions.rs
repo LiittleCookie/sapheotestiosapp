@@ -256,6 +256,8 @@ pub struct Watched {
     /// Lancé hors de Relay : ni hook, ni relais. Son état vient de ses propres fichiers, et tout ce
     /// qu'on lui dit passe par le terminal.
     pub visitor: bool,
+    /// Processus de l'outil lancé hors de Relay, avec l'heure de son départ.
+    pub process: Option<(u32, u64)>,
     pub doing: Doing,
     pub journal: Option<PathBuf>,
     pub cwd: PathBuf,
@@ -563,8 +565,11 @@ impl Sessions {
     ) {
         let taken: Vec<String> = {
             let state = self.lock();
-            let own =
-                state.entries.values().filter(|entry| entry.record.kind == SessionKind::Codex);
+            // Quitté, il a rendu sa conversation : elle peut être reprise à la main au même endroit.
+            let own = state
+                .entries
+                .values()
+                .filter(|entry| entry.record.kind == SessionKind::Codex && !entry.record.quit);
             own.filter_map(|entry| entry.record.conversation_id.clone()).collect()
         };
         let visitors: std::collections::HashSet<&String> = {
@@ -686,6 +691,7 @@ impl Sessions {
             return Some(Watched {
                 tool: Some(present.tool),
                 visitor: true,
+                process: Some((present.pid, present.start)),
                 doing: present.doing.clone(),
                 journal: present.journal.clone(),
                 cwd: present.cwd.clone(),
@@ -703,6 +709,7 @@ impl Sessions {
         Some(Watched {
             tool: record.tool(),
             visitor: false,
+            process: None,
             doing: own.map(|present| present.doing.clone()).unwrap_or_default(),
             journal: own.and_then(|present| present.journal.clone()),
             cwd: record.cwd.clone(),

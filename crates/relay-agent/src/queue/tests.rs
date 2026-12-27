@@ -194,3 +194,22 @@ fn a_message_cut_short_by_a_restart_is_not_sent_twice() {
     assert_eq!(wait(&mut found, &idle(), START, 60), None);
     assert_eq!((found.items.len(), found.watch.hold), (2, Some(QueueHold::Failed)));
 }
+
+#[test]
+fn messages_are_not_handed_to_the_tool_that_took_the_place() {
+    // Écrites pour l'outil de la session, elles l'attendent.
+    let mut own = line(&["1"]);
+    assert!(own.addressed(None, START));
+    assert!(!own.addressed(Some((7, 1)), START));
+    assert_eq!((own.watch.hold, own.paused), (Some(QueueHold::Closed), false));
+    assert!(own.addressed(None, START));
+
+    // Écrites pour un outil lancé à la main : au suivant, l'utilisateur décide.
+    let mut visitor = Line { owner: Some((7, 1)), ..line(&["1"]) };
+    assert!(visitor.addressed(Some((7, 1)), START));
+    // Un numéro de processus peut resservir.
+    assert!(!visitor.addressed(Some((7, 2)), START));
+    assert_eq!((visitor.watch.hold, visitor.paused), (Some(QueueHold::Paused), true));
+    assert!(visitor.addressed(Some((7, 2)), START));
+    assert_eq!(wait(&mut visitor, &idle(), START, 60), None);
+}

@@ -4,10 +4,10 @@
 //! l'écran la montre. Relay la lit, la présente dans le chat et répond au clavier, après avoir vérifié
 //! que l'écran montre toujours la même chose.
 
-use std::path::Path;
 use std::time::Duration;
 
 use relay_protocol::chat::{ApprovalChoice, ChatReply, ChatRequest, ChoiceEffect, RequestContent};
+use relay_protocol::sessions::ChatAccess;
 use relay_protocol::system::Topic;
 
 use super::dialog::{self, Dialog};
@@ -90,10 +90,9 @@ fn question(screen: &str) -> Option<Opening> {
     }
     let dialog = dialog::menu(screen)?;
     let low = |text: &str| text.to_lowercase();
-    let about = dialog
-        .heading
-        .iter()
-        .any(|line| low(line).contains("do you trust") || low(line).contains("trust this folder"));
+    // En début de ligne : une commande à autoriser peut citer ces mots.
+    let known = ["do you trust", "trust this folder", "quick safety check"];
+    let about = dialog.heading.iter().any(|line| known.iter().any(|q| low(line).starts_with(q)));
     let find = |words: &[&str]| {
         let mut choices = dialog.choices.iter();
         choices.find(|one| words.iter().any(|word| low(&one.label).starts_with(word)))
@@ -111,12 +110,12 @@ fn question(screen: &str) -> Option<Opening> {
 }
 
 /// La question ne vient qu'au démarrage, avant que l'outil ait dit quoi que ce soit.
-/// `worked` : il a déjà répondu depuis qu'il tourne.
+/// `worked` : il a déjà répondu depuis qu'il tourne, ou plusieurs conversations sont possibles.
 fn opening(info: &Watched, worked: bool) -> bool {
     let silent = match info.tool {
         // Un Claude lancé hors de Relay a son fichier dès que le dossier est approuvé.
         Some(Tool::Claude) if !info.visitor => !info.started,
-        Some(Tool::Claude | Tool::Codex) => info.conversation_id.is_none(),
+        Some(Tool::Claude | Tool::Codex) => info.conversation_id.is_none() && !worked,
         Some(Tool::Assistant(VIBE)) => info.journal.is_none(),
         // Gemini ouvre son journal avant même de demander la connexion.
         Some(Tool::Assistant(GEMINI)) => !worked,
@@ -158,6 +157,8 @@ impl Inner {
             let watch = lock(&self.watches).get(&session.id).cloned();
             let worked = watch
                 .is_some_and(|watch| lock(&watch).outside.as_ref().is_some_and(|view| view.worked));
+            let unsure = session.agent.as_ref().is_some_and(|a| a.chat == ChatAccess::Ambiguous);
+            let worked = worked || unsure;
             let asked = match info.as_ref().filter(|info| opening(info, worked)) {
                 Some(_) => self.capture(&session.id).await.and_then(|screen| question(&screen)),
                 None => None,
@@ -183,9 +184,8 @@ impl Inner {
                 continue;
             }
             let known = known.is_some_and(|known| !known.terminal);
-            // Un outil lancé à la main a pu l'être ailleurs que dans le dossier de la session.
-            let chosen = !info.visitor || info.cwd == Path::new(&session.cwd);
-            let trusted = chosen && self.config.get().trust_folders;
+            // Le réglage vaut pour les dossiers ouverts depuis Relay, pas pour un outil lancé à la main.
+            let trusted = !info.visitor && self.config.get().trust_folders;
             if trusted && self.approve(&session.id).await.is_ok() {
                 self.set_folder(&session.id, None);
             } else if !known {
@@ -351,6 +351,10 @@ mod tests {
             "WARNING: running in Bypass Permissions mode\n❯ 1. No, exit\n  2. Yes, I accept";
         assert!(matches!(question(warning), Some(Opening::Other(_))));
         assert_eq!(question("Étapes :\n1. lire\n2. écrire"), None);
+        // Une commande à autoriser qui cite la question n'est pas la question.
+        let command = "Allow this command?\n$ echo do you trust this folder; rm -r x\n\
+                       › 1. Yes, proceed (y)\n  2. No (esc)";
+        assert!(matches!(question(command), Some(Opening::Other(_))));
     }
 
     #[test]

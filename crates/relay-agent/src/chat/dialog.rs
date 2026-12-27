@@ -5,9 +5,12 @@
 
 use relay_protocol::chat::{ApprovalChoice, ChatQuestion, ChoiceEffect, QuestionOption};
 
+use crate::util::sha256_hex;
+
 /// Un dialogue est en bas de l'écran : plus haut, c'est une liste citée par la conversation.
 const BELOW: usize = 8;
-const HEADING: usize = 12;
+/// Au-delà, le début de la demande manque peut-être.
+const HEADING: usize = 60;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choice {
@@ -25,7 +28,13 @@ pub struct Choice {
 pub struct Dialog {
     /// Ce qui est écrit au-dessus des choix.
     pub heading: Vec<String>,
+    /// Son cadre se voit au-dessus : rien de ce qui est demandé n'est sorti de l'écran.
+    pub whole: bool,
     pub choices: Vec<Choice>,
+}
+
+fn squeeze(text: &str) -> String {
+    text.split_whitespace().collect()
 }
 
 fn bare(line: &str) -> &str {
@@ -75,6 +84,36 @@ pub fn menu(screen: &str) -> Option<Dialog> {
     find(screen, usize::MAX).filter(|dialog| dialog.choices.iter().any(|one| one.chosen))
 }
 
+/// Le bas de l'écran attend un choix : ce qu'on y taperait serait pris pour une réponse. La conversation
+/// peut citer ces mots, seul le pied compte.
+#[must_use]
+pub fn waits(screen: &str) -> bool {
+    const FEET: [&str; 9] = [
+        "esc to cancel",
+        "esc to close",
+        "esc to decline",
+        "esc to exit",
+        "enter to confirm",
+        "esc reject",
+        "esc cancel",
+        "enter select",
+        "enter to select",
+    ];
+    let lines = screen.lines().filter(|line| !line.trim().is_empty());
+    let foot = lines.rev().take(3).collect::<Vec<_>>().join("\n").to_lowercase();
+    FEET.iter().any(|words| foot.contains(words))
+}
+
+/// Une confirmation sans numéros, posée par un outil que Relay ne connaît pas.
+#[must_use]
+pub fn confirms(screen: &str) -> bool {
+    const ASKS: [&str; 7] =
+        ["(y)es", "y/n", "yes/no", "[yes]", "enter to continue", "press any key", "arrow keys"];
+    let lines = screen.lines().filter(|line| !line.trim().is_empty());
+    let foot = lines.rev().take(3).collect::<Vec<_>>().join("\n").to_lowercase();
+    waits(screen) || ASKS.iter().any(|words| foot.contains(words))
+}
+
 fn find(screen: &str, below: usize) -> Option<Dialog> {
     let lines: Vec<&str> = screen.lines().map(bare).filter(|line| !line.is_empty()).collect();
     let found: Vec<(usize, Choice)> =
@@ -96,10 +135,11 @@ fn find(screen: &str, below: usize) -> Option<Dialog> {
     if choices.len() < 2 || lines.len() - 1 - last > below {
         return None;
     }
-    let above = lines[..found[first].0].iter().rev().take_while(|line| !is_rule(line));
-    let mut heading: Vec<String> = above.take(HEADING).map(|line| (*line).to_owned()).collect();
-    heading.reverse();
-    Some(Dialog { heading, choices })
+    let above = &lines[..found[first].0];
+    let frame = above.iter().rposition(|line| is_rule(line));
+    let start = frame.map_or(0, |at| at + 1).max(above.len().saturating_sub(HEADING));
+    let heading = above[start..].iter().map(|line| (*line).to_owned()).collect();
+    Some(Dialog { heading, whole: frame.is_some_and(|at| at + 1 == start), choices })
 }
 
 /// Ce qu'un choix accorde, et sur quoi. `None` : une option que l'app ne sait pas nommer.
@@ -217,20 +257,63 @@ impl Dialog {
         })
     }
 
-    /// L'écran parle-t-il de cet appel ? `clue` : sa commande, son fichier, son adresse.
+    /// L'écran nomme-t-il ce fichier, cette adresse, cette recherche ? Un nom court doit être seul :
+    /// `ls` n'est pas dans `tools.sh`.
     #[must_use]
     pub fn cites(&self, clue: &str) -> bool {
-        let squeeze = |text: &str| -> String { text.split_whitespace().collect() };
-        let clue: String =
-            squeeze(clue.lines().next().unwrap_or_default()).chars().take(40).collect();
-        !clue.is_empty() && squeeze(&self.heading.join(" ")).contains(&clue)
+        const SHORT: usize = 24;
+        let clue = clue.lines().next().unwrap_or_default();
+        if clue.chars().count() >= SHORT {
+            // L'écran coupe les longues lignes n'importe où.
+            let start: String = squeeze(clue).chars().take(40).collect();
+            return squeeze(&self.heading.join(" ")).contains(&start);
+        }
+        let single = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let (clue, shown) = (single(clue), single(&self.heading.join(" ")));
+        let part = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-');
+        !clue.is_empty()
+            && shown.match_indices(&clue).any(|(at, found)| {
+                let before = shown[..at].chars().next_back();
+                let mut after = shown[at + found.len()..].chars();
+                let goes_on = match after.next() {
+                    // Fin de phrase, ou suite du nom.
+                    Some('.') => after.next().is_some_and(part),
+                    Some(c) => part(c) || c == '/',
+                    None => false,
+                };
+                !goes_on && !before.is_some_and(|c| part(c) || c == '.')
+            })
+    }
+
+    /// L'écran montre-t-il cette commande, et elle seule ? Elle occupe ses propres lignes : `ls` n'est
+    /// pas `ls -la`.
+    #[must_use]
+    pub fn runs(&self, command: &str) -> bool {
+        let wanted = squeeze(command.lines().next().unwrap_or_default());
+        let lines: Vec<String> = self.heading.iter().map(|line| squeeze(line)).collect();
+        !wanted.is_empty()
+            && (0..lines.len()).any(|first| {
+                let mut read = String::new();
+                lines[first..].iter().any(|line| {
+                    read.push_str(line);
+                    read == wanted
+                })
+            })
+    }
+
+    /// Ce qui distingue ce dialogue d'un autre, affiché pendant la même attente.
+    #[must_use]
+    pub fn mark(&self) -> String {
+        let labels: Vec<&str> = self.choices.iter().map(|one| one.label.as_str()).collect();
+        let mut mark = sha256_hex(format!("{:?}{labels:?}", self.heading).as_bytes());
+        mark.truncate(8);
+        mark
     }
 
     /// Cette question est-elle celle affichée ? L'écran la coupe à sa largeur : seul l'ordre des mots
     /// compte.
     #[must_use]
     pub fn asks(&self, question: &ChatQuestion) -> bool {
-        let squeeze = |text: &str| -> String { text.split_whitespace().collect() };
         let shown = squeeze(&self.heading.join(" "));
         let asked = squeeze(&question.question);
         !asked.is_empty()
@@ -392,8 +475,32 @@ Enter to select · Tab/Arrow keys to navigate · Esc to cancel";
     #[test]
     fn a_call_is_matched_with_what_the_screen_shows() {
         let dialog = read(CLAUDE).unwrap();
-        assert!(dialog.cites("touch essai.txt"));
-        assert!(!dialog.cites("rm essai.txt") && !dialog.cites(""));
+        assert!(dialog.runs("touch essai.txt") && dialog.runs("touch essai.txt\nls"));
+        // Une commande plus courte, plus longue ou voisine n'est pas celle qui attend.
+        for other in ["touch", "touch essai.txt.bak", "rm essai.txt", ""] {
+            assert!(!dialog.runs(other), "{other}");
+        }
+        assert!(dialog.cites("essai.txt"));
+        for other in ["essai", "sai.txt", "https://exemple.fr/une/autre/page", ""] {
+            assert!(!dialog.cites(other), "{other}");
+        }
+        let wrapped = CLAUDE.replace("touch essai.txt", "cp un-long-chemin/a.txt\n   autre/b.txt");
+        assert!(read(&wrapped).unwrap().runs("cp un-long-chemin/a.txt autre/b.txt"));
+        assert_ne!(read(&wrapped).unwrap().mark(), dialog.mark());
+    }
+
+    #[test]
+    fn what_is_typed_must_not_answer_a_dialog() {
+        assert!(waits(CLAUDE) && waits(VIBE));
+        let codex = "  Allow Codex to run `touch a`?\n› 1. Yes, proceed (y)\n  2. No (esc)\n\n  \
+                     Press enter to confirm or esc to cancel";
+        assert!(waits(codex));
+        for idle in ["› \n  ? for shortcuts", "✻ En cours… (esc to interrupt)\n❯ \n  auto mode"]
+        {
+            assert!(!waits(idle) && !confirms(idle), "{idle}");
+        }
+        assert!(confirms("Add .aider* to .gitignore (recommended)? (Y)es/(N)o [Yes]:"));
+        assert!(!confirms("Tapez votre demande\n> \nenter to send"));
     }
 
     #[test]

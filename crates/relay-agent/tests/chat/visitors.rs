@@ -130,6 +130,81 @@ async fn a_claude_typed_in_a_terminal_is_driven_from_the_conversation() {
     assert!(!stage.paths.home.join("atelier-velo/INJECTE").exists());
 }
 
+/// Une réponse ne vaut que pour ce qui a été montré : ni pour l'appel du journal qui n'a rien à voir, ni
+/// pour la demande qui a pris la place de la première.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_never_reaches_another_request() {
+    let mut stage = stage();
+    stage.start().await;
+    let id = shell(&stage).await;
+    line(&stage, &id, "~/.local/bin/claude").await;
+    session(&stage, &id, "reconnu", |one| conversation(one).is_string()).await;
+    stage.chat(&id, "prêt", |chat| chat["state"] == "ready").await;
+
+    let shows = |request: &Value, command: &str| {
+        request["content"]["tool"].to_string().contains(command) && request["terminal"] == false
+    };
+    let first = stage.ask(&id, "enchaînées").await;
+    assert!(shows(&first, "rm -r premier"), "{first:#}");
+    assert!(!first.to_string().contains("Chercher des fichiers"), "{first:#}");
+    // Réglée au terminal, elle laisse la place à une autre, dans la même attente.
+    stage.keys(&id, "1");
+    let deny = json!({ "type": "choice", "id": "deny", "message": "utilise plutôt trash" });
+    let (status, body) = stage.reply(&id, &first, deny.clone()).await;
+    assert_eq!((status, &body["error"]["code"]), (StatusCode::CONFLICT, &json!("request_closed")));
+    let second = |chat: &Value| requests(chat).iter().any(|one| shows(one, "rm -r second"));
+    let chat = stage.chat(&id, "seconde demande", second).await;
+    let last = requests(&chat)[0].clone();
+    assert_ne!(first["id"], last["id"]);
+    assert_eq!(stage.reply(&id, &last, deny.clone()).await.0, StatusCode::NO_CONTENT);
+    stage.chat(&id, "refusée", |chat| says(chat, "Touches 1 puis 2")).await;
+    stage.chat(&id, "message", |chat| says(chat, "Reçu : utilise plutôt trash")).await;
+
+    // Le message d'un refus attend que la demande suivante soit réglée, au lieu de l'accorder.
+    stage.idle(&id).await;
+    let first = stage.ask(&id, "enchaînées").await;
+    assert_eq!(stage.reply(&id, &first, deny).await.0, StatusCode::NO_CONTENT);
+    let chat = stage.chat(&id, "seconde demande", second).await;
+    let queued = session(&stage, &id, "à la suite", |one| one["queued"] == 1).await;
+    assert_eq!(queued["waiting"], true);
+    let last = requests(&chat)[0].clone();
+    let allow = json!({ "type": "choice", "id": "allow" });
+    assert_eq!(stage.reply(&id, &last, allow).await.0, StatusCode::NO_CONTENT);
+    stage.chat(&id, "accordée", |chat| says(chat, "Touches 2 puis 1")).await;
+    session(&stage, &id, "partie", |one| one["queued"] == 0).await;
+}
+
+/// L'outil parti pendant la réponse, le shell ne doit pas l'exécuter. Et ce qui attendait le premier
+/// outil n'est pas pour celui qui prend sa place.
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_meant_for_a_tool_reaches_what_follows_it() {
+    let mut stage = stage();
+    stage.start().await;
+    let id = shell(&stage).await;
+    line(&stage, &id, "~/.local/bin/claude").await;
+    session(&stage, &id, "reconnu", |one| conversation(one).is_string()).await;
+    stage.chat(&id, "prêt", |chat| chat["state"] == "ready").await;
+    let asked = stage.ask(&id, "départ").await;
+    let path = format!("/v1/sessions/{id}/queue");
+    let (status, body) =
+        stage.call(Method::POST, &path, Some(json!({ "text": "touch INJECTE" }))).await;
+    assert!(status.is_success(), "{body}");
+    let answers = json!({ "type": "answers", "answers": { "q0": ["touch INJECTE"] } });
+    let (status, body) = stage.reply(&id, &asked, answers).await;
+    assert_eq!((status, &body["error"]["code"]), (StatusCode::CONFLICT, &json!("request_closed")));
+    session(&stage, &id, "quitté", |one| one["queue_hold"] == "closed").await;
+
+    line(&stage, &id, "~/.local/bin/claude autre").await;
+    session(&stage, &id, "relancé", |one| conversation(one).is_string()).await;
+    stage.chat(&id, "autre", |chat| says(chat, "Reçu : autre")).await;
+    let held = session(&stage, &id, "retenue", |one| one["queue_hold"] == "paused").await;
+    assert_eq!(held["queued"], 1);
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let chat = stage.idle(&id).await;
+    assert!(!says(&chat, "INJECTE"), "{chat:#}");
+    assert!(!stage.paths.home.join("atelier-velo/INJECTE").exists());
+}
+
 /// La question n'est pas encore au journal : elle est lue à l'écran, une par une.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_question_missing_from_the_journal_is_read_on_screen() {
@@ -209,6 +284,21 @@ async fn a_tool_without_hooks_opens_with_its_request() {
     assert_eq!(stage.reply(&id, &asked, reply).await.0, StatusCode::NO_CONTENT);
     stage.chat(&id, "permise", |chat| says(chat, "Touche 2")).await;
 
+    // Un menu dont le journal ne dit rien prendrait le message pour un choix.
+    stage.idle(&id).await;
+    assert_eq!(stage.send(&id, "menu").await.0, StatusCode::ACCEPTED);
+    let start = Instant::now();
+    let shown = format!("/v1/sessions/{id}/screen");
+    while !stage.call(Method::GET, &shown, None).await.1.to_string().contains("Choose a model") {
+        assert!(start.elapsed() < Duration::from_secs(10));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    stage.idle(&id).await;
+    let (status, body) = stage.send(&id, "2").await;
+    assert_eq!((status, &body["error"]["code"]), (StatusCode::CONFLICT, &json!("request_pending")));
+    stage.keys(&id, "1");
+    stage.chat(&id, "choisi", |chat| says(chat, "Choix \"1\"")).await;
+
     // Quitté, il ne reste que le shell. Rouvert, il reprend la conversation et son mode.
     stage.idle(&id).await;
     stage.keys(&id, "C-c");
@@ -235,15 +325,23 @@ async fn a_tool_without_a_journal_gets_its_first_request() {
     let mut stage = stage();
     stage.program(
         "crush",
-        "#!/bin/sh\nstty -echo\nprintf 'Chargement'; sleep 1\nprintf '\\033[?2004h> '\n\
+        "#!/bin/sh\nstty -echo\nprintf 'Chargement'; sleep 1\n\
+         printf '\\033[?2004hOublier .crush ? (Y)es/(N)o [Yes]: '; read -r rep; echo \"$rep\" > \"$HOME/recu\"\n\
+         printf '\\033[2J\\033[H> '\n\
          while read -r line; do echo \"$line\" >> \"$HOME/recu\"; done\n",
     );
     stage.start().await;
     let body = json!({ "kind": "assistant", "assistant": "crush", "prompt": "fais ceci" });
     let id = open(&stage, body).await["id"].as_str().unwrap().to_owned();
+    // Une question de démarrage la prendrait pour une réponse.
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    session(&stage, &id, "retenue", |one| one["queued"] == 1).await;
+    assert!(!stage.paths.home.join("recu").exists());
+    line(&stage, &id, "n").await;
     session(&stage, &id, "partie", |one| one["queued"] == 0).await;
     tokio::time::sleep(Duration::from_secs(2)).await;
     let received = std::fs::read_to_string(stage.paths.home.join("recu")).unwrap();
+    assert!(received.starts_with("n\n"), "{received:?}");
     assert_eq!(received.matches("fais ceci").count(), 1, "{received:?}");
     let path = format!("/v1/sessions/{id}/chat");
     assert_eq!(stage.call(Method::GET, &path, None).await.0, StatusCode::NOT_FOUND);
