@@ -286,6 +286,42 @@ const failures: Record<string, { what: string; fix: string }> = {
     what: "Cette copie contient des commits qui ne sont sur aucune branche",
     fix: "Créez une branche à cet endroit, puis réessayez.",
   },
+  copy_has_processes: {
+    what: "Des programmes tournent encore dans cette copie",
+    fix: "Arrêtez-les, puis réessayez.",
+  },
+  branch_exists: {
+    what: "Une branche porte déjà ce nom",
+    fix: "Choisissez un autre nom pour la copie.",
+  },
+  folder_exists: {
+    what: "Un dossier porte déjà ce nom",
+    fix: "Choisissez un autre nom pour la copie.",
+  },
+  base_not_found: {
+    what: "La branche de départ est introuvable",
+    fix: "Vérifiez son nom ou choisissez-en une autre.",
+  },
+  invalid_base: {
+    what: "Ce nom de branche de départ ne convient pas",
+    fix: "Indiquez une branche, par exemple main ou origin/main.",
+  },
+  fetch_failed: {
+    what: "Le dépôt distant n’a pas pu être lu",
+    fix: "Rien n’a été créé. Vérifiez la connexion et vos identifiants Git sur le serveur.",
+  },
+  invalid_color: {
+    what: "Cette couleur ne convient pas",
+    fix: "Elle s’écrit #rrggbb.",
+  },
+  invalid_label: {
+    what: "Ce nom ou cette note est trop long",
+    fix: "80 caractères au plus pour le nom, 2 000 pour la note.",
+  },
+  labels_unreadable: {
+    what: "Les noms et les couleurs ne peuvent pas être enregistrés",
+    fix: "Le fichier projects.json du serveur est illisible. Réparez-le, puis réessayez.",
+  },
   changes_moved: {
     what: "Les fichiers ont changé depuis votre lecture",
     fix: "Rien n’a été enregistré. Relisez-les, puis réessayez.",
