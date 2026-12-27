@@ -10,7 +10,6 @@ use std::time::Duration;
 
 use relay_protocol::chat::{Chat, ChatContent, ChatState, NoticeKind, ToolState};
 use relay_protocol::queue::{AddToQueue, Queue, QueueHold, QueuedMessage};
-use relay_protocol::sessions::SessionKind;
 use relay_protocol::system::Topic;
 use relay_protocol::usage::RateLimit;
 use serde::{Deserialize, Serialize};
@@ -21,6 +20,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::events::Events;
 use crate::images;
 use crate::paths::Paths;
+use crate::present::Tool;
 use crate::sessions::Sessions;
 use crate::team;
 use crate::util::{create_private_dir, now_ms, random_hex, read_json, write_json};
@@ -348,13 +348,24 @@ impl Lines {
     }
 
     pub fn add(&self, app: &App, id: &str, message: AddToQueue) -> ApiResult<Queue> {
-        let session = app.sessions.get(id)?;
-        if !matches!(session.kind, SessionKind::Claude | SessionKind::Codex) {
+        app.sessions.get(id)?;
+        let tool = app.sessions.watched(id).and_then(|info| info.tool);
+        if !tool.is_some_and(Tool::has_journal) {
             return Err(ApiError::not_found(
                 "chat_unavailable",
                 "this session has no conversation",
             ));
         }
+        self.push(app, id, message)
+    }
+
+    /// Demande donnée à l'ouverture. Un outil sans journal n'a droit qu'à celle-là : rien ne dit
+    /// ensuite quand il a fini.
+    pub fn open(&self, app: &App, id: &str, text: String) -> ApiResult<Queue> {
+        self.push(app, id, AddToQueue { text, images: Vec::new(), resume: false })
+    }
+
+    fn push(&self, app: &App, id: &str, message: AddToQueue) -> ApiResult<Queue> {
         images::find(&self.paths, id, &message.images)?;
         let alone = !message.images.is_empty() && message.text.trim().is_empty();
         let text = if alone { String::new() } else { pasteable(&message.text)? };
@@ -477,6 +488,10 @@ async fn beat(app: &App, id: &str) {
         before: None,
     });
     let Some(position) = position else { return };
+    let tool = app.sessions.watched(id).and_then(|info| info.tool);
+    if tool.is_some_and(|tool| !tool.has_journal()) {
+        return open_with(app, id).await;
+    }
     let Ok(chat) = app.chats.read(id, &position).await else {
         if app.sessions.get(id).is_err() {
             queue.forget(id);
@@ -502,6 +517,36 @@ async fn beat(app: &App, id: &str) {
     if let Ok(Some((item, limited))) = next {
         deliver(app, id, item, limited).await;
     }
+}
+
+/// Première demande d'un outil dont Relay ne lit pas la conversation : elle part dès qu'il a l'air
+/// prêt.
+async fn open_with(app: &App, id: &str) {
+    let next = app.queue.change(&app.sessions, id, |line| {
+        let first = line.items.first().filter(|_| !line.paused).cloned();
+        line.sending = first.is_some();
+        Ok(first)
+    });
+    let Ok(Some(item)) = next else { return };
+    let sent = app.chats.open_with(id, &item.text).await;
+    let _ = app.queue.change(&app.sessions, id, |line| {
+        line.sending = false;
+        line.watch.hold = None;
+        match sent {
+            Ok(true) => line.items.retain(|one| one.id != item.id),
+            // Un menu de démarrage, une connexion : la demande attend.
+            Ok(false) => {}
+            Err(error) if matches!(error.code, "session_interrupted" | "tool_closed") => {
+                line.watch.hold = Some(QueueHold::Closed);
+            }
+            Err(error) => {
+                tracing::warn!(code = error.code, session = id, "first request not sent");
+                (line.paused, line.failed) = (true, true);
+                line.watch.hold = Some(QueueHold::Failed);
+            }
+        }
+        Ok(())
+    });
 }
 
 async fn deliver(app: &App, id: &str, item: QueuedMessage, limited: bool) {

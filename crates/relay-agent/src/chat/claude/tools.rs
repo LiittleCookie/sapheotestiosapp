@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::util::cut;
 
-const OUTPUT_LIMIT: usize = 8 * 1024;
+pub const OUTPUT_LIMIT: usize = 8 * 1024;
 const PATCH_LINES: usize = 400;
 /// Au-delà, les deux textes sont montrés comme retirés puis ajoutés, sans les comparer.
 const COMPARE_LIMIT: usize = 1_000_000;
@@ -37,8 +37,12 @@ pub fn relative(path: &str, cwd: &Path) -> String {
 
 /// Appel en cours, avant tout résultat.
 pub fn call(name: &str, input: &Value, cwd: &Path) -> ChatTool {
+    call_as(name, action(name), input, cwd)
+}
+
+/// Comme [`call`], pour un outil dont les noms d'appels sont autres.
+pub fn call_as(name: &str, action: ToolAction, input: &Value, cwd: &Path) -> ChatTool {
     let text = |key: &str| input[key].as_str().filter(|text| !text.is_empty());
-    let action = action(name);
     let file = || text("file_path").or_else(|| text("notebook_path")).or_else(|| text("path"));
     let subject = match action {
         ToolAction::Command => text("command").map(str::to_owned),

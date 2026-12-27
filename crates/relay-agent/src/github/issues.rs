@@ -162,15 +162,10 @@ impl Store {
         let failed = |error| ApiError::internal("no random numbers", error);
         let message = prompt(&ticket, note, &random_hex(16).map_err(failed)?);
         let request = CreateSession {
-            kind: wanted.kind,
-            assistant: None,
-            name: None,
             cwd: Some(folder.to_string_lossy().into_owned()),
             copy: Some(NewCopy { name: Some(copy_name(number, &ticket.issue.title)) }),
-            team: false,
             account_id: wanted.account_id,
-            cols: None,
-            rows: None,
+            ..CreateSession::new(wanted.kind)
         };
         let (session, copy) = app.open_session(request, None).await?;
         assigned.insert(key, session.id.clone());

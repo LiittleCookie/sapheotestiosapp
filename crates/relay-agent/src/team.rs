@@ -350,15 +350,13 @@ impl<'a> Team<'a> {
             return Err(refuse(format!("Un agent « {name} » existe déjà dans l'équipe.")));
         }
         let request = CreateSession {
-            kind,
-            assistant: None,
             copy: Some(NewCopy { name: Some(name.clone()) }),
             name: Some(name.clone()),
             cwd: Some(self.lead.cwd.clone()),
-            team: false,
             account_id: self.lead.account_id.clone().filter(|_| kind == self.lead.kind),
             cols: Some(self.lead.cols),
             rows: Some(self.lead.rows),
+            ..CreateSession::new(kind)
         };
         let left = match git::top(Path::new(&self.lead.cwd)) {
             Some(top) => git::copies::unsaved(top).await.unwrap_or(0),

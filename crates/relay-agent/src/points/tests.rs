@@ -110,8 +110,15 @@ impl Desk {
         let saved = serde_json::json!({ "server": null, "sessions": records });
         write_json(&paths.state().join("sessions.json"), &saved).unwrap();
         let service = Service::new(ServiceMode::Detached, paths.clone());
-        let sessions =
-            Sessions::start(paths.clone(), None, service, Events::default()).await.unwrap();
+        let sessions = Sessions::start(
+            paths.clone(),
+            None,
+            service,
+            Arc::new(crate::config::Config::load(&paths).unwrap()),
+            Events::default(),
+        )
+        .await
+        .unwrap();
         Arc::new(Store::new(paths.clone(), sessions))
     }
 

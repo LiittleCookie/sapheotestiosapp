@@ -6,7 +6,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use relay_protocol::queue::QueueHold;
-use relay_protocol::sessions::{CreateSession, Session, SessionAgent, SessionKind, SessionState};
+use relay_protocol::sessions::{
+    ChatAccess, CreateSession, LiveAgent, PermissionMode, ScreenText, Session, SessionAgent,
+    SessionKind, SessionState, SetSize, WaitingKind,
+};
 use relay_protocol::system::Topic;
 use relay_protocol::tools::ToolId;
 use serde::{Deserialize, Serialize};
@@ -17,17 +20,23 @@ use crate::assistants;
 use crate::auth::clean_name;
 use crate::chat::claude::transcript;
 use crate::chat::codex::bridge::{self, Linked};
+use crate::chat::codex::loaded;
+use crate::config::Config;
 use crate::error::{ApiError, ApiResult};
 use crate::events::Events;
+use crate::options::{self, Wanted};
 use crate::paths::Paths;
+use crate::present::{self, Doing, GEMINI, Memory, Present, Table, Tool, VIBE};
 use crate::service::Service;
 use crate::tmux::filter::Tracked;
 use crate::tmux::hub::{Ended, Hub, Notice, Start};
+use crate::tmux::screen;
 use crate::tmux::server::{NewSession, Tmux};
+use crate::traits;
 use crate::upkeep::Target;
 use crate::usage::{SESSION_VARIABLE, SessionLink, forget_link, linked_conversation};
 use crate::util::{expand_home, now_ms, random_hex, read_json, uuid, write_json};
-use crate::{git, github, images, launch, needs, process, team, tools};
+use crate::{accounts, git, github, images, launch, needs, process, team, tools};
 
 const PREFIX: &str = "r-";
 const DEFAULT_SIZE: (u16, u16) = (120, 32);
@@ -88,6 +97,57 @@ struct Record {
     /// L'outil a rendu le terminal au shell : sa conversation se lit, mais ne reçoit plus rien.
     #[serde(default)]
     quit: bool,
+    /// Demandés à l'ouverture, et redonnés à la réouverture.
+    #[serde(default)]
+    permission_mode: Option<PermissionMode>,
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
+    effort: Option<String>,
+    /// Taille sous laquelle aucun client ne descend.
+    #[serde(default)]
+    min: (u16, u16),
+    /// Taille à retrouver quand le dernier client s'en va.
+    #[serde(default)]
+    base: Option<(u16, u16)>,
+}
+
+impl Record {
+    /// Une session neuve, sans compte ni conversation.
+    fn new(id: String, name: String, kind: SessionKind, cwd: PathBuf) -> Self {
+        Self {
+            id,
+            name,
+            named: false,
+            kind,
+            assistant: None,
+            cwd,
+            project: None,
+            lead: None,
+            team: false,
+            owes: false,
+            account_id: None,
+            config_dir: None,
+            conversation_id: None,
+            created_at_ms: now_ms(),
+            reopened_at_ms: 0,
+            cols: DEFAULT_SIZE.0,
+            rows: DEFAULT_SIZE.1,
+            tracked: Tracked::default(),
+            hooks: kind == SessionKind::Claude,
+            started: false,
+            quit: false,
+            permission_mode: None,
+            model: None,
+            effort: None,
+            min: (0, 0),
+            base: None,
+        }
+    }
+
+    fn tool(&self) -> Option<Tool> {
+        Tool::of(self.kind, self.assistant.as_deref())
+    }
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -102,8 +162,8 @@ struct Entry {
     record: Record,
     /// Absent pour une session interrompue.
     hub: Option<Arc<Hub>>,
-    /// Une demande attend une réponse.
-    waiting: bool,
+    /// Ce qui attend une réponse.
+    waiting: Option<Asked>,
     /// L'outil travaille, d'après lui-même.
     working: Option<bool>,
     /// La dernière demande a été refusée : limite du compte atteinte.
@@ -114,6 +174,16 @@ struct Entry {
     queue: (u32, Option<QueueHold>),
     /// Processus de départ du terminal, le même tant que la session vit.
     root: Option<u32>,
+    /// Agent vu au premier plan, et son compte s'il est déclaré.
+    present: Option<(Present, Option<String>)>,
+    traits: traits::Known,
+}
+
+/// Ce que l'outil attend, et depuis quand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Asked {
+    pub kind: WaitingKind,
+    pub since_ms: i64,
 }
 
 impl Entry {
@@ -121,13 +191,21 @@ impl Entry {
         Self {
             record,
             hub,
-            waiting: false,
+            waiting: None,
             working: None,
             limited: false,
             agents: Vec::new(),
             queue: (0, None),
             root: None,
+            present: None,
+            traits: traits::Known::default(),
         }
+    }
+
+    /// Agent que Relay n'a pas lancé lui-même : dans un shell, ou dans celui qu'un outil a laissé.
+    fn visitor(&self) -> Option<&(Present, Option<String>)> {
+        let left = self.record.kind == SessionKind::Shell || self.record.quit;
+        self.present.as_ref().filter(|_| left && self.hub.is_some())
     }
 }
 
@@ -144,7 +222,7 @@ impl Running {
     /// Conversation affichée (`None` : rien de nouveau) et outil parti ou non.
     fn look(self, state_dir: &Path) -> (String, Option<Option<String>>, bool) {
         let left = self.root.and_then(process::tool_left).unwrap_or(self.quit);
-        if self.kind == SessionKind::Assistant {
+        if matches!(self.kind, SessionKind::Assistant | SessionKind::Shell) {
             return (self.id, None, left);
         }
         if self.kind == SessionKind::Claude {
@@ -173,7 +251,13 @@ impl Running {
 /// Ce que le chat a besoin de savoir d'une session.
 #[derive(Debug, Clone)]
 pub struct Watched {
-    pub kind: SessionKind,
+    /// Outil dont on lit la conversation : celui de la session, ou celui reconnu dans son terminal.
+    pub tool: Option<Tool>,
+    /// Lancé hors de Relay : ni hook, ni relais. Son état vient de ses propres fichiers, et tout ce
+    /// qu'on lui dit passe par le terminal.
+    pub visitor: bool,
+    pub doing: Doing,
+    pub journal: Option<PathBuf>,
     pub cwd: PathBuf,
     pub config_dir: Option<PathBuf>,
     pub conversation_id: Option<String>,
@@ -196,6 +280,10 @@ pub struct Sessions {
     tmux: Option<Tmux>,
     service: Service,
     state: Mutex<State>,
+    config: Arc<Config>,
+    /// Ce qu'une observation des terminaux apprend à la suivante.
+    memory: Arc<Mutex<Memory>>,
+    codex: tokio::sync::Mutex<loaded::Loaded>,
     /// Un seul démarrage du serveur tmux à la fois.
     starting: tokio::sync::Mutex<()>,
     /// Une session vient d'être arrêtée par la limite de son compte.
@@ -210,6 +298,7 @@ impl Sessions {
         paths: Paths,
         tmux: Option<Tmux>,
         service: Service,
+        config: Arc<Config>,
         events: Events,
     ) -> std::io::Result<Arc<Self>> {
         let saved: Saved = read_json(&paths.state().join("sessions.json"))?.unwrap_or_default();
@@ -219,6 +308,9 @@ impl Sessions {
             tmux,
             service,
             state: Mutex::default(),
+            config,
+            memory: Arc::default(),
+            codex: tokio::sync::Mutex::default(),
             starting: tokio::sync::Mutex::default(),
             limit_reached: tokio::sync::Notify::new(),
             notices,
@@ -256,28 +348,11 @@ impl Sessions {
         }
         // Le fichier d'état a pu être perdu : une session vivante n'est jamais abandonnée.
         for found in live {
+            let home = self.paths.home.clone();
             let record = Record {
-                name: found.name.clone(),
-                named: false,
-                id: found.name,
-                kind: SessionKind::Shell,
-                assistant: None,
-                cwd: self.paths.home.clone(),
-                project: None,
-                lead: None,
-                team: false,
-                owes: false,
-                account_id: None,
-                config_dir: None,
-                conversation_id: None,
-                created_at_ms: now_ms(),
-                reopened_at_ms: 0,
                 cols: found.cols,
                 rows: found.rows,
-                tracked: Tracked::default(),
-                hooks: false,
-                started: false,
-                quit: false,
+                ..Record::new(found.name.clone(), found.name, SessionKind::Shell, home)
             };
             let hub = self.connect(tmux, &record);
             state.entries.insert(record.id.clone(), Entry::new(record, hub));
@@ -292,6 +367,8 @@ impl Sessions {
             epoch: random_hex(8).ok()?,
             cols: record.cols,
             rows: record.rows,
+            min: record.min,
+            base: record.base.unwrap_or((record.cols, record.rows)),
             tracked: record.tracked.clone(),
         };
         Some(Hub::start(tmux.clone(), start, self.notices.clone()))
@@ -327,8 +404,15 @@ impl Sessions {
                 sessions.save(&state);
             }
             drop(state);
-            sessions.events.changed(Topic::Sessions, Some(id));
+            sessions.announce(&id);
         }
+    }
+
+    /// Prévient les apps qu'une session a changé, avec ce qu'elle est devenue : elles n'ont pas à
+    /// relire toute la liste.
+    pub fn announce(&self, id: &str) {
+        let session = self.lock().entries.get(id).map(describe);
+        self.events.session(id, session);
     }
 
     /// Enregistre régulièrement ce qui change souvent, et suit les conversations.
@@ -363,10 +447,10 @@ impl Sessions {
         let mut state = self.lock();
         let mut changed = false;
         for entry in state.entries.values_mut() {
-            if let Some(tracked) = entry.hub.as_ref().map(|hub| hub.tracked())
-                && tracked != entry.record.tracked
-            {
-                entry.record.tracked = tracked;
+            let Some(hub) = &entry.hub else { continue };
+            let (tracked, base) = (hub.tracked(), Some(hub.base()));
+            if tracked != entry.record.tracked || base != entry.record.base {
+                (entry.record.tracked, entry.record.base) = (tracked, base);
                 changed = true;
             }
         }
@@ -375,12 +459,11 @@ impl Sessions {
         }
     }
 
-    /// Sessions d'outil en marche, avec le processus de départ de leur terminal s'il est connu.
-    fn tools(&self) -> Vec<Running> {
+    /// Terminaux en marche, avec leur processus de départ s'il est connu.
+    fn terminals(&self) -> Vec<Running> {
         let state = self.lock();
         let running = state.entries.values().filter(|entry| entry.hub.is_some());
         running
-            .filter(|entry| entry.record.kind != SessionKind::Shell)
             .map(|Entry { record, root, .. }| Running {
                 id: record.id.clone(),
                 kind: record.kind,
@@ -417,37 +500,166 @@ impl Sessions {
     /// Vrai si l'outil tient encore ce terminal. Dans le doute, non : ce qu'on y saisirait serait
     /// exécuté par le shell.
     pub async fn holds_terminal(&self, id: &str) -> bool {
-        self.root(id).await.and_then(process::tool_left) == Some(false)
+        let Some(root) = self.root(id).await else { return false };
+        let seen = {
+            let state = self.lock();
+            let Some(entry) = state.entries.get(id) else { return false };
+            if entry.record.kind != SessionKind::Shell && !entry.record.quit {
+                None
+            } else {
+                Some(entry.present.as_ref().map(|(present, _)| (present.pid, present.start)))
+            }
+        };
+        match seen {
+            None => process::tool_left(root) == Some(false),
+            // Arrivé de l'extérieur : le même processus doit être au premier plan à cet instant.
+            Some(Some(seen)) => {
+                let front = tokio::task::spawn_blocking(move || Table::read().holder(root));
+                front.await.ok().flatten() == Some(seen)
+            }
+            Some(None) => false,
+        }
     }
 
     async fn refresh_conversations(&self) {
-        let mut tools = self.tools();
-        if tools.iter().any(|tool| tool.root.is_none()) {
+        let mut terminals = self.terminals();
+        if terminals.iter().any(|one| one.root.is_none()) {
             self.find_roots().await;
-            tools = self.tools();
+            terminals = self.terminals();
         }
-        if tools.is_empty() {
+        if terminals.is_empty() {
             return;
         }
         let state_dir = self.paths.state();
+        let home = self.paths.home.clone();
+        let memory = Arc::clone(&self.memory);
         let search = tokio::task::spawn_blocking(move || {
-            tools.into_iter().map(|tool| tool.look(&state_dir)).collect::<Vec<_>>()
+            let roots: Vec<(String, u32)> =
+                terminals.iter().filter_map(|one| Some((one.id.clone(), one.root?))).collect();
+            let mut memory = memory.lock().unwrap_or_else(PoisonError::into_inner);
+            let table = Table::read();
+            let present = present::look(&table, &roots, &home, &mut memory);
+            let looked: Vec<_> = terminals.into_iter().map(|one| one.look(&state_dir)).collect();
+            (looked, present)
         });
-        for (id, conversation, quit) in search.await.unwrap_or_default() {
+        let Ok((looked, mut present)) = search.await else { return };
+        self.ask_codex(&looked, &mut present).await;
+        let accounts = accounts::known(&self.config, &self.paths.home);
+        for (id, conversation, quit) in looked {
+            let seen = present.remove(&id).map(|present| {
+                let account = account_of(&present, &accounts);
+                (present, account)
+            });
+            self.settle(&id, conversation, quit, seen);
+        }
+        self.read_traits().await;
+    }
+
+    /// Le service de Codex connaît les conversations de ceux que Relay n'a pas lancés.
+    async fn ask_codex(
+        &self,
+        looked: &[(String, Option<Option<String>>, bool)],
+        present: &mut std::collections::HashMap<String, Present>,
+    ) {
+        let taken: Vec<String> = {
+            let state = self.lock();
+            let own =
+                state.entries.values().filter(|entry| entry.record.kind == SessionKind::Codex);
+            own.filter_map(|entry| entry.record.conversation_id.clone()).collect()
+        };
+        let visitors: std::collections::HashSet<&String> = {
+            let state = self.lock();
+            let shell = |id: &String| {
+                state.entries.get(id).is_some_and(|entry| entry.record.kind == SessionKind::Shell)
+            };
+            looked.iter().filter(|(id, _, quit)| *quit || shell(id)).map(|(id, ..)| id).collect()
+        };
+        let mut unknown: Vec<&mut Present> = present
+            .iter_mut()
+            .filter(|(id, one)| {
+                visitors.contains(id) && one.tool == Tool::Codex && one.chat == ChatAccess::Pending
+            })
+            .map(|(_, one)| one)
+            .collect();
+        let mut memory = self.codex.lock().await;
+        loaded::link(&mut memory, &mut unknown, &taken).await;
+    }
+
+    fn settle(
+        &self,
+        id: &str,
+        conversation: Option<Option<String>>,
+        quit: bool,
+        seen: Option<(Present, Option<String>)>,
+    ) {
+        let mut state = self.lock();
+        let Some(entry) = state.entries.get_mut(id) else { return };
+        let before = describe(entry);
+        // Relay connaît déjà les siens ; pour les autres outils, seul le processus le dit.
+        let native = entry.record.tool().filter(|_| !quit);
+        let own = seen.as_ref().map(|(present, _)| present).filter(|one| Some(one.tool) == native);
+        let conversation = match conversation {
+            Some(conversation) => conversation,
+            None if entry.record.kind == SessionKind::Assistant => own
+                .and_then(|one| one.conversation.clone())
+                .or_else(|| entry.record.conversation_id.clone()),
+            None => entry.record.conversation_id.clone(),
+        };
+        let quit = quit && entry.record.kind != SessionKind::Shell;
+        let changed = entry.record.conversation_id != conversation || entry.record.quit != quit;
+        let replaced = match (&entry.present, &seen) {
+            (Some((old, _)), Some((new, _))) => {
+                !old.same(new) || old.conversation != new.conversation || old.chat != new.chat
+            }
+            (old, new) => old.is_some() != new.is_some(),
+        };
+        entry.record.conversation_id = conversation;
+        entry.record.quit = quit;
+        entry.present = seen;
+        let gone = entry.record.kind == SessionKind::Shell || quit;
+        if gone && (replaced || changed) {
+            // Ce que faisait l'ancien n'engage pas le nouveau.
+            (entry.waiting, entry.working, entry.limited) = (None, None, false);
+            entry.agents.clear();
+        }
+        let news = describe(entry) != before;
+        if changed {
+            self.save(&state);
+        }
+        drop(state);
+        if news || replaced {
+            self.announce(id);
+        }
+        if changed || replaced {
+            // Le fil change d'état sans que la conversation ait bougé.
+            self.events.changed(Topic::Chat, Some(id.to_owned()));
+        }
+    }
+
+    /// Mode, modèle et effort, relus dans les journaux qui ont changé.
+    async fn read_traits(&self) {
+        let sources: Vec<(String, Source)> = {
+            let state = self.lock();
+            let running = state.entries.iter().filter(|(_, entry)| entry.hub.is_some());
+            running.filter_map(|(id, entry)| Some((id.clone(), entry.source()?))).collect()
+        };
+        let home = self.paths.home.clone();
+        let read = tokio::task::spawn_blocking(move || {
+            let read = sources.into_iter().filter_map(|(id, source)| {
+                let path = source.find(&home)?;
+                Some((id, source.known.refreshed(source.tool, &path)))
+            });
+            read.collect::<Vec<_>>()
+        });
+        for (id, known) in read.await.unwrap_or_default() {
             let mut state = self.lock();
             let Some(entry) = state.entries.get_mut(&id) else { continue };
-            let conversation = conversation.unwrap_or_else(|| entry.record.conversation_id.clone());
-            if entry.record.conversation_id == conversation && entry.record.quit == quit {
-                continue;
-            }
-            entry.record.conversation_id = conversation;
-            entry.record.quit = quit;
-            entry.waiting &= !quit;
-            self.save(&state);
+            let changed = entry.traits.traits != known.traits;
+            entry.traits = known;
             drop(state);
-            self.events.changed(Topic::Sessions, Some(id.clone()));
-            // Le fil change d'état sans que la conversation ait bougé.
-            self.events.changed(Topic::Chat, Some(id));
+            if changed {
+                self.announce(&id);
+            }
         }
     }
 
@@ -466,9 +678,31 @@ impl Sessions {
 
     pub fn watched(&self, id: &str) -> Option<Watched> {
         let state = self.lock();
-        let Entry { record, hub, .. } = state.entries.get(id)?;
+        let entry = state.entries.get(id)?;
+        let Entry { record, hub, .. } = entry;
+        if let Some((present, _)) = entry.visitor() {
+            return Some(Watched {
+                tool: Some(present.tool),
+                visitor: true,
+                doing: present.doing.clone(),
+                journal: present.journal.clone(),
+                cwd: present.cwd.clone(),
+                config_dir: present.config_dir.clone(),
+                conversation_id: present.conversation.clone(),
+                hooks: false,
+                started: true,
+                quit: false,
+                reopened_at_ms: 0,
+                hub: hub.clone(),
+            });
+        }
+        let own = entry.present.as_ref().map(|(present, _)| present);
+        let own = own.filter(|present| Some(present.tool) == record.tool() && !record.quit);
         Some(Watched {
-            kind: record.kind,
+            tool: record.tool(),
+            visitor: false,
+            doing: own.map(|present| present.doing.clone()).unwrap_or_default(),
+            journal: own.and_then(|present| present.journal.clone()),
             cwd: record.cwd.clone(),
             config_dir: record.config_dir.clone(),
             conversation_id: record.conversation_id.clone(),
@@ -490,14 +724,14 @@ impl Sessions {
         }
     }
 
-    pub fn set_waiting(&self, id: &str, waiting: bool) {
+    pub fn set_waiting(&self, id: &str, waiting: Option<Asked>) {
         let mut state = self.lock();
         let Some(entry) = state.entries.get_mut(id).filter(|entry| entry.waiting != waiting) else {
             return;
         };
         entry.waiting = waiting;
         drop(state);
-        self.events.changed(Topic::Sessions, Some(id.to_owned()));
+        self.announce(id);
     }
 
     pub fn set_queue(&self, id: &str, count: u32, hold: Option<QueueHold>) {
@@ -506,7 +740,7 @@ impl Sessions {
         let Some(entry) = state.entries.get_mut(id).filter(changed) else { return };
         entry.queue = (count, hold);
         drop(state);
-        self.events.changed(Topic::Sessions, Some(id.to_owned()));
+        self.announce(id);
     }
 
     /// Ce que l'outil fait en ce moment, sous-agents compris.
@@ -528,7 +762,7 @@ impl Sessions {
         if reached {
             self.limit_reached.notify_one();
         }
-        self.events.changed(Topic::Sessions, Some(id.to_owned()));
+        self.announce(id);
     }
 
     /// Vrai si une session, même interrompue, est ouverte dans ce dossier.
@@ -562,14 +796,26 @@ impl Sessions {
         })
     }
 
+    /// Écran en texte, avec ses `history` dernières lignes passées.
+    pub async fn screen(&self, id: &str, colors: bool, history: u32) -> ApiResult<ScreenText> {
+        let position = self.hub(id)?.position();
+        let failed = || ApiError::internal("the screen could not be read", "tmux");
+        let tmux = self.tmux.as_ref().ok_or_else(failed)?;
+        screen::read(tmux, id, colors, history, position).await.ok_or_else(failed)
+    }
+
     /// Terminaux dont la conversation est connue, pour leur attribuer une consommation.
     pub fn links(&self) -> Vec<SessionLink> {
         let state = self.lock();
         let link = |entry: &Entry| {
+            let (conversation, account) = match entry.visitor() {
+                Some((present, account)) => (present.conversation.clone(), account.clone()),
+                None => (entry.record.conversation_id.clone(), entry.record.account_id.clone()),
+            };
             Some(SessionLink {
                 session_id: entry.record.id.clone(),
-                conversation_id: entry.record.conversation_id.clone()?,
-                account_id: entry.record.account_id.clone()?,
+                conversation_id: conversation?,
+                account_id: account?,
             })
         };
         state.entries.values().filter_map(link).collect()
@@ -604,37 +850,44 @@ impl Sessions {
             (SessionKind::Assistant, id) => Some(catalogued(id)?.id.clone()),
             _ => None,
         };
+        let tool = Tool::of(request.kind, assistant.as_deref());
+        let wanted = Wanted {
+            mode: request.permission_mode,
+            model: options::word(request.model.as_deref(), "model")?,
+            effort: options::word(request.effort.as_deref(), "effort")?,
+        };
+        options::check(tool, &wanted)?;
         let known = known_name(request.kind, assistant.as_deref());
         let name = request.name.as_deref().map(clean_name).filter(|name| !name.is_empty());
         let conversation = match request.kind {
             SessionKind::Claude => Some(uuid().map_err(random_failed)?),
+            SessionKind::Assistant if self.takes_id(tool).await => {
+                Some(uuid().map_err(random_failed)?)
+            }
             _ => None,
         };
         let id = format!("{PREFIX}{}", random_hex(4).map_err(random_failed)?);
+        let named = name.is_some();
+        let name = name.unwrap_or_else(|| self.free_name(known, project.as_ref().unwrap_or(&cwd)));
+        let min = least(request.min_cols, request.min_rows);
         let record = Record {
-            id,
-            named: name.is_some(),
-            name: name.unwrap_or_else(|| self.free_name(known, project.as_ref().unwrap_or(&cwd))),
-            kind: request.kind,
+            named,
             assistant,
-            cwd,
             project,
             lead,
             team: request.team,
-            owes: false,
             account_id: account.as_ref().map(|account| account.id.clone()),
             config_dir: account.as_ref().map(|account| account.config_dir.clone()),
             conversation_id: conversation,
-            created_at_ms: now_ms(),
-            reopened_at_ms: 0,
-            cols: request.cols.unwrap_or(DEFAULT_SIZE.0).clamp(2, 1000),
-            rows: request.rows.unwrap_or(DEFAULT_SIZE.1).clamp(1, 500),
-            tracked: Tracked::default(),
-            hooks: request.kind == SessionKind::Claude,
-            started: false,
-            quit: false,
+            cols: request.cols.unwrap_or(DEFAULT_SIZE.0).clamp(2, 1000).max(min.0),
+            rows: request.rows.unwrap_or(DEFAULT_SIZE.1).clamp(1, 500).max(min.1),
+            permission_mode: wanted.mode,
+            model: wanted.model,
+            effort: wanted.effort,
+            min,
+            ..Record::new(id, name, request.kind, cwd)
         };
-        let command = self.command(&record, false)?;
+        let command = self.command(&record, false).await?;
         self.open(record, account.as_ref(), &command).await
     }
 
@@ -648,30 +901,17 @@ impl Sessions {
         cwd: PathBuf,
     ) -> ApiResult<Session> {
         let project = git::in_main_worktree(&cwd);
+        let id = format!("{PREFIX}{}", random_hex(4).map_err(random_failed)?);
+        let name = self.free_name(known_name(kind, None), project.as_ref().unwrap_or(&cwd));
         let record = Record {
-            id: format!("{PREFIX}{}", random_hex(4).map_err(random_failed)?),
-            named: false,
-            name: self.free_name(known_name(kind, None), project.as_ref().unwrap_or(&cwd)),
-            kind,
-            assistant: None,
-            cwd,
             project,
-            lead: None,
-            team: false,
-            owes: false,
             account_id: Some(account.id.clone()),
             config_dir: Some(account.config_dir.clone()),
             conversation_id: Some(conversation),
-            created_at_ms: now_ms(),
             reopened_at_ms: now_ms(),
-            cols: DEFAULT_SIZE.0,
-            rows: DEFAULT_SIZE.1,
-            tracked: Tracked::default(),
-            hooks: kind == SessionKind::Claude,
-            started: false,
-            quit: false,
+            ..Record::new(id, name, kind, cwd)
         };
-        let command = self.command(&record, true)?;
+        let command = self.command(&record, true).await?;
         self.open(record, Some(&account), &command).await
     }
 
@@ -726,29 +966,13 @@ impl Sessions {
         program: &Path,
         args: &[String],
     ) -> ApiResult<Session> {
+        let id = format!("{PREFIX}{}", random_hex(4).map_err(random_failed)?);
+        let home = self.paths.home.clone();
         let record = Record {
-            id: format!("{PREFIX}{}", random_hex(4).map_err(random_failed)?),
-            name: name.to_owned(),
-            named: false,
-            // Simple terminal : il n'y a pas de conversation à rouvrir.
-            kind: SessionKind::Shell,
-            assistant: None,
-            cwd: self.paths.home.clone(),
-            project: None,
-            lead: None,
-            team: false,
-            owes: false,
             account_id: account.map(|account| account.id.clone()),
             config_dir: account.map(|account| account.config_dir.clone()),
-            conversation_id: None,
-            created_at_ms: now_ms(),
-            reopened_at_ms: 0,
-            cols: DEFAULT_SIZE.0,
-            rows: DEFAULT_SIZE.1,
-            tracked: Tracked::default(),
-            hooks: false,
-            started: false,
-            quit: false,
+            // Simple terminal : il n'y a pas de conversation à rouvrir.
+            ..Record::new(id, name.to_owned(), SessionKind::Shell, home)
         };
         let command = launch::program(&launch::login_shell(), program, args);
         self.open(record, account, &command).await
@@ -758,7 +982,7 @@ impl Sessions {
     pub fn seat(&self, id: &str) -> ApiResult<Seat> {
         let state = self.lock();
         let entry = state.entries.get(id).ok_or_else(unknown)?;
-        if entry.hub.is_some() && (entry.waiting || entry.working == Some(true)) {
+        if entry.hub.is_some() && (entry.waiting.is_some() || entry.working == Some(true)) {
             return Err(ApiError::conflict("session_busy", "the tool is still working"));
         }
         let record = &entry.record;
@@ -821,7 +1045,7 @@ impl Sessions {
                 .conversation_id
                 .filter(|id| dir.is_some_and(|dir| bridge::resumable(dir, id)));
         }
-        let command = self.command(&record, true)?;
+        let command = self.command(&record, true).await?;
         self.open(record, account.as_ref(), &command).await
     }
 
@@ -840,8 +1064,23 @@ impl Sessions {
         found.map(|found| found.path).ok_or_else(|| missing(tools::name(tool)))
     }
 
-    fn command(&self, record: &Record, reopening: bool) -> ApiResult<Vec<String>> {
+    /// Cet outil accepte-t-il qu'on choisisse l'identifiant de sa conversation ?
+    async fn takes_id(&self, tool: Option<Tool>) -> bool {
+        let Some(Tool::Assistant(id @ (GEMINI | VIBE))) = tool else { return false };
+        let found = assistants::entry(id).and_then(|entry| entry.find(&self.paths.home));
+        match found {
+            Some(found) => options::accepts(Path::new(&found.path), "--session-id").await,
+            None => false,
+        }
+    }
+
+    async fn command(&self, record: &Record, reopening: bool) -> ApiResult<Vec<String>> {
         let shell = launch::login_shell();
+        let wanted = Wanted {
+            mode: record.permission_mode,
+            model: record.model.clone(),
+            effort: record.effort.clone(),
+        };
         let conversation = record.conversation_id.clone();
         match record.kind {
             SessionKind::Shell => Ok(launch::shell(&shell)),
@@ -854,6 +1093,7 @@ impl Sessions {
                     args.extend(["--mcp-config".to_owned(), tools]);
                 }
                 args.extend(["--settings".to_owned(), self.claude_settings(record.team)]);
+                args.extend(options::arguments(Tool::Claude, &program, &wanted).await);
                 if let Some(id) = conversation {
                     // Une conversation sans message n'a pas de journal, et ne peut pas être reprise.
                     let resumable = reopening
@@ -874,6 +1114,7 @@ impl Sessions {
                 if record.team {
                     args.extend(team::server(&self.paths, &record.id).for_codex());
                 }
+                args.extend(options::arguments(Tool::Codex, &program, &wanted).await);
                 if let Some(id) = conversation.filter(|_| reopening) {
                     args.extend(["resume".to_owned(), id]);
                 }
@@ -882,7 +1123,15 @@ impl Sessions {
             SessionKind::Assistant => {
                 let entry = catalogued(record.assistant.as_deref())?;
                 let found = entry.find(&self.paths.home).ok_or_else(|| missing(&entry.name))?;
-                Ok(launch::program(&shell, &found.path, &[]))
+                let tool = Tool::Assistant(entry.id.as_str());
+                let mut args = options::arguments(tool, &found.path, &wanted).await;
+                if let Some(id) = conversation {
+                    let written = present::kept(tool, &id, &record.cwd, &self.paths.home).is_some();
+                    let resumed = reopening && written;
+                    args.push(if resumed { "--resume" } else { "--session-id" }.to_owned());
+                    args.push(id);
+                }
+                Ok(launch::tool(&shell, &self.paths.binary(), &found.path, &args))
             }
         }
     }
@@ -980,7 +1229,7 @@ impl Sessions {
         if let Some(ended) = hub.and_then(|hub| hub.ended()) {
             let _ = self.notices.send((id.clone(), Notice::Ended(ended)));
         }
-        self.events.changed(Topic::Sessions, Some(id));
+        self.announce(&id);
         Ok(session)
     }
 
@@ -1024,20 +1273,55 @@ impl Sessions {
         Ok(tmux)
     }
 
-    pub fn rename(&self, id: &str, name: &str) -> ApiResult<Session> {
-        let name = clean_name(name);
-        if name.is_empty() {
+    /// Sans nom, la session retrouve le sien et le titre annoncé par son outil.
+    pub fn rename(&self, id: &str, name: Option<&str>) -> ApiResult<Session> {
+        let name = name.map(clean_name);
+        if name.as_ref().is_some_and(String::is_empty) {
             return Err(ApiError::invalid("invalid_name", "name is empty"));
         }
+        let named = name.is_some();
+        let name = match name {
+            Some(name) => name,
+            None => {
+                let (known, folder) = {
+                    let state = self.lock();
+                    let record = &state.entries.get(id).ok_or_else(unknown)?.record;
+                    if !record.named {
+                        return Ok(describe(&state.entries[id]));
+                    }
+                    let folder = record.project.as_ref().unwrap_or(&record.cwd).clone();
+                    (known_name(record.kind, record.assistant.as_deref()), folder)
+                };
+                self.free_name(known, &folder)
+            }
+        };
         let mut state = self.lock();
         let entry = state.entries.get_mut(id).ok_or_else(unknown)?;
         entry.record.name = name;
-        entry.record.named = true;
+        entry.record.named = named;
         let session = describe(entry);
         self.save(&state);
         drop(state);
-        self.events.changed(Topic::Sessions, Some(id.to_owned()));
+        self.announce(id);
         Ok(session)
+    }
+
+    /// Taille sous laquelle aucun client ne descend.
+    pub async fn set_size(&self, id: &str, size: SetSize) -> ApiResult<Session> {
+        let min = least(size.min_cols, size.min_rows);
+        let hub = {
+            let mut state = self.lock();
+            let entry = state.entries.get_mut(id).ok_or_else(unknown)?;
+            entry.record.min = min;
+            let hub = entry.hub.clone();
+            self.save(&state);
+            hub
+        };
+        if let Some(hub) = hub {
+            hub.set_min(min).await;
+        }
+        self.announce(id);
+        self.get(id)
     }
 
     pub async fn close(&self, id: &str) -> ApiResult<()> {
@@ -1055,7 +1339,7 @@ impl Sessions {
         forget_link(&self.paths.state(), id);
         bridge::forget(&self.paths.state(), id);
         images::forget(&self.paths, id);
-        self.events.changed(Topic::Sessions, Some(id.to_owned()));
+        self.announce(id);
         Ok(())
     }
 
@@ -1084,7 +1368,7 @@ impl Sessions {
             }
             return Err(ApiError::internal("the session could not be closed", error));
         }
-        self.events.changed(Topic::Sessions, Some(id.to_owned()));
+        self.announce(id);
         Ok(())
     }
 
@@ -1106,6 +1390,23 @@ impl Sessions {
     pub fn tmux(&self) -> Option<&Tmux> {
         self.tmux.as_ref()
     }
+}
+
+/// Compte déclaré dont ce processus utilise le dossier.
+fn account_of(present: &Present, accounts: &[AccountRef]) -> Option<String> {
+    let tool = match present.tool {
+        Tool::Claude => ToolId::Claude,
+        Tool::Codex => ToolId::Codex,
+        Tool::Assistant(_) => return None,
+    };
+    let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let dir = real(present.config_dir.as_ref()?);
+    let mut same = accounts.iter().filter(|one| one.tool == tool && real(&one.config_dir) == dir);
+    same.next().map(|account| account.id.clone())
+}
+
+fn least(cols: Option<u16>, rows: Option<u16>) -> (u16, u16) {
+    (cols.unwrap_or(0).min(1000), rows.unwrap_or(0).min(500))
 }
 
 fn interrupted(record: Record) -> (String, Entry) {
@@ -1142,22 +1443,138 @@ fn known_name(kind: SessionKind, assistant: Option<&str>) -> &'static str {
 }
 
 /// Un titre n'aide que s'il décrit la tâche. Au départ, tmux y met le nom de la machine, l'outil y
-/// met le sien ou celui du dossier. Un shell y répète son dossier.
-fn task(record: &Record, title: String) -> Option<String> {
-    let folder = record.cwd.file_name().unwrap_or_default().to_string_lossy();
-    let known =
-        [known_name(record.kind, record.assistant.as_deref()), &folder, &crate::system::hostname()]
-            .iter()
-            .any(|name| title.eq_ignore_ascii_case(name));
-    (record.kind != SessionKind::Shell && !known).then_some(title)
+/// met le sien ou celui du dossier, un shell y répète où il est.
+fn task(entry: &Entry, title: String) -> Option<String> {
+    let record = &entry.record;
+    let visitor = entry.visitor().map(|(present, _)| present);
+    let tool = visitor.map(|one| one.tool).or_else(|| record.tool());
+    let folder = |path: &Path| path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let host = crate::system::hostname();
+    let mut known =
+        vec![known_name(record.kind, record.assistant.as_deref()).to_owned(), folder(&record.cwd)];
+    known.push(host.clone());
+    known.extend(visitor.map(|one| folder(&one.cwd)));
+    known.extend(tool.map(|tool| tool.name().to_owned()));
+    known.extend(tool.map(|tool| tool.id().to_owned()));
+    if known.iter().any(|name| title.eq_ignore_ascii_case(name)) {
+        return None;
+    }
+    // Gemini y met son état, déjà donné ailleurs.
+    let states = ["Ready (", "Working", "Action Required", "Gemini CLI ("];
+    if tool == Some(Tool::Assistant(GEMINI)) && states.iter().any(|one| title.starts_with(one)) {
+        return None;
+    }
+    if tool.is_none() || record.quit && visitor.is_none() {
+        let place = title.split_once(':').map_or(title.as_str(), |(before, _)| before);
+        let prompt = place.split_once('@').is_some_and(|(_, machine)| machine == host);
+        let shells = ["bash", "zsh", "fish", "sh", "dash", "ksh"];
+        let first = title.split(' ').next().unwrap_or_default();
+        // `clean_title` a retiré la barre ou le tilde de tête : il reste un chemin.
+        if prompt || shells.contains(&first) || (first == title && title.contains('/')) {
+            return None;
+        }
+    }
+    Some(title)
+}
+
+/// Où chercher le journal d'une conversation. À résoudre hors du verrou : des dossiers sont parcourus.
+struct Source {
+    tool: Tool,
+    path: Option<PathBuf>,
+    config_dir: Option<PathBuf>,
+    conversation: String,
+    cwd: PathBuf,
+    known: traits::Known,
+}
+
+impl Source {
+    fn find(&self, home: &Path) -> Option<PathBuf> {
+        let (dir, id) = (self.config_dir.as_deref(), &self.conversation);
+        self.path.clone().or_else(|| match self.tool {
+            Tool::Claude => transcript(dir?, id),
+            // Son chemin ne change pas tant que la conversation est la même.
+            Tool::Codex => self.known.of(id).or_else(|| bridge::journal(dir?, id)),
+            Tool::Assistant(_) => present::kept(self.tool, id, &self.cwd, home),
+        })
+    }
+}
+
+impl Entry {
+    /// Journal de la conversation affichée, et l'outil qui l'écrit.
+    fn source(&self) -> Option<Source> {
+        let known = self.traits.clone();
+        if let Some((present, _)) = self.visitor() {
+            return Some(Source {
+                tool: present.tool,
+                path: present.journal.clone(),
+                config_dir: present.config_dir.clone(),
+                conversation: present.conversation.clone()?,
+                cwd: present.cwd.clone(),
+                known,
+            });
+        }
+        let present = self.present.as_ref().map(|(present, _)| present);
+        let conversation = self.record.conversation_id.clone()?;
+        let own = present.filter(|one| one.conversation.as_ref() == Some(&conversation));
+        Some(Source {
+            tool: self.record.tool()?,
+            path: own.and_then(|one| one.journal.clone()),
+            config_dir: self.record.config_dir.clone(),
+            conversation,
+            cwd: self.record.cwd.clone(),
+            known,
+        })
+    }
+
+    fn agent(&self) -> Option<LiveAgent> {
+        self.hub.as_ref()?;
+        if let Some((present, account)) = self.visitor() {
+            return Some(LiveAgent {
+                tool: present.tool.id().to_owned(),
+                name: present.tool.name().to_owned(),
+                account_id: account.clone(),
+                config_dir: text_of(present.config_dir.as_deref()),
+                conversation_id: present.conversation.clone(),
+                chat: present.chat,
+            });
+        }
+        let record = &self.record;
+        let tool = record.tool().filter(|_| !record.quit)?;
+        let own = self.present.as_ref().map(|(present, _)| present);
+        let own = own.filter(|present| present.tool == tool);
+        let dir = record.config_dir.as_deref().or_else(|| own?.config_dir.as_deref());
+        Some(LiveAgent {
+            tool: tool.id().to_owned(),
+            name: tool.name().to_owned(),
+            account_id: record.account_id.clone(),
+            config_dir: text_of(dir),
+            conversation_id: record.conversation_id.clone(),
+            chat: if !tool.has_journal() {
+                ChatAccess::Unsupported
+            } else if record.conversation_id.is_some() {
+                ChatAccess::Available
+            } else {
+                own.map_or(ChatAccess::Pending, |present| present.chat)
+            },
+        })
+    }
+}
+
+fn text_of(path: Option<&Path>) -> Option<String> {
+    path.map(|path| path.to_string_lossy().into_owned())
 }
 
 fn describe(entry: &Entry) -> Session {
     let Entry { record, hub, waiting, working, limited, agents, queue, .. } = entry;
     let hub = hub.as_ref();
+    let visitor = entry.visitor();
     // Sans outil au premier plan, plus rien ne travaille.
-    let alive = hub.is_some() && !record.quit;
+    let alive =
+        hub.is_some() && (visitor.is_some() || record.kind != SessionKind::Shell && !record.quit);
     let (cols, rows) = hub.map_or((record.cols, record.rows), |hub| hub.size());
+    let waiting = waiting.filter(|_| alive);
+    let traits = &entry.traits.traits;
+    let own = visitor.is_none();
     Session {
         id: record.id.clone(),
         name: record.name.clone(),
@@ -1168,11 +1585,24 @@ fn describe(entry: &Entry) -> Session {
         project_path: record.project.as_ref().map(|path| path.to_string_lossy().into_owned()),
         lead: record.lead.clone(),
         team: record.team,
-        account_id: record.account_id.clone(),
-        conversation_id: record.conversation_id.clone(),
+        account_id: match visitor {
+            Some((_, account)) => account.clone(),
+            None => record.account_id.clone(),
+        },
+        conversation_id: match visitor {
+            Some((present, _)) => present.conversation.clone(),
+            None => record.conversation_id.clone(),
+        },
+        agent: entry.agent(),
+        tool_left: hub.is_some() && record.quit,
+        permission_mode: traits.mode.or(record.permission_mode.filter(|_| own)).filter(|_| alive),
+        model: traits.model.clone().or(record.model.clone().filter(|_| own)).filter(|_| alive),
+        effort: traits.effort.clone().or(record.effort.clone().filter(|_| own)).filter(|_| alive),
         foreground: hub.and_then(|hub| hub.foreground()),
-        title: hub.filter(|_| !record.named).and_then(|hub| task(record, hub.title()?)),
-        waiting: *waiting,
+        title: hub.filter(|_| !record.named).and_then(|hub| task(entry, hub.title()?)),
+        waiting: waiting.is_some(),
+        waiting_kind: waiting.map(|asked| asked.kind),
+        waiting_since_ms: waiting.map(|asked| asked.since_ms),
         working: working.filter(|_| alive),
         limited: *limited,
         agents: if alive { agents.clone() } else { Vec::new() },

@@ -623,15 +623,10 @@ async fn start(app: &App, id: &str, run: &str) {
 
     let settings = task.settings;
     let mut request = CreateSession {
-        kind: settings.kind,
-        assistant: None,
         name: Some(settings.name.clone()),
         cwd: Some(settings.cwd.clone()),
-        copy: None,
-        team: false,
         account_id: settings.account_id,
-        cols: None,
-        rows: None,
+        ..CreateSession::new(settings.kind)
     };
     if settings.copy {
         let folder = Path::new(&settings.cwd);

@@ -9,6 +9,7 @@ use relay_protocol::chat::{Chat, ChatState};
 use relay_protocol::system::Topic;
 
 use super::codex::Codex;
+use super::outside::awaited;
 use super::thread::Thread;
 use super::{Inner, Position, lock, shown};
 use crate::sessions::Watched;
@@ -84,7 +85,7 @@ fn changed(
     move || {
         let (Some(inner), Some(thread)) = (inner.upgrade(), thread.upgrade()) else { return };
         let quit = inner.sessions.watched(&session).is_some_and(|info| info.quit);
-        let waiting = !quit && !lock(&thread).requests().is_empty();
+        let waiting = awaited(lock(&thread).requests()).filter(|_| !quit);
         inner.sessions.set_waiting(&session, waiting);
         let (busy, limited, agents) = lock(&thread).work();
         inner.sessions.set_work(&session, Some(busy), limited, shown(&agents));

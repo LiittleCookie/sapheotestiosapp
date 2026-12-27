@@ -14,12 +14,11 @@ use futures_util::{SinkExt, StreamExt};
 use relay_protocol::stream::{
     ClientMessage, FRAME_OUTPUT, FRAME_SNAPSHOT, ServerMessage, encode_frame,
 };
-use relay_protocol::system::Topic;
 use serde::Deserialize;
 
 use super::{Caller, Shared};
 use crate::error::ApiResult;
-use crate::tmux::hub::{Ended, Hub};
+use crate::tmux::hub::{Ended, Hub, Viewer};
 
 const CHUNK: usize = 64 * 1024;
 const MAX_INPUT: usize = 1 << 20;
@@ -49,28 +48,33 @@ pub async fn stream(
     let hub = app.sessions.hub(&id)?;
     let upgrade = upgrade.max_message_size(MAX_INPUT);
     Ok(upgrade.on_upgrade(async move |socket| {
-        app.events.changed(Topic::Sessions, Some(id.clone()));
+        app.sessions.announce(&id);
         let viewer = hub.view();
         let (sink, incoming) = socket.split();
         let alive = Arc::new(AtomicBool::new(true));
         // Saisie et affichage sont indépendants : un client lent à afficher doit pouvoir taper Ctrl-C.
         tokio::select! {
-            () = receive(&hub, incoming, &alive) => {}
-            () = show(&hub, &query, sink, &alive) => {}
+            () = receive(&hub, &viewer, incoming, &alive) => {}
+            () = show(&hub, &viewer, &query, sink, &alive) => {}
             () = app.devices.revoked(caller.0.as_deref()) => {}
         }
         drop(viewer);
-        app.events.changed(Topic::Sessions, Some(id));
+        app.sessions.announce(&id);
     }))
 }
 
-async fn receive(hub: &Hub, mut incoming: SplitStream<WebSocket>, alive: &AtomicBool) {
+async fn receive(
+    hub: &Hub,
+    viewer: &Viewer,
+    mut incoming: SplitStream<WebSocket>,
+    alive: &AtomicBool,
+) {
     while let Some(Ok(message)) = incoming.next().await {
         alive.store(true, Ordering::Relaxed);
         let sent = match message {
             Message::Binary(data) => hub.input(data.to_vec()).await,
             Message::Text(text) => match serde_json::from_str(&text) {
-                Ok(ClientMessage::Resize { cols, rows }) => hub.resize(cols, rows).await,
+                Ok(ClientMessage::Resize { cols, rows }) => viewer.resize(cols, rows).await,
                 Ok(ClientMessage::Theme { foreground, background }) => {
                     hub.theme(foreground, background).await
                 }
@@ -114,17 +118,19 @@ impl Output {
 
 async fn show(
     hub: &Hub,
+    viewer: &Viewer,
     query: &StreamQuery,
     sink: SplitSink<WebSocket, Message>,
     alive: &AtomicBool,
 ) {
     let mut output = Output { sink };
-    let _ = follow(hub, query, &mut output, alive).await;
+    let _ = follow(hub, viewer, query, &mut output, alive).await;
     let _ = tokio::time::timeout(Duration::from_secs(1), output.sink.close()).await;
 }
 
 async fn follow(
     hub: &Hub,
+    viewer: &Viewer,
     query: &StreamQuery,
     output: &mut Output,
     alive: &AtomicBool,
@@ -133,7 +139,7 @@ async fn follow(
     let mut ping = tokio::time::interval(PING_INTERVAL);
     ping.reset();
     if let (Some(cols), Some(rows)) = (query.cols, query.rows) {
-        let _ = hub.resize(cols, rows).await;
+        let _ = viewer.resize(cols, rows).await;
     }
     let since = query
         .since

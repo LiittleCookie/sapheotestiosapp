@@ -191,6 +191,10 @@ pub struct ChatRequest {
     /// Sous-agent qui demande, si ce n'est pas la conversation principale.
     pub agent_id: Option<String>,
     pub content: RequestContent,
+    /// Se règle seulement dans le terminal : à montrer avec un moyen d'y aller, sans bouton de
+    /// réponse.
+    #[serde(default)]
+    pub terminal: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]

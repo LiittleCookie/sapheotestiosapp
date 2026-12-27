@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::sessions::Session;
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct Health {
     pub version: String,
@@ -194,6 +196,13 @@ pub enum Event {
     Changed {
         topic: Topic,
         id: Option<String>,
+        /// Pour le sujet `sessions`, la session telle qu'elle est maintenant (capacité
+        /// `events.session`). Absente pour les autres sujets, et quand elle vient d'être fermée.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        session: Option<Box<Session>>,
+        /// Cette session n'existe plus.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        gone: bool,
     },
     Job {
         job: Job,

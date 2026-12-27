@@ -19,7 +19,7 @@ use crate::accounts::{self, AccountRef, Logins};
 use crate::aiconfig::health::{self, Checks};
 use crate::assistants::Versions;
 use crate::auth::Devices;
-use crate::chat::{Chats, codex};
+use crate::chat::{Chats, codex, pasteable};
 use crate::config::Config;
 use crate::error::{ApiError, ApiResult};
 use crate::events::Events;
@@ -148,9 +148,15 @@ impl App {
         let events = Events::default();
         let service = Service::new(mode, paths.clone());
         let tmux = Tmux::locate(&paths).await;
-        let sessions =
-            Sessions::start(paths.clone(), tmux, service.clone(), events.clone()).await?;
         let config = Arc::new(Config::load(&paths)?);
+        let sessions = Sessions::start(
+            paths.clone(),
+            tmux,
+            service.clone(),
+            Arc::clone(&config),
+            events.clone(),
+        )
+        .await?;
         let chats =
             Chats::start(paths.clone(), Arc::clone(&config), Arc::clone(&sessions), events.clone());
         let app = Arc::new(Self {
@@ -286,6 +292,23 @@ impl App {
         lead: Option<String>,
     ) -> ApiResult<(Session, Option<git::copies::Copy>)> {
         upkeep::ready(self, request.kind, request.assistant.as_deref())?;
+        // Refusée après l'ouverture, elle laisserait une session sans sa demande.
+        let prompt = request.prompt.take().filter(|text| !text.trim().is_empty());
+        let prompt = prompt.as_deref().map(pasteable).transpose()?;
+        if prompt.is_some() && request.kind == SessionKind::Shell {
+            return Err(ApiError::invalid("prompt_unavailable", "a terminal takes no request"));
+        }
+        let (session, copy) = self.open_in(request, lead).await?;
+        let Some(text) = prompt else { return Ok((session, copy)) };
+        self.queue.open(self, &session.id, text)?;
+        Ok((self.sessions.get(&session.id)?, copy))
+    }
+
+    async fn open_in(
+        &self,
+        mut request: CreateSession,
+        lead: Option<String>,
+    ) -> ApiResult<(Session, Option<git::copies::Copy>)> {
         let account = self.session_account(request.kind, request.account_id.as_deref())?;
         let Some(wanted) = request.copy.take() else {
             return Ok((self.sessions.create(&request, account, lead).await?, None));

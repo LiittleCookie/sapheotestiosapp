@@ -2915,6 +2915,40 @@
         ]
       }
     },
+    "/v1/sessions/{id}/input": {
+      "post": {
+        "summary": "Saisit du texte et des touches dans le terminal, dans l'ordre. Capacité `sessions.input`.",
+        "operationId": "post_sessions_id_input",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/sessions/{id}/points": {
       "get": {
         "summary": "États des fichiers gardés avant chaque demande d'une session.",
@@ -3193,6 +3227,100 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{id}/screen": {
+      "get": {
+        "summary": "Écran du terminal, en texte. Capacité `sessions.screen`.",
+        "operationId": "get_sessions_id_screen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "colors",
+            "in": "query",
+            "description": "Garder les couleurs et les styles.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "history",
+            "in": "query",
+            "description": "Lignes passées à placer avant l'écran, 10 000 au plus.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenText"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{id}/size": {
+      "put": {
+        "summary": "Fixe la taille sous laquelle aucun client ne peut réduire le terminal. Capacité `sessions.size`.",
+        "operationId": "put_sessions_id_size",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSize"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -4158,6 +4286,16 @@
           }
         }
       },
+      "ChatAccess": {
+        "type": "string",
+        "description": "Peut-on lire la conversation de cet agent ?",
+        "enum": [
+          "available",
+          "pending",
+          "ambiguous",
+          "unsupported"
+        ]
+      },
       "ChatAgent": {
         "type": "object",
         "required": [
@@ -4537,6 +4675,10 @@
           },
           "id": {
             "type": "string"
+          },
+          "terminal": {
+            "type": "boolean",
+            "description": "Se règle seulement dans le terminal : à montrer avec un moyen d'y aller, sans bouton de\nréponse."
           }
         }
       },
@@ -4878,8 +5020,38 @@
             ],
             "description": "Dossier de départ. Par défaut, le home."
           },
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "kind": {
             "$ref": "#/components/schemas/SessionKind"
+          },
+          "min_cols": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Taille en dessous de laquelle aucun client ne peut réduire le terminal. Capacité\n`sessions.size`.",
+            "minimum": 0
+          },
+          "min_rows": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Modèle, dans les mots de l'outil. Capacité `sessions.model`, comme `effort`."
           },
           "name": {
             "type": [
@@ -4887,6 +5059,24 @@
               "null"
             ],
             "description": "Nom affiché. Par défaut, celui de l'outil, numéroté s'il est déjà pris dans ce dossier."
+          },
+          "permission_mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PermissionMode",
+                "description": "Mode de permission, gardé à la réouverture. Absent : celui que l'outil prend de lui-même.\nCapacité `sessions.permission_mode`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Première demande, envoyée dès que l'outil est prêt. Refusée pour un terminal. Capacité\n`sessions.prompt` : un agent plus ancien l'ignorerait."
           },
           "rows": {
             "type": [
@@ -5266,10 +5456,25 @@
               "type"
             ],
             "properties": {
+              "gone": {
+                "type": "boolean",
+                "description": "Cette session n'existe plus."
+              },
               "id": {
                 "type": [
                   "string",
                   "null"
+                ]
+              },
+              "session": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Session",
+                    "description": "Pour le sujet `sessions`, la session telle qu'elle est maintenant (capacité\n`events.session`). Absente pour les autres sujets, et quand elle vient d'être fermée."
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "topic": {
@@ -5852,6 +6057,48 @@
           }
         }
       },
+      "InputStep": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Texte tapé tel quel. Sur plusieurs lignes, il arrive en collage encadré si le programme sait\nle recevoir : il n'est donc pas validé ligne à ligne.",
+            "required": [
+              "text",
+              "type"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "`Enter`, `Escape`, `Tab`, `Shift-Tab`, `Up`, `Down`, `Left`, `Right`, `Backspace`, `Delete`,\n`Home`, `End`, `PageUp`, `PageDown`, `Space`, ou `Ctrl-` suivi d'une lettre.",
+            "required": [
+              "key",
+              "type"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "InstallMethod": {
         "type": "string",
         "enum": [
@@ -6407,6 +6654,48 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "LiveAgent": {
+        "type": "object",
+        "description": "Agent IA qui tient le terminal en ce moment, quelle que soit la façon dont il a été lancé : par\nRelay, par un autre programme ou à la main dans un shell.",
+        "required": [
+          "tool",
+          "name",
+          "chat"
+        ],
+        "properties": {
+          "account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Compte déclaré dans Relay. Absent s'il ne l'est pas, ou si l'outil n'en a pas."
+          },
+          "chat": {
+            "$ref": "#/components/schemas/ChatAccess"
+          },
+          "config_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Dossier du compte, même s'il n'est pas déclaré dans Relay."
+          },
+          "conversation_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Nom à afficher."
+          },
+          "tool": {
+            "type": "string",
+            "description": "`claude`, `codex`, ou l'identifiant de l'outil dans le catalogue (`vibe`, `gemini`…)."
           }
         }
       },
@@ -7102,6 +7391,17 @@
             "format": "int64"
           }
         }
+      },
+      "PermissionMode": {
+        "type": "string",
+        "description": "Ce qu'un outil peut faire sans demander. Chaque outil a ses mots, l'agent les traduit.",
+        "enum": [
+          "default",
+          "accept_edits",
+          "auto",
+          "plan",
+          "bypass"
+        ]
       },
       "PhoneOffer": {
         "type": "object",
@@ -8359,7 +8659,11 @@
         ],
         "properties": {
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` rend à la session son nom et son titre automatiques (capacité `sessions.title`)."
           }
         }
       },
@@ -8811,6 +9115,67 @@
           "plugin"
         ]
       },
+      "ScreenText": {
+        "type": "object",
+        "description": "Écran d'un terminal : `GET /v1/sessions/{id}/screen`.",
+        "required": [
+          "text",
+          "history",
+          "cols",
+          "rows",
+          "cursor_x",
+          "cursor_y",
+          "cursor_visible",
+          "alternate",
+          "position"
+        ],
+        "properties": {
+          "alternate": {
+            "type": "boolean",
+            "description": "Application plein écran."
+          },
+          "cols": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "cursor_visible": {
+            "type": "boolean"
+          },
+          "cursor_x": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Compté depuis zéro, à partir de la première ligne de l'écran, historique exclu.",
+            "minimum": 0
+          },
+          "cursor_y": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "history": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lignes d'historique placées avant l'écran, au plus celles demandées par `history`.",
+            "minimum": 0
+          },
+          "position": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Avance à chaque sortie du terminal : le même nombre veut dire que rien n'a bougé.",
+            "minimum": 0
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string",
+            "description": "Lignes séparées par `\\n`, sans les espaces de fin. Avec `colors=true`, elles contiennent les\nséquences de couleur et de style ANSI, et aucune autre."
+          }
+        }
+      },
       "SearchHit": {
         "type": "object",
         "description": "Une phrase trouvée. Les trois morceaux se lisent à la suite ; `matched` est ce qui correspond.",
@@ -9167,6 +9532,17 @@
               "null"
             ]
           },
+          "agent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LiveAgent",
+                "description": "Agent au premier plan, y compris dans une session `shell`. Absent quand il n'y en a pas, ou\nplus. `kind` dit comment la session a été ouverte, et ne change pas."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "agents": {
             "type": "array",
             "items": {
@@ -9191,7 +9567,7 @@
               "string",
               "null"
             ],
-            "description": "Identifiant de conversation Claude ou Codex, quand il est connu avec certitude."
+            "description": "Identifiant de la conversation, quand il est connu avec certitude."
           },
           "created_at_ms": {
             "type": "integer",
@@ -9199,6 +9575,13 @@
           },
           "cwd": {
             "type": "string"
+          },
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Effort de raisonnement, lu de la même façon."
           },
           "foreground": {
             "type": [
@@ -9231,8 +9614,26 @@
             "type": "boolean",
             "description": "Le compte a refusé la dernière demande : sa limite d'utilisation est atteinte."
           },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Modèle de la dernière réponse d'après l'outil, sinon celui demandé à l'ouverture."
+          },
           "name": {
             "type": "string"
+          },
+          "permission_mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PermissionMode",
+                "description": "Mode en cours d'après l'outil, sinon celui demandé à l'ouverture. Absent si rien ne le dit."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "project_path": {
             "type": [
@@ -9275,7 +9676,11 @@
               "string",
               "null"
             ],
-            "description": "Tâche en cours, annoncée par Claude Code ou Codex dans le titre du terminal.\nAbsent si l'utilisateur a choisi le nom de la session."
+            "description": "Tâche en cours, annoncée dans le titre du terminal. Absent si l'utilisateur a choisi le nom\nde la session, ou si le titre ne dit rien d'utile (nom de la machine, dossier)."
+          },
+          "tool_left": {
+            "type": "boolean",
+            "description": "L'outil de cette session a rendu la main : il ne reste que le shell. Toujours faux pour une\nsession `shell`."
           },
           "viewers": {
             "type": "integer",
@@ -9286,6 +9691,25 @@
           "waiting": {
             "type": "boolean",
             "description": "Une question ou une autorisation attend l'utilisateur."
+          },
+          "waiting_kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WaitingKind",
+                "description": "Ce qui est attendu. Absent si rien ne l'est, ou si l'outil ne le dit pas."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting_since_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Depuis quand."
           },
           "working": {
             "type": [
@@ -9433,6 +9857,28 @@
         "properties": {
           "paused": {
             "type": "boolean"
+          }
+        }
+      },
+      "SetSize": {
+        "type": "object",
+        "description": "`PUT /v1/sessions/{id}/size` : taille en dessous de laquelle aucun client ne peut réduire le\nterminal. Absente : aucune limite. Sans client, un terminal réduit par un petit écran retrouve de\nlui-même la taille qu'il avait avant.",
+        "properties": {
+          "min_cols": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "min_rows": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -9684,6 +10130,21 @@
           "active",
           "done"
         ]
+      },
+      "TerminalInput": {
+        "type": "object",
+        "description": "Saisie dans un terminal : `POST /v1/sessions/{id}/input`. Tout part dans l'ordre, sans qu'une\nautre saisie de l'agent puisse s'y glisser.",
+        "required": [
+          "steps"
+        ],
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InputStep"
+            }
+          }
+        }
       },
       "TmuxInfo": {
         "type": "object",
@@ -10095,6 +10556,15 @@
             ]
           }
         }
+      },
+      "WaitingKind": {
+        "type": "string",
+        "description": "Ce que l'outil attend de l'utilisateur.",
+        "enum": [
+          "question",
+          "permission",
+          "startup"
+        ]
       },
       "Weekday": {
         "type": "string",

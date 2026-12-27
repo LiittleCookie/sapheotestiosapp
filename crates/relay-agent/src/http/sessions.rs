@@ -1,8 +1,10 @@
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use relay_protocol::sessions::{
-    CreateSession, RenameSession, Session, SwitchAccount, TrustFolders,
+    CreateSession, RenameSession, ScreenText, Session, SetSize, SwitchAccount, TerminalInput,
+    TrustFolders,
 };
+use serde::Deserialize;
 
 use super::{Json, Shared};
 use crate::error::{ApiError, ApiResult};
@@ -39,7 +41,51 @@ pub async fn rename(
     Path(id): Path<String>,
     Json(request): Json<RenameSession>,
 ) -> ApiResult<axum::Json<Session>> {
-    app.sessions.rename(&id, &request.name).map(axum::Json)
+    app.sessions.rename(&id, request.name.as_deref()).map(axum::Json)
+}
+
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct ScreenQuery {
+    /// Garder les couleurs et les styles.
+    #[serde(default)]
+    colors: bool,
+    /// Lignes passées à placer avant l'écran, 10 000 au plus.
+    #[serde(default)]
+    history: u32,
+}
+
+/// Écran du terminal, en texte. Capacité `sessions.screen`.
+#[utoipa::path(get, path = "/v1/sessions/{id}/screen", params(("id" = String, Path), ScreenQuery), responses((status = 200, body = ScreenText)), security(("token" = [])))]
+pub async fn screen(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Query(query): Query<ScreenQuery>,
+) -> ApiResult<axum::Json<ScreenText>> {
+    app.sessions.screen(&id, query.colors, query.history).await.map(axum::Json)
+}
+
+/// Saisit du texte et des touches dans le terminal, dans l'ordre. Capacité `sessions.input`.
+#[utoipa::path(post, path = "/v1/sessions/{id}/input", params(("id" = String, Path)), request_body = TerminalInput, responses((status = 204)), security(("token" = [])))]
+pub async fn input(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Json(request): Json<TerminalInput>,
+) -> ApiResult<StatusCode> {
+    // Une saisie commencée se termine, même si le client raccroche : à moitié faite, elle serait pire.
+    let typing = tokio::spawn(async move { app.chats.type_in(&id, &request.steps).await });
+    typing.await.map_err(|error| ApiError::internal("the input failed", error))??;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Fixe la taille sous laquelle aucun client ne peut réduire le terminal. Capacité `sessions.size`.
+#[utoipa::path(put, path = "/v1/sessions/{id}/size", params(("id" = String, Path)), request_body = SetSize, responses((status = 200, body = Session)), security(("token" = [])))]
+pub async fn set_size(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Json(request): Json<SetSize>,
+) -> ApiResult<axum::Json<Session>> {
+    app.sessions.set_size(&id, request).await.map(axum::Json)
 }
 
 /// Ferme un terminal et les programmes qui y tournent.

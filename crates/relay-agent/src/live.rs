@@ -324,6 +324,13 @@ mod tests {
             name: "Claude Code".into(),
             kind: SessionKind::Claude,
             assistant: None,
+            agent: None,
+            tool_left: false,
+            permission_mode: None,
+            model: None,
+            effort: None,
+            waiting_kind: None,
+            waiting_since_ms: None,
             state: SessionState::Running,
             cwd: "/home/x/worktrees/boutique-tarifs".into(),
             project_path: Some("/home/x/projets/boutique".into()),
@@ -437,7 +444,8 @@ mod tests {
     }
 
     fn asked(content: RequestContent) -> LiveAskContent {
-        let request = ChatRequest { id: "r".into(), at_ms: 0, agent_id: None, content };
+        let request =
+            ChatRequest { id: "r".into(), at_ms: 0, agent_id: None, content, terminal: false };
         ask(&session("a", true, true), &request).content
     }
 

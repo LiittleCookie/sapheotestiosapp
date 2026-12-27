@@ -5,9 +5,12 @@
 
 pub(crate) mod claude;
 pub mod codex;
+mod dialog;
 mod folder;
 mod follow;
 pub mod hook;
+mod outside;
+mod reader;
 pub mod thread;
 
 use std::collections::HashMap;
@@ -18,7 +21,7 @@ use std::time::{Duration, Instant};
 use relay_protocol::chat::{
     Chat, ChatAgent, ChatCommand, ChatContent, ChatReply, ChatRequest, ChatState, ToolState,
 };
-use relay_protocol::sessions::{SessionAgent, SessionKind};
+use relay_protocol::sessions::{ChatAccess, InputStep, SessionAgent, WaitingKind};
 use relay_protocol::system::Topic;
 use relay_protocol::tools::ToolId;
 use serde::Deserialize;
@@ -30,15 +33,18 @@ use self::claude::agents::Agents;
 use self::claude::requests::Asked;
 use self::claude::{Journal, Live};
 use self::codex::Outgoing;
+use self::dialog::Dialog;
 use self::follow::CodexView;
 use self::hook::HookCall;
+use self::outside::{Outside, Shown, awaited};
 use crate::config::Config;
 use crate::error::{ApiError, ApiResult};
 use crate::events::Events;
 use crate::images;
 use crate::paths::Paths;
 use crate::points;
-use crate::sessions::{Sessions, Watched};
+use crate::present::Tool;
+use crate::sessions::{Asked as Awaited, Sessions, Watched};
 use crate::tmux::server::Tmux;
 use crate::util::now_ms;
 use crate::{run, tools};
@@ -61,8 +67,15 @@ const PASTE_PAUSE: Duration = Duration::from_millis(150);
 const MESSAGE_LIMIT: usize = 100_000;
 /// Le journal peut s'écrire après l'annonce de la fin du tour : le texte provisoire l'attend.
 const LINGER: Duration = Duration::from_secs(2);
+/// Une attente que ni hook ni journal n'explique est montrée passé ce délai.
+const UNHEARD: Duration = Duration::from_secs(3);
+/// Deux touches trop proches n'en feraient qu'une pour certains outils.
+const KEY_PAUSE: Duration = Duration::from_millis(40);
+const MAX_STEPS: usize = 200;
 const COMMANDS_KEPT: Duration = Duration::from_secs(300);
 const TMUX_LIMIT: Duration = Duration::from_secs(10);
+/// Écran immobile pendant ce temps : l'outil a fini de s'afficher.
+const SETTLED: Duration = Duration::from_millis(1_200);
 
 /// Ce que l'app connaît déjà du fil.
 #[derive(Debug, Default, Deserialize, IntoParams)]
@@ -115,6 +128,15 @@ struct Watch {
     pending: Vec<Pending>,
     view: Option<View>,
     codex: Option<CodexView>,
+    outside: Option<Outside>,
+    /// L'outil a été lancé hors de Relay : ses demandes se lisent dans son journal et à l'écran.
+    visitor: bool,
+    dialog: Option<Dialog>,
+    visitor_shown: Option<Shown>,
+    /// Demande réglée depuis l'app, tant que l'outil ne l'a pas noté.
+    answered: Option<String>,
+    /// Dernière demande réglée par son hook.
+    settled: Option<Instant>,
 }
 
 /// Commandes par compte et dossier, avec l'heure de leur lecture.
@@ -154,7 +176,28 @@ async fn tmux(tmux: &Tmux, args: &[&str]) -> Option<String> {
     output.success.then(|| output.text())
 }
 
+/// Comme [`tmux`], avec un texte donné par l'entrée standard : la liste des processus montre les
+/// arguments à tous les utilisateurs du serveur.
+async fn tmux_feed(tmux: &Tmux, args: &[&str], input: &str) -> Option<()> {
+    use tokio::io::AsyncWriteExt;
+    let mut command = tmux.command();
+    command.args(args).stdin(std::process::Stdio::piped());
+    command.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    let feed = async {
+        let mut child = command.spawn().ok()?;
+        let mut stdin = child.stdin.take()?;
+        stdin.write_all(input.as_bytes()).await.ok()?;
+        drop(stdin);
+        child.wait().await.ok()?.success().then_some(())
+    };
+    tokio::time::timeout(TMUX_LIMIT, feed).await.ok()?
+}
+
 async fn screen(server: Option<&Tmux>, session: &str) -> Option<Screen> {
+    look_at(server, session).await.map(|(screen, _)| screen)
+}
+
+async fn look_at(server: Option<&Tmux>, session: &str) -> Option<(Screen, Option<Dialog>)> {
     let target = format!("={session}:");
     let text = tmux(server?, &["capture-pane", "-p", "-t", &target]).await?;
     let lines = text.lines().filter(|line| !line.trim().is_empty());
@@ -163,10 +206,11 @@ async fn screen(server: Option<&Tmux>, session: &str) -> Option<Screen> {
     // Pieds des dialogues et des menus : y taper un message les validerait.
     const DIALOGS: [&str; 5] =
         ["esc to cancel", "esc to close", "esc to decline", "esc to exit", "enter to confirm"];
-    Some(Screen {
+    let seen = Screen {
         dialog: DIALOGS.iter().any(|words| foot.contains(words)),
         working: foot.contains("esc to interrupt"),
-    })
+    };
+    Some((seen, dialog::read(&text)))
 }
 
 /// Sous-agents à montrer sous la session : ceux qui travaillent et ceux qui viennent de finir.
@@ -190,6 +234,13 @@ fn shown(agents: &[ChatAgent]) -> Vec<SessionAgent> {
 
 fn unavailable() -> ApiError {
     ApiError::not_found("chat_unavailable", "this session has no conversation")
+}
+
+fn ambiguous() -> ApiError {
+    ApiError::conflict(
+        "conversation_ambiguous",
+        "several conversations could be the one in this terminal",
+    )
 }
 
 fn unknown() -> ApiError {
@@ -218,13 +269,16 @@ fn closed() -> ApiError {
 
 /// Texte prêt à être collé : un caractère de contrôle sortirait du collage et agirait sur l'outil.
 pub fn pasteable(text: &str) -> ApiResult<String> {
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
-    let text: String =
-        text.chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect();
+    let text = typeable(text);
     if text.trim().is_empty() || text.len() > MESSAGE_LIMIT {
         return Err(ApiError::invalid("invalid_message", "the message is empty or too long"));
     }
     Ok(text)
+}
+
+fn typeable(text: &str) -> String {
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    text.chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect()
 }
 
 impl Watch {
@@ -240,6 +294,78 @@ impl Watch {
             (self.hub, self.busy, self.working_seen) = (hub, false, false);
             self.limited = false;
         }
+        // Dans le même terminal, un outil lancé à la main a pris la suite d'un autre, ou l'inverse.
+        if self.visitor != info.visitor {
+            self.release(|_| true);
+            self.live.clear();
+            (self.transcript, self.started, self.busy) = (None, false, false);
+            (self.visitor, self.visitor_shown, self.answered) = (info.visitor, None, None);
+        }
+    }
+
+    /// Demande que ses hooks n'ont pas transmise : outil lancé hors de Relay, ou dialogue que Claude
+    /// Code ne confie à aucun hook.
+    fn unheard(&mut self, info: &Watched) {
+        let waiting = info.doing.waiting.filter(|_| info.hub.is_some() && !info.quit);
+        let since_ms = info.doing.since_ms.unwrap_or(0);
+        // Entre la réponse et ce que l'outil en note, l'ancienne attente se lit encore.
+        let recent = self.settled.is_some_and(|at| at.elapsed() < UNHEARD);
+        let early = now_ms() - since_ms < i64::try_from(UNHEARD.as_millis()).unwrap_or(0);
+        let heard = !info.visitor && (!self.pending.is_empty() || recent || early);
+        let Some(waiting) = waiting.filter(|_| !heard) else {
+            self.visitor_shown = None;
+            if waiting.is_none() {
+                self.answered = None;
+            }
+            return;
+        };
+        let dialog = self.dialog.clone();
+        let Some(view) = &self.view else { return };
+        let calls = view.main.parser.calls().iter().filter(|call| !call.done);
+        let question = |call: &&claude::Call| call.name == claude::requests::QUESTION;
+        let call = match waiting {
+            WaitingKind::Question => calls.clone().find(question),
+            _ => calls.clone().find(|call| !question(call)),
+        };
+        let shown = match call {
+            Some(call) => {
+                let asked = Asked::noted(&call.name, &call.input);
+                let at_ms = if since_ms > 0 { since_ms } else { now_ms() };
+                asked.shown(call.id.clone(), at_ms, &info.cwd, dialog)
+            }
+            // Un sous-agent, un menu : l'écran seul dit de quoi il s'agit.
+            None => {
+                let id = format!("screen:{since_ms}");
+                outside::from_screen(id, since_ms, "Claude Code", dialog)
+            }
+        };
+        if self.answered.as_ref() == Some(&shown.request.id) {
+            self.visitor_shown = None;
+            return;
+        }
+        self.answered = None;
+        // Une lecture manquée de l'écran ne retire pas une demande déjà complète.
+        let kept = self.visitor_shown.as_ref().is_some_and(|known| {
+            known.request.id == shown.request.id
+                && !known.request.terminal
+                && shown.request.terminal
+        });
+        if !kept {
+            self.visitor_shown = Some(shown);
+        }
+    }
+
+    /// Ce qui attend, avec ou sans fil ouvert.
+    fn awaited(&self, info: &Watched) -> Option<Awaited> {
+        let requests: Vec<ChatRequest> =
+            self.pending.iter().map(|pending| pending.request.clone()).collect();
+        let shown = self.visitor_shown.as_ref().map(|shown| shown.request.clone());
+        awaited(&requests).or_else(|| awaited(shown.as_slice())).or_else(|| {
+            let kind = info.doing.waiting.filter(|_| info.visitor && !info.quit)?;
+            let answered = self.answered.is_some();
+            let since_ms = info.doing.since_ms.unwrap_or_else(now_ms);
+            (!answered).then_some(Awaited { kind, since_ms })
+        })
     }
 
     /// Rend la main au terminal pour les demandes choisies : leur hook sort sans rien dire.
@@ -247,6 +373,9 @@ impl Watch {
         let (released, kept): (Vec<_>, Vec<_>) =
             std::mem::take(&mut self.pending).into_iter().partition(gone);
         self.pending = kept;
+        if !released.is_empty() {
+            self.settled = Some(Instant::now());
+        }
         for pending in released {
             let _ = pending.answer.send(None);
         }
@@ -278,6 +407,9 @@ impl Watch {
             self.busy = busy;
         }
         let running = info.hub.is_some() && !info.quit;
+        if let Some(busy) = info.doing.busy.filter(|_| info.visitor) {
+            self.busy = busy;
+        }
         if !running {
             self.busy = false;
             view.main.parser.stop_calls(None, &mut view.main.thread);
@@ -302,6 +434,7 @@ impl Watch {
         });
 
         self.settle();
+        self.unheard(info);
         let Some(view) = &mut self.view else { return };
         let thread = &mut view.main.thread;
         let written = !view.main.tail.path().as_os_str().is_empty();
@@ -309,6 +442,9 @@ impl Watch {
             ChatState::Interrupted
         } else if info.quit {
             ChatState::Closed
+        } else if info.visitor {
+            let known = info.conversation_id.is_some();
+            if known { ChatState::Ready } else { ChatState::Starting }
         } else if !info.hooks {
             ChatState::ReadOnly
         } else if self.started || info.started || written {
@@ -317,7 +453,9 @@ impl Watch {
             ChatState::Starting
         });
         thread.set_busy(self.busy);
-        thread.set_requests(self.pending.iter().map(|pending| pending.request.clone()).collect());
+        let pending = self.pending.iter().map(|pending| pending.request.clone());
+        let shown = self.visitor_shown.iter().map(|shown| shown.request.clone());
+        thread.set_requests(pending.chain(shown).collect());
         thread.set_agents(agents);
     }
 
@@ -401,7 +539,9 @@ impl Drop for Waiting {
         let before = watch.pending.len();
         watch.pending.retain(|pending| !pending.answer.is_closed());
         if watch.pending.len() != before {
-            self.inner.sessions.set_waiting(&self.session, !watch.pending.is_empty());
+            let requests: Vec<ChatRequest> =
+                watch.pending.iter().map(|pending| pending.request.clone()).collect();
+            self.inner.sessions.set_waiting(&self.session, awaited(&requests));
         }
     }
 }
@@ -414,9 +554,9 @@ impl Inner {
     /// La session, si elle tient une conversation.
     fn conversation(&self, session: &str) -> ApiResult<Watched> {
         let info = self.sessions.watched(session).ok_or_else(unknown)?;
-        match info.kind {
-            SessionKind::Claude | SessionKind::Codex => Ok(info),
-            SessionKind::Shell | SessionKind::Assistant => Err(unavailable()),
+        match info.tool {
+            Some(tool) if tool.has_journal() => Ok(info),
+            _ => Err(unavailable()),
         }
     }
 
@@ -436,10 +576,13 @@ impl Inner {
     /// Les sessions Codex en marche sont suivies même sans lecteur : une demande doit se voir.
     fn follow_codex(self: &Arc<Self>) {
         for session in self.sessions.list() {
-            if session.kind != SessionKind::Codex {
+            let Some(info) = self.sessions.watched(&session.id) else { continue };
+            if info.tool != Some(Tool::Codex) {
+                if let Some(watch) = lock(&self.watches).get(&session.id).cloned() {
+                    lock(&watch).codex = None;
+                }
                 continue;
             }
-            let Some(info) = self.sessions.watched(&session.id) else { continue };
             let watch = self.watch(&session.id);
             let mut watch = lock(&watch);
             if info.hub.is_some() && info.conversation_id.is_some() {
@@ -448,7 +591,7 @@ impl Inner {
                 self.sessions.set_work(&session.id, Some(busy), limited, shown(&agents));
             } else {
                 if info.hub.is_none() {
-                    self.sessions.set_waiting(&session.id, false);
+                    self.sessions.set_waiting(&session.id, None);
                 }
                 let forgotten = |view: &CodexView| view.read_at.elapsed() > FORGOTTEN;
                 if watch.codex.as_ref().is_some_and(forgotten) {
@@ -461,8 +604,9 @@ impl Inner {
     /// Met à jour le fil, et prévient l'app si quelque chose a changé.
     fn publish(&self, session: &str, watch: &mut Watch, info: &Watched) {
         watch.refresh(info);
-        let asked = !watch.pending.is_empty() || self.folder(session).is_some();
-        self.sessions.set_waiting(session, asked);
+        let folder = self.folder(session);
+        let folder = folder.as_ref().and_then(|one| awaited(std::slice::from_ref(one)));
+        self.sessions.set_waiting(session, folder.or_else(|| watch.awaited(info)));
         if let Some(view) = &mut watch.view
             && view.main.thread.revision() != view.announced
         {
@@ -472,6 +616,7 @@ impl Inner {
         let agents = watch.view.as_ref().map(|view| shown(view.main.thread.agents()));
         // Les hooks le disent même sans lecteur. Une session retrouvée n'a encore rien dit.
         let working = (watch.started || watch.view.is_some()).then_some(watch.busy);
+        let working = info.doing.busy.filter(|_| info.visitor).or(working);
         self.sessions.set_work(session, working, watch.limited, agents.unwrap_or_default());
     }
 
@@ -479,10 +624,14 @@ impl Inner {
     /// il se voit dans la barre latérale, même depuis le terminal.
     async fn notice_agents(self: &Arc<Self>) {
         for session in self.sessions.list() {
-            if session.kind != SessionKind::Claude {
+            let Some(info) = self.sessions.watched(&session.id) else { continue };
+            if info.tool != Some(Tool::Claude) {
                 continue;
             }
-            let Some(info) = self.sessions.watched(&session.id) else { continue };
+            // Personne n'a encore ouvert ce fil, et aucun hook ne l'annonce.
+            if info.visitor {
+                self.watch(&session.id);
+            }
             if info.hub.is_none() || info.quit {
                 continue;
             }
@@ -555,6 +704,7 @@ impl Inner {
             let Some(inner) = inner.upgrade() else { return };
             if beat.is_multiple_of(SCREEN_EVERY * 2) {
                 inner.follow_codex();
+                inner.follow_outside().await;
             }
             let watches: Vec<_> = lock(&inner.watches)
                 .iter()
@@ -566,18 +716,24 @@ impl Inner {
                     lock(&inner.watches).remove(&id);
                     continue;
                 };
-                if info.kind != SessionKind::Claude {
+                if info.tool != Some(Tool::Claude) {
+                    let mut watch = lock(&watch);
+                    if watch.view.take().is_some() || !watch.pending.is_empty() {
+                        watch.release(|_| true);
+                    }
                     continue;
                 }
                 let looking = beat.is_multiple_of(SCREEN_EVERY) && {
                     let watch = lock(&watch);
-                    info.hub.is_some() && (watch.busy || !watch.pending.is_empty())
+                    let waiting = info.doing.waiting.is_some();
+                    info.hub.is_some() && (watch.busy || !watch.pending.is_empty() || waiting)
                 };
-                let seen = if looking { screen(inner.sessions.tmux(), &id).await } else { None };
+                let seen = if looking { look_at(inner.sessions.tmux(), &id).await } else { None };
                 let mut watch = lock(&watch);
                 watch.follow(&info);
-                if let Some(seen) = seen {
+                if let Some((seen, dialog)) = seen {
                     watch.look(seen);
+                    watch.dialog = dialog;
                 }
                 let idle = watch.pending.is_empty()
                     && watch.view.as_ref().is_some_and(|view| {
@@ -629,10 +785,16 @@ impl Chats {
     pub async fn read(&self, id: &str, position: &Position) -> ApiResult<Chat> {
         let position = Position { epoch: position.epoch.clone(), ..*position };
         let info = self.0.conversation(id)?;
-        let mut chat = if info.kind == SessionKind::Codex {
-            self.0.codex(id, &info, |view| view.page(&position, &info))
-        } else {
-            self.0.view(id, move |view| Ok(view.main.thread.page(&position))).await?
+        self.certain(id)?;
+        let mut chat = match info.tool {
+            Some(Tool::Codex) => self.0.codex(id, &info, |view| view.page(&position, &info)),
+            Some(tool @ Tool::Assistant(_)) => {
+                self.0.refresh_outside(id, tool, info, true).await?;
+                let watch = self.0.watch(id);
+                let watch = lock(&watch);
+                watch.outside.as_ref().ok_or_else(unavailable)?.thread.page(&position)
+            }
+            _ => self.0.view(id, move |view| Ok(view.main.thread.page(&position))).await?,
         };
         if let Some(asked) = self.0.folder(id) {
             chat.state = ChatState::Starting;
@@ -641,10 +803,19 @@ impl Chats {
         Ok(chat)
     }
 
+    /// Entre deux conversations possibles, l'agent n'en montre aucune et n'écrit à aucune.
+    fn certain(&self, id: &str) -> ApiResult<()> {
+        let agent = self.0.sessions.get(id)?.agent;
+        if agent.is_some_and(|agent| agent.chat == ChatAccess::Ambiguous) {
+            return Err(ambiguous());
+        }
+        Ok(())
+    }
+
     pub async fn read_agent(&self, id: &str, agent: &str, at: &Position) -> ApiResult<Chat> {
         let position = Position { epoch: at.epoch.clone(), ..*at };
         let info = self.0.conversation(id)?;
-        if info.kind == SessionKind::Codex {
+        if info.tool == Some(Tool::Codex) {
             let follower = self.0.codex(id, &info, |view| view.follower.clone());
             let follower = follower
                 .ok_or_else(|| ApiError::not_found("agent_not_found", "unknown sub-agent"))?;
@@ -677,16 +848,41 @@ impl Chats {
         if info.quit {
             return Err(quit());
         }
+        self.certain(id)?;
+        if self.0.folder(id).is_some() {
+            return Err(pending_request());
+        }
         let images = images::find(&self.0.paths, id, images)?;
         let alone = !images.is_empty() && text.trim().is_empty();
         let text = if alone { String::new() } else { pasteable(text)? };
         let _turn = self.0.sending.lock().await;
-        if info.kind == SessionKind::Codex {
+        if let Some(Tool::Assistant(_)) = info.tool {
+            {
+                let watch = self.0.watch(id);
+                let watch = lock(&watch);
+                let view = watch.outside.as_ref().ok_or_else(starting)?;
+                if view.shown.is_some() {
+                    return Err(pending_request());
+                }
+                if view.thread.state() != ChatState::Ready {
+                    return Err(starting());
+                }
+            }
+            return self.paste(id, &info, &text, &images).await;
+        }
+        if info.tool == Some(Tool::Codex) {
             let (follower, asked) = self.0.codex(id, &info, |view| {
                 (view.follower.clone(), !lock(&view.thread).requests().is_empty())
             });
             if asked {
                 return Err(pending_request());
+            }
+            // Lancé hors de Relay, il reçoit ce qui est tapé dans son terminal, et rien d'autre.
+            if info.visitor {
+                if info.conversation_id.is_none() {
+                    return Err(starting());
+                }
+                return self.paste(id, &info, &text, &images).await;
             }
             let follower = follower.ok_or_else(starting)?;
             self.keep_point(id, &text).await;
@@ -699,8 +895,11 @@ impl Chats {
         let not_started = {
             let mut watch = lock(&watch);
             watch.follow(&info);
-            if !watch.pending.is_empty() {
+            if !watch.pending.is_empty() || watch.awaited(&info).is_some() {
                 return Err(pending_request());
+            }
+            if info.visitor && info.conversation_id.is_none() {
+                return Err(starting());
             }
             info.hooks && !watch.started && !info.started && watch.journal_path(&info).is_none()
         };
@@ -711,8 +910,79 @@ impl Chats {
         if screen(self.0.sessions.tmux(), id).await.is_some_and(|screen| screen.dialog) {
             return Err(pending_request());
         }
-        self.keep_point(id, &text).await;
+        if !info.visitor {
+            self.keep_point(id, &text).await;
+        }
         self.paste(id, &info, &text, &images).await
+    }
+
+    /// Écrit la première demande d'un outil dont Relay ne lit pas la conversation. Faux tant qu'il
+    /// n'est pas prêt : il faut qu'il lise sa saisie, et que son écran se soit posé.
+    pub async fn open_with(&self, id: &str, text: &str) -> ApiResult<bool> {
+        let info = self.0.sessions.watched(id).ok_or_else(unknown)?;
+        let Some(hub) = info.hub.clone() else { return Err(interrupted()) };
+        if info.quit {
+            return Err(quit());
+        }
+        let settled = async {
+            let (at, before) = (hub.position(), self.0.capture(id).await);
+            tokio::time::sleep(SETTLED).await;
+            before.is_some() && hub.position() == at
+        };
+        if !hub.tracked().takes_paste() || !settled.await {
+            return Ok(false);
+        }
+        // Une question de démarrage prendrait la demande pour une réponse.
+        let shown = self.0.capture(id).await.unwrap_or_default();
+        if dialog::read(&shown).is_some() {
+            return Ok(false);
+        }
+        let text = pasteable(text)?;
+        let _turn = self.0.sending.lock().await;
+        self.paste(id, &info, &text, &[]).await.map(|()| true)
+    }
+
+    /// Joue une saisie dans l'ordre, comme au clavier.
+    pub async fn type_in(&self, id: &str, steps: &[InputStep]) -> ApiResult<()> {
+        let length: usize = steps
+            .iter()
+            .map(|step| if let InputStep::Text { text } = step { text.len() } else { 0 })
+            .sum();
+        if steps.is_empty() || steps.len() > MAX_STEPS || length > MESSAGE_LIMIT {
+            return Err(ApiError::invalid("invalid_input", "the input is empty or too long"));
+        }
+        // Tout est vérifié avant la première touche.
+        let keys = steps
+            .iter()
+            .map(|step| match step {
+                InputStep::Text { .. } => Ok(None),
+                InputStep::Key { key } => key_name(key).map(Some).ok_or_else(|| {
+                    ApiError::invalid("invalid_input", format!("unknown key: {key}"))
+                }),
+            })
+            .collect::<ApiResult<Vec<_>>>()?;
+        self.0.sessions.hub(id)?;
+        let _turn = self.0.sending.lock().await;
+        for (index, (step, key)) in steps.iter().zip(keys).enumerate() {
+            match (step, key) {
+                (InputStep::Text { text }, _) => {
+                    // Une séquence de contrôle fermerait le cadre du collage.
+                    let text = typeable(text);
+                    self.0.type_text(id, &text, text.contains('\n')).await?;
+                }
+                (InputStep::Key { .. }, Some(key)) => self.0.press(id, &key).await?,
+                (InputStep::Key { .. }, None) => {}
+            }
+            if let Some(next) = steps.get(index + 1) {
+                let pasted = matches!(step, InputStep::Text { .. });
+                let escaped = matches!(step, InputStep::Key { key } if key == "Escape");
+                let keyed = matches!(next, InputStep::Key { .. });
+                // Un outil doit avoir pris le collage ; et ce qui suit Échap serait lu avec lui.
+                let pause = if (pasted && keyed) || escaped { PASTE_PAUSE } else { KEY_PAUSE };
+                tokio::time::sleep(pause).await;
+            }
+        }
+        Ok(())
     }
 
     /// L'état des fichiers juste avant que la demande parte, sans la retenir s'il tarde ou échoue.
@@ -730,8 +1000,6 @@ impl Chats {
         text: &str,
         images: &[String],
     ) -> ApiResult<()> {
-        let failed = || ApiError::internal("the message could not be sent", "tmux");
-        let server = self.0.sessions.tmux().ok_or_else(failed)?;
         if info.hub.as_ref().is_none_or(|hub| hub.ended().is_some()) {
             return Err(interrupted());
         }
@@ -740,20 +1008,15 @@ impl Chats {
             if self.0.sessions.holds_terminal(id).await { Ok(()) } else { Err(quit()) }
         };
         held().await?;
-        let target = format!("={id}:");
-        let buffer = format!("relay-{id}");
         for part in std::iter::once(text).chain(images.iter().map(String::as_str)) {
             if part.is_empty() {
                 continue;
             }
-            tmux(server, &["set-buffer", "-b", &buffer, "--", part]).await.ok_or_else(failed)?;
-            let paste = ["paste-buffer", "-p", "-d", "-b", &buffer, "-t", &target];
-            tmux(server, &paste).await.ok_or_else(failed)?;
+            self.0.type_text(id, part, true).await?;
             tokio::time::sleep(PASTE_PAUSE).await;
             held().await?;
         }
-        tmux(server, &["send-keys", "-t", &target, "Enter"]).await.ok_or_else(failed)?;
-        Ok(())
+        self.0.press(id, "Enter").await
     }
 
     pub async fn interrupt(&self, id: &str) -> ApiResult<()> {
@@ -764,9 +1027,21 @@ impl Chats {
         if info.hub.is_none() {
             return Err(interrupted());
         }
-        if info.kind == SessionKind::Codex {
+        self.certain(id)?;
+        if info.tool == Some(Tool::Codex) {
             let follower = self.0.codex(id, &info, |view| view.follower.clone());
             return follower.ok_or_else(starting)?.0.interrupt().await;
+        }
+        if let Some(Tool::Assistant(_)) = info.tool {
+            let watch = self.0.watch(id);
+            let busy = lock(&watch).outside.as_ref().is_some_and(|view| view.thread.busy());
+            if busy && self.0.sessions.holds_terminal(id).await {
+                self.0.press(id, "Escape").await?;
+            }
+            return Ok(());
+        }
+        if info.visitor && !self.0.sessions.holds_terminal(id).await {
+            return Err(quit());
         }
         let server = self.0.sessions.tmux();
         let seen = screen(server, id).await.unwrap_or_default();
@@ -789,12 +1064,30 @@ impl Chats {
         if self.0.folder(id).is_some_and(|asked| asked.id == request) {
             return self.0.reply_folder(id, &info, reply).await;
         }
-        if info.kind == SessionKind::Codex {
+        if info.tool == Some(Tool::Codex) {
             if info.quit {
                 return Err(closed());
             }
             let follower = self.0.codex(id, &info, |view| view.follower.clone());
             return follower.ok_or_else(closed)?.0.reply(request, reply).await;
+        }
+        let shown = {
+            let watch = self.0.watch(id);
+            let watch = lock(&watch);
+            let outside = watch.outside.as_ref().and_then(|view| view.shown.clone());
+            outside.or_else(|| watch.visitor_shown.clone())
+        };
+        if let Some(shown) = shown.filter(|shown| shown.request.id == request) {
+            let message = self.0.answer(id, &shown, reply).await?;
+            self.0.replied(id, request);
+            if let Some(message) = message {
+                // Le refus arrête le tour : ce qui l'accompagne est la demande suivante.
+                tokio::time::sleep(SETTLED).await;
+                let text = pasteable(&message)?;
+                let _turn = self.0.sending.lock().await;
+                self.paste(id, &info, &text, &[]).await?;
+            }
+            return Ok(());
         }
         let watch = self.0.watch(id);
         let mut watch = lock(&watch);
@@ -805,13 +1098,17 @@ impl Chats {
         let pending = &watch.pending[index];
         let decision = pending.asked.decide(&pending.request.content, reply)?;
         let sent = watch.pending.remove(index).answer.send(Some(decision));
+        watch.settled = Some(Instant::now());
         self.0.publish(id, &mut watch, &info);
         sent.map_err(|_| closed())
     }
 
     pub async fn commands(&self, id: &str) -> ApiResult<Vec<ChatCommand>> {
         let info = self.0.conversation(id)?;
-        if info.kind == SessionKind::Codex {
+        if let Some(Tool::Assistant(_)) = info.tool {
+            return Ok(Vec::new());
+        }
+        if info.tool == Some(Tool::Codex) {
             let follower = self.0.codex(id, &info, |view| view.follower.clone());
             return match follower {
                 Some(follower) => follower.0.commands().await,
@@ -841,7 +1138,8 @@ impl Chats {
     pub async fn hook(&self, call: HookCall) -> Option<Value> {
         let HookCall { session, id, retry, input } = call;
         let info = self.0.conversation(&session).ok();
-        let info = info.filter(|info| info.kind == SessionKind::Claude && info.hooks)?;
+        let info =
+            info.filter(|info| info.tool == Some(Tool::Claude) && info.hooks && !info.visitor)?;
         let event = input["hook_event_name"].as_str()?;
         let agent = input["agent_id"].as_str().map(str::to_owned);
         // Tapée au terminal : l'outil attend la réponse de son hook avant de se mettre au travail.
@@ -898,6 +1196,7 @@ impl Chats {
                         at_ms: now_ms(),
                         agent_id: agent.clone(),
                         content: asked.content(&info.cwd),
+                        terminal: false,
                     };
                     watch.pending.retain(|pending| pending.request.id != id);
                     watch.open(&info);
@@ -926,6 +1225,25 @@ impl Chats {
         let mut waiting = Waiting { inner: Arc::clone(&self.0), session, answer: Some(waiting?) };
         waiting.answer.as_mut()?.await.ok()?
     }
+}
+
+/// Touche nommée, dans les mots de tmux, qui l'envoie comme le programme l'attend.
+fn key_name(key: &str) -> Option<String> {
+    let known = match key {
+        "Enter" | "Escape" | "Tab" | "Up" | "Down" | "Left" | "Right" | "Home" | "End"
+        | "Space" => key,
+        "Shift-Tab" => "BTab",
+        "Backspace" => "BSpace",
+        "Delete" => "DC",
+        "PageUp" => "PPage",
+        "PageDown" => "NPage",
+        _ => {
+            let letter = key.strip_prefix("Ctrl-")?;
+            let plain = letter.len() == 1 && letter.bytes().all(|byte| byte.is_ascii_alphabetic());
+            return plain.then(|| format!("C-{}", letter.to_ascii_lowercase()));
+        }
+    };
+    Some(known.to_owned())
 }
 
 /// Ajoute les lignes affichées à la réponse en cours.

@@ -1,0 +1,327 @@
+//! Dialogue numéroté affiché par un outil, lu à l'écran.
+//!
+//! Sert quand rien d'autre ne permet de répondre : l'outil n'a pas été lancé par Relay, ou n'a pas de
+//! protocole pour cela. Une touche ne part que si l'écran montre toujours le choix attendu.
+
+use relay_protocol::chat::{ApprovalChoice, ChatQuestion, ChoiceEffect};
+
+/// Un dialogue est en bas de l'écran : plus haut, c'est une liste citée par la conversation.
+const BELOW: usize = 8;
+const HEADING: usize = 12;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
+    pub number: u8,
+    pub label: String,
+    /// La ligne porte le curseur.
+    pub chosen: bool,
+    /// État de la case, pour une question à plusieurs réponses.
+    pub checked: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dialog {
+    /// Ce qui est écrit au-dessus des choix.
+    pub heading: Vec<String>,
+    pub choices: Vec<Choice>,
+}
+
+fn bare(line: &str) -> &str {
+    line.trim().trim_matches(['│', '┃', '|']).trim()
+}
+
+fn is_rule(line: &str) -> bool {
+    !line.is_empty() && line.chars().all(|c| ('\u{2500}'..='\u{259F}').contains(&c) || c == ' ')
+}
+
+fn choice(line: &str) -> Option<Choice> {
+    let text = line.trim_start_matches(['❯', '›', '●', '>', '▸', ' ']);
+    let chosen = text.len() != line.len();
+    let digits = text.bytes().take_while(u8::is_ascii_digit).count();
+    if !(1..=2).contains(&digits) {
+        return None;
+    }
+    let number = text[..digits].parse().ok()?;
+    let rest = text[digits..].strip_prefix(['.', ')'])?.strip_prefix(' ')?.trim_start();
+    let boxes = [
+        ("[ ]", false),
+        ("[✔]", true),
+        ("[✓]", true),
+        ("[x]", true),
+        ("[X]", true),
+        ("☐", false),
+        ("☑", true),
+        ("☒", true),
+        ("◯", false),
+        ("◉", true),
+    ];
+    let boxed = boxes.iter().find_map(|(mark, on)| Some((rest.strip_prefix(mark)?, *on)));
+    let (label, checked) = boxed.map_or((rest, None), |(label, on)| (label, Some(on)));
+    let label = label.trim().to_owned();
+    (!label.is_empty()).then_some(Choice { number, label, chosen, checked })
+}
+
+/// Le dialogue en bas de cet écran, s'il y en a un.
+#[must_use]
+pub fn read(screen: &str) -> Option<Dialog> {
+    let lines: Vec<&str> = screen.lines().map(bare).filter(|line| !line.is_empty()).collect();
+    let found: Vec<(usize, Choice)> =
+        lines.iter().enumerate().filter_map(|(at, line)| Some((at, choice(line)?))).collect();
+    let first = found.iter().rposition(|(_, choice)| choice.number == 1)?;
+    let mut choices: Vec<Choice> = Vec::new();
+    let mut last = found[first].0;
+    for (at, choice) in &found[first..] {
+        // Une ligne de description peut commencer par un nombre.
+        if usize::from(choice.number) == choices.len() + 1 {
+            choices.push(choice.clone());
+            last = *at;
+        }
+    }
+    if choices.len() < 2 || lines.len() - 1 - last > BELOW {
+        return None;
+    }
+    let above = lines[..found[first].0].iter().rev().take_while(|line| !is_rule(line));
+    let mut heading: Vec<String> = above.take(HEADING).map(|line| (*line).to_owned()).collect();
+    heading.reverse();
+    Some(Dialog { heading, choices })
+}
+
+/// Ce qu'un choix accorde, et sur quoi. `None` : une option que l'app ne sait pas nommer.
+#[must_use]
+pub fn meaning(label: &str) -> Option<(ChoiceEffect, Option<String>)> {
+    let low = label.to_lowercase();
+    let starts = |words: &[&str]| words.iter().any(|word| low.starts_with(word));
+    let has = |words: &[&str]| words.iter().any(|word| low.contains(word));
+    if starts(&["no,", "no ", "deny", "don't", "don’t", "reject", "cancel"]) || low == "no" {
+        return Some((ChoiceEffect::Deny, None));
+    }
+    if !starts(&["yes", "allow", "approve", "always allow", "proceed"]) {
+        return None;
+    }
+    if has(&["auto-accept edits", "auto accept edits", "allow all edits", "accept all edits"]) {
+        return Some((ChoiceEffect::AcceptEdits, None));
+    }
+    // Changer de mode n'est pas répondre à cette demande.
+    if has(&["auto mode", "bypass", "clear context", "yolo"]) {
+        return None;
+    }
+    if has(&["this session", "rest of the session"]) {
+        return Some((ChoiceEffect::AllowSession, scope(label)));
+    }
+    if has(&["always", "all future sessions", "permanently", "don't ask again", "don’t ask again"])
+    {
+        return Some((ChoiceEffect::AllowAlways, scope(label)));
+    }
+    Some((ChoiceEffect::AllowOnce, None))
+}
+
+/// Ce qui sera retenu, dans les mots de l'outil.
+fn scope(label: &str) -> Option<String> {
+    let after = |mark: &str| {
+        let at = label.to_lowercase().find(mark)? + mark.len();
+        label.get(at..)
+    };
+    let inside = label.split_once('(').and_then(|(_, rest)| rest.strip_suffix(')'));
+    let text = inside
+        .or_else(|| after("again for: "))
+        .or_else(|| after("again for "))
+        .or_else(|| after("always allow "))?;
+    let text = text.trim().trim_end_matches('.');
+    (!text.is_empty()).then(|| text.to_owned())
+}
+
+fn id(effect: ChoiceEffect) -> &'static str {
+    match effect {
+        ChoiceEffect::AllowOnce => "allow",
+        ChoiceEffect::AllowSession => "session",
+        ChoiceEffect::AllowAlways => "always",
+        ChoiceEffect::AcceptEdits => "edits",
+        ChoiceEffect::Deny => "deny",
+    }
+}
+
+impl Dialog {
+    /// Choix d'une autorisation, un par effet. Vide si l'écran n'en montre pas une.
+    #[must_use]
+    pub fn approvals(&self) -> Vec<ApprovalChoice> {
+        let mut found: Vec<ApprovalChoice> = Vec::new();
+        for choice in &self.choices {
+            let Some((effect, scope)) = meaning(&choice.label) else { continue };
+            if !found.iter().any(|one| one.effect == effect) {
+                found.push(ApprovalChoice { id: id(effect).to_owned(), effect, scope });
+            }
+        }
+        let refusable = found.iter().any(|one| one.effect == ChoiceEffect::Deny);
+        if refusable && found.len() > 1 { found } else { Vec::new() }
+    }
+
+    /// Numéro à presser pour ce choix.
+    #[must_use]
+    pub fn number(&self, wanted: &str) -> Option<u8> {
+        let same = |choice: &&Choice| {
+            meaning(&choice.label).is_some_and(|(effect, _)| id(effect) == wanted)
+        };
+        self.choices.iter().find(same).map(|choice| choice.number)
+    }
+
+    /// Cette question est-elle celle affichée ? L'écran la coupe à sa largeur : seul l'ordre des mots
+    /// compte.
+    #[must_use]
+    pub fn asks(&self, question: &ChatQuestion) -> bool {
+        let squeeze = |text: &str| -> String { text.split_whitespace().collect() };
+        let shown = squeeze(&self.heading.join(" "));
+        let asked = squeeze(&question.question);
+        !asked.is_empty()
+            && shown.contains(&asked)
+            && question
+                .options
+                .iter()
+                .enumerate()
+                .all(|(index, _)| self.option(question, index).is_some())
+    }
+
+    /// Ligne de l'option `index` : même numéro et même début de libellé.
+    #[must_use]
+    pub fn option(&self, question: &ChatQuestion, index: usize) -> Option<&Choice> {
+        let label = &question.options.get(index)?.label;
+        let shown = self.choices.iter().find(|one| usize::from(one.number) == index + 1)?;
+        let same = shown.label.starts_with(label.as_str()) || label.starts_with(&shown.label);
+        same.then_some(shown)
+    }
+
+    /// Ligne où écrire une réponse libre.
+    #[must_use]
+    pub fn free(&self) -> Option<&Choice> {
+        let labels = ["type something", "type your answer", "enter a custom", "other"];
+        self.choices.iter().rev().find(|one| {
+            let label = one.label.to_lowercase();
+            labels.iter().any(|words| label.starts_with(words))
+        })
+    }
+
+    /// Ligne qui envoie les réponses.
+    #[must_use]
+    pub fn submit(&self) -> Option<&Choice> {
+        self.choices.iter().find(|one| one.label.to_lowercase().starts_with("submit"))
+    }
+
+    /// Même demande : mêmes choix, dans le même ordre.
+    #[must_use]
+    pub fn same(&self, other: &Self) -> bool {
+        let labels = |dialog: &Self| -> Vec<String> {
+            dialog.choices.iter().map(|one| one.label.clone()).collect()
+        };
+        labels(self) == labels(other) && self.heading == other.heading
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use relay_protocol::chat::QuestionOption;
+
+    use super::*;
+
+    const VIBE: &str = "\
+> Run this
+□ Running 1 command, thought
+┌──────────────────────────────────────────────┐
+│ Permission for the file_system.bash tool (touch *) │
+│ touch vibe-essai.txt                         │
+│                                              │
+│   1. Allow once                              │
+│   2. Allow for remainder of this session (commands starting with \"touch\") │
+│   3. Always allow (commands starting with \"touch\") │
+│   4. Deny                                    │
+│                                              │
+│ ↑↓/jk navigate  Enter select  Esc reject     │
+└──────────────────────────────────────────────┘
+~/projet    usage ▏ 0%";
+
+    const CLAUDE: &str = "\
+ Bash command
+
+   touch essai.txt
+   Create a file
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to essai/ from this project
+   3. Yes, and switch to auto mode for this session
+   4. No
+
+ Esc to cancel · Tab to amend";
+
+    #[test]
+    fn approvals_are_named_by_what_they_grant() {
+        let shown = |screen: &str| {
+            let choices = read(screen).unwrap().approvals();
+            choices.into_iter().map(|one| (one.id, one.scope)).collect::<Vec<_>>()
+        };
+        let touch = Some("commands starting with \"touch\"".to_owned());
+        assert_eq!(
+            shown(VIBE),
+            [
+                ("allow".to_owned(), None),
+                ("session".to_owned(), touch.clone()),
+                ("always".to_owned(), touch),
+                ("deny".to_owned(), None),
+            ]
+        );
+        // Passer en mode automatique ne se décide pas depuis une demande.
+        assert_eq!(
+            shown(CLAUDE),
+            [
+                ("allow".to_owned(), None),
+                ("always".to_owned(), Some("access to essai/ from this project".to_owned())),
+                ("deny".to_owned(), None),
+            ]
+        );
+        let dialog = read(CLAUDE).unwrap();
+        assert_eq!(dialog.number("deny"), Some(4));
+        assert_eq!(dialog.number("edits"), None);
+        assert!(dialog.choices[0].chosen && !dialog.choices[1].chosen);
+    }
+
+    #[test]
+    fn a_list_in_the_conversation_is_not_a_dialog() {
+        let quoted = "1. Yes\n2. No\n".to_owned() + &"ligne\n".repeat(9);
+        assert_eq!(read(&quoted), None);
+        assert_eq!(read("1. seul\n> "), None);
+        assert_eq!(read(""), None);
+    }
+
+    #[test]
+    fn a_question_is_recognized_even_when_wrapped() {
+        let option = |label: &str| QuestionOption {
+            label: label.to_owned(),
+            description: None,
+            preview: None,
+        };
+        let question = ChatQuestion {
+            id: "q0".into(),
+            header: None,
+            question: "Quelle couleur pour le bouton principal ?".into(),
+            options: vec![option("Vert"), option("Bleu")],
+            multiple: true,
+            free_text: true,
+            secret: false,
+        };
+        let screen = "\
+────────────────
+ ☐ Couleur
+ Quelle couleur pour le
+ bouton principal ?
+ ❯ 1. [ ] Vert
+      2 nuances
+   2. [✔] Bleu
+   3. [ ] Type something
+      Submit
+ Enter to select";
+        let dialog = read(screen).unwrap();
+        assert!(dialog.asks(&question));
+        assert_eq!(dialog.option(&question, 1).unwrap().checked, Some(true));
+        assert_eq!(dialog.free().unwrap().number, 3);
+        let other = ChatQuestion { question: "Quelle taille ?".into(), ..question };
+        assert!(!dialog.asks(&other));
+    }
+}

@@ -62,7 +62,7 @@ pub fn codex_conversation(root: u32, sessions: &Path) -> Option<String> {
 }
 
 /// `rollout-2026-12-22T10-00-00-<uuid>.jsonl`.
-fn rollout_id(path: &Path) -> Option<String> {
+pub fn rollout_id(path: &Path) -> Option<String> {
     let name = path.file_name()?.to_str()?.strip_prefix("rollout-")?.strip_suffix(".jsonl")?;
     let id = name.get(name.len().checked_sub(36)?..)?;
     let valid = id.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'-');

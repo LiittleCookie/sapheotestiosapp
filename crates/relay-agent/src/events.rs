@@ -1,3 +1,4 @@
+use relay_protocol::sessions::Session;
 use relay_protocol::system::{Event, Job, Topic};
 use tokio::sync::broadcast;
 
@@ -13,7 +14,15 @@ impl Default for Events {
 
 impl Events {
     pub fn changed(&self, topic: Topic, id: Option<String>) {
-        let _ = self.0.send(Event::Changed { topic, id });
+        let _ = self.0.send(Event::Changed { topic, id, session: None, gone: false });
+    }
+
+    /// Une session a changé, ou n'existe plus.
+    pub fn session(&self, id: &str, session: Option<Session>) {
+        let gone = session.is_none();
+        let session = session.map(Box::new);
+        let id = Some(id.to_owned());
+        let _ = self.0.send(Event::Changed { topic: Topic::Sessions, id, session, gone });
     }
 
     /// Quelqu'un écoute-t-il ?
