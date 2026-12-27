@@ -10,19 +10,17 @@ public enum Conversing: Hashable, Sendable {
 }
 
 extension Session {
-  /// Agent reconnu dans un terminal, lancé à la main ou par un autre programme. Ni changement de compte,
-  /// ni retour en arrière : la session ne lui appartient pas.
-  public var visitor: LiveAgent? { kind == .shell ? agent : nil }
+  /// Agent reconnu dans un terminal, lancé à la main ou par un autre programme, y compris là où l'outil de
+  /// la session est quitté. Ni changement de compte, ni retour en arrière : la session ne lui appartient pas.
+  public var visitor: LiveAgent? { kind == .shell || toolLeft ? agent : nil }
 
   /// - Parameter assistants: le serveur annonce `chat.assistants`.
   public func conversing(assistants: Bool) -> Conversing {
-    let speaks = assistant == "vibe" || assistant == "gemini"
-    if kind == .assistant, !speaks { return agent == nil ? .never : .blocked(.unsupported) }
     if let agent { return agent.chat == .available ? .open : .blocked(agent.chat) }
     return switch kind {
     case .claude, .codex: .open
     // Interrompue ou quittée, sa conversation reste lisible.
-    case .assistant: assistants ? .open : .never
+    case .assistant: assistants && (assistant == "vibe" || assistant == "gemini") ? .open : .never
     case .shell, .unknown: .never
     }
   }

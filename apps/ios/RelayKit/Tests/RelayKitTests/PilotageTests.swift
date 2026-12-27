@@ -86,7 +86,7 @@ private func session(_ kind: SessionKind, assistant: String? = nil, agent: ChatA
     #expect(session(.assistant, assistant: "gemini", left: true).conversing(assistants: true) == .open)
     #expect(session(.assistant, assistant: "vibe").conversing(assistants: false) == .never)
     #expect(session(.assistant, assistant: "aider").conversing(assistants: true) == .never)
-    #expect(session(.assistant, assistant: "aider", agent: .available).conversing(assistants: true) == .blocked(.unsupported))
+    #expect(session(.assistant, assistant: "aider", agent: .unsupported).conversing(assistants: true) == .blocked(.unsupported))
     #expect(session(.unknown).conversing(assistants: true) == .never)
   }
 
@@ -126,6 +126,9 @@ private func session(_ kind: SessionKind, assistant: String? = nil, agent: ChatA
     #expect(session(.claude).toolAndAccount(nil, accounts) == "Claude Code")
     #expect(session(.shell).toolName == "Terminal")
     #expect(session(.claude).visitor == nil && session(.claude, agent: .available).visitor == nil)
+    // L'outil de la session quitté, celui qu'on y lance à la main n'est pas le sien.
+    #expect(session(.claude, agent: .available, left: true).visitor != nil)
+    #expect(session(.assistant, assistant: "crush", agent: .available, left: true).conversing(assistants: true) == .open)
   }
 }
 

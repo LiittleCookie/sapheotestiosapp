@@ -1568,7 +1568,9 @@ impl Entry {
             conversation_id: record.conversation_id.clone(),
             chat: if !tool.has_journal() {
                 ChatAccess::Unsupported
-            } else if record.conversation_id.is_some() {
+            } else if record.conversation_id.is_some() || matches!(tool, Tool::Claude | Tool::Codex)
+            {
+                // Les siens répondent avant leur premier message, par leurs hooks ou leur service.
                 ChatAccess::Available
             } else {
                 own.map_or(ChatAccess::Pending, |present| present.chat)
