@@ -1,6 +1,7 @@
 import ActivityKit
 import Foundation
 import MerjaKit
+import Synchronization
 
 /// L'activité en direct d'un serveur : une seule pour tous ses agents. L'agent la nomme dans ses envois
 /// (`attributes-type`), son nom et ses champs font donc partie du contrat.
@@ -30,7 +31,10 @@ nonisolated extension AgentsAttributes.ContentState {
     self.init(link: link, at: live.atMs / 1000, sealed: sealed, reply: reply)
   }
 
-  var live: Live? { try? Vault.seal(link)?.open(sealed) }
+  var read: Result<Live, Unreadable> { Vault.open(link, sealed) }
+  var live: Live? { try? read.get() }
+  /// Pourquoi l'état ne s'ouvre pas.
+  var trouble: String? { if case .failure(let why) = read { why.words } else { nil } }
 }
 
 /// L'activité affichée par le système, vue de l'app. ActivityKit interroge iOS et attend sa réponse, même pour
@@ -54,8 +58,21 @@ nonisolated enum Island {
     return Activity<AgentsAttributes>.activities
   }
 
+  /// Celles que l'app termine elle-même : leur disparition n'est pas un geste de l'utilisateur.
+  private static let ours = Mutex<Set<String>>([])
+
+  private static func close(_ activity: Activity<AgentsAttributes>, _ content: ActivityContent<AgentsAttributes.ContentState>?, _ policy: ActivityUIDismissalPolicy) async {
+    let id = activity.id
+    _ = ours.withLock { $0.insert(id).inserted }
+    await activity.end(content, dismissalPolicy: policy)
+  }
+
+  private static func onScreen() -> [Activity<AgentsAttributes>] {
+    system().filter { $0.activityState == .active || $0.activityState == .stale }
+  }
+
   private static func activities(_ link: String) -> [Activity<AgentsAttributes>] {
-    system().filter { $0.attributes.link == link && ($0.activityState == .active || $0.activityState == .stale) }
+    onScreen().filter { $0.attributes.link == link }
   }
 
   private static func allowed() -> Bool {
@@ -95,11 +112,36 @@ nonisolated enum Island {
     for await token in activity.pushTokenUpdates { await heard(token) }
   }
 
-  /// Vrai quand l'activité s'est terminée, même avant qu'on la suive ; faux si iOS cesse d'en parler.
-  @concurrent static func hasEnded(_ shown: Shown) async -> Bool {
-    guard let activity = system().first(where: { $0.id == shown.id }) else { return true }
-    for await state in activity.activityStateUpdates where state == .ended || state == .dismissed { return true }
-    return false
+  enum Fate: Sendable {
+    /// Terminée par l'app, le serveur ou iOS.
+    case over
+    /// Retirée d'un geste.
+    case swiped
+    /// iOS a cessé d'en parler.
+    case unheard
+  }
+
+  /// Ce qu'il advient de l'activité, même terminée avant qu'on la suive.
+  @concurrent static func fate(of shown: Shown) async -> Fate {
+    guard let activity = system().first(where: { $0.id == shown.id }), activity.activityState == .active || activity.activityState == .stale else { return .over }
+    for await state in activity.activityStateUpdates {
+      if state == .ended { return .over }
+      // Directement retirée, sans avoir été terminée.
+      if state == .dismissed { return ours.withLock { $0.contains(shown.id) } ? .over : .swiped }
+    }
+    return .unheard
+  }
+
+  /// Une seule activité par serveur relié : les autres se terminent tout de suite.
+  @concurrent static func tidy(_ servers: Set<String>) async {
+    let shown = onScreen()
+    let surplus = ShownActivity.surplus(shown.map { ShownActivity(id: $0.id, link: $0.attributes.link, at: $0.content.state.at) }, servers: servers)
+    for activity in shown where surplus.contains(activity.id) { await close(activity, nil, .immediate) }
+  }
+
+  /// Serveurs dont l'activité affichée ne s'ouvre pas.
+  @concurrent static func unreadable() async -> [String] {
+    onScreen().filter { $0.content.state.live == nil }.map(\.attributes.link)
   }
 
   @concurrent static func begin(_ live: Live, _ link: String, pushes: Bool) async {
@@ -122,11 +164,11 @@ nonisolated enum Island {
 
   @concurrent static func end(_ link: String, live: Live? = nil, after: TimeInterval = 0) async {
     for activity in activities(link) {
-      await activity.end(live.flatMap { content($0, link) }, dismissalPolicy: after == 0 ? .immediate : .after(.now.addingTimeInterval(after)))
+      await close(activity, live.flatMap { content($0, link) }, after == 0 ? .immediate : .after(.now.addingTimeInterval(after)))
     }
   }
 
   @concurrent static func endAll() async {
-    for activity in system() { await activity.end(nil, dismissalPolicy: .immediate) }
+    for activity in system() { await close(activity, nil, .immediate) }
   }
 }

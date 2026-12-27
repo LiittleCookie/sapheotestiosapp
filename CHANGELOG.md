@@ -4,6 +4,10 @@
 
 ### Ajouté / Added
 
+- iPhone : trois modes de notification (Toujours, App ouverte, Jamais), dans les réglages, par un appui long sur l'icône et au
+  centre de contrôle. L'autorisation d'iOS est demandée au premier lancement. À prouver sur un vrai appareil.
+  / iPhone: three notification modes (always, app open, never), in the settings, by long-pressing the icon and in Control
+  Center. The iOS permission is requested on first launch. Not yet proven on a real device.
 - Mac et iPhone : donner un nom et une note à une copie de travail, ou au dossier principal, depuis son menu. Le nom remplace la
   branche ou le dossier sur sa ligne, ses sessions et ses apps en développement, suit un changement fait ailleurs, et
   « Revenir au nom automatique » l'efface en gardant la note. Agent 0.6.0 ou plus récent.
@@ -13,10 +17,23 @@
 
 ### Changé / Changed
 
+- iPhone : le micro reste à côté de « Mettre à la suite » et d'« Envoyer ».
+  / iPhone: the microphone stays next to "Mettre à la suite" (queue) and "Envoyer" (send).
 - Agent : l'activité en direct de l'iPhone et la montre portent le nom choisi du worktree à la place de son dossier.
   / Agent: the iPhone's live activity and the watch carry the chosen name of the worktree instead of its folder.
 - Mac : « Retirer la copie » est dans le menu de la copie, avec « Nom et note ».
   / Mac: "Retirer la copie" (remove the copy) is in the copy's menu, with "Nom et note" (name and note).
+
+### Corrigé / Fixed
+
+- Agent : une question part toujours en notification « urgente », même quand l'activité en direct est affichée. Avant, seule
+  l'activité changeait, et rien ne se voyait sous « Ne pas déranger ». L'activité se met à jour sans bruit : un seul son.
+  / Agent: a question is always sent as a time-sensitive notification, even while the live activity is shown. Before, only the
+  activity changed, and nothing showed under Do Not Disturb. The activity updates silently: one sound only.
+- iPhone : une activité en direct qui ne s'ouvre pas dit pourquoi, et une copie de la seule clé de scellement sert de repli au
+  Trousseau. Une seule activité par serveur, et une activité balayée n'est pas relancée aussitôt. À prouver sur un vrai appareil.
+  / iPhone: a live activity that cannot be opened says why, and a copy of the sealing key alone backs up the Keychain. One
+  activity per server, and a swiped-away activity is not restarted right away. Not yet proven on a real device.
 
 ## 0.6.0, 27/12/2026
 

@@ -169,6 +169,23 @@ going back cancels it. The buttons do the same.
 - *Réglages → Protection* adds Face ID before allowing. Approval then happens in the app only: the island and
   the widget keep nothing but the refusal, and notifications open the session.
 
+## Being notified
+
+On first launch, iOS asks to allow notifications. If refused, a line at the top of the Agents screen says so, with a button
+to the iOS settings; it can be closed. *Réglages → Être prévenu* also reports urgent (time-sensitive) notifications and
+Live Activities turned off in iOS.
+
+The mode comes first:
+
+| Mode | What you get |
+|---|---|
+| **Toujours** (always) | notifications and Live Activity, even with the app closed |
+| **App ouverte** (app open) | while the app is on screen or in the background; the server wakes it and it writes the notification. iOS may delay that wake, and does not wake a closed app. Agent with `push.when`; an older agent only tells you while the app is on screen |
+| **Jamais** (never) | no notification and no activity, on any server; the filters are hidden |
+
+It can also be changed by long-pressing the app icon, or with a Control Center button that moves to the next mode. If a
+server is unreachable, the choice is kept and passed on at the next connection.
+
 ## Dynamic Island, Lock Screen and widgets
 
 A single Live Activity sums up the whole server: the most important session, its step, its time and the waiting
@@ -177,6 +194,11 @@ request. It offers the short answers. With the phone locked, iOS asks for Face I
 - App open: it keeps the activity up to date itself.
 - App closed: your server writes it, provided it has the [push key](#pushes-from-the-server).
 - An activity lives eight hours at most; Merja starts another one before that if an agent is still working.
+- One activity per server: duplicates, and those of a removed server, end when the app opens. Once swiped away, it does not
+  come back before you next return to the app.
+- If the island cannot open its content, it says why and what to do. For that case the app keeps, next to the Keychain, a
+  copy of the sealing key only (never the access token) in the folder shared with its extensions, excluded from backups.
+  *Réglages → Envois du serveur* shows which way the last read went.
 
 There are also two widgets (agents, account limits), a “Nouvelle session” button for Control Center, and Siri
 shortcuts: « Que font mes agents dans Merja ». To send a request by voice, see
@@ -341,7 +363,10 @@ and a half, `charge-*.log` what kept the Mac busy.
   to mobile data. In the simulator, the connection goes through an address in the same range.
 - Real pushes through Apple: island with the app closed, notifications, restart before eight hours.
 - Face ID, haptics, gestures and smoothness under a real finger.
-- Keychain shared between the app and its extensions, which requires a signed app.
+- Keychain shared between the app and its extensions, which requires a signed app, and the fallback copy of the key.
+- Notification modes: background wake, notification written by the app, icon shortcuts, Control Center button, permission
+  request on first launch.
+- Duplicate or swiped-away activities, on a real iPhone.
 - An app in development opened on a real iPhone, on mobile data, with a heavy project. In the simulator, the page goes
   through a fake agent.
 - Dictation: the microphone, the iPhone's own recognition and a real service. The simulator plays a sample dictation.

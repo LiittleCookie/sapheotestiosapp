@@ -10,6 +10,9 @@ struct AgentsView: View {
   @State private var name = ""
   @State private var typed = ""
   @State private var answer: SearchAnswer?
+  @AppStorage(NotifyMode.key, store: Vault.shared) private var mode = NotifyMode.always
+  @AppStorage("notifyBannerClosed", store: Vault.shared) private var isBannerClosed = false
+  @Environment(\.openURL) private var openURL
 
   var body: some View {
     @Bindable var model = model
@@ -17,6 +20,7 @@ struct AgentsView: View {
       List {
         if !typed.trimmingCharacters(in: .whitespaces).isEmpty { SearchResultsList(typed: typed, answer: answer) } else {
         Section {
+          if model.notificationsDenied, mode != .never, !isBannerClosed { refused.bare(EdgeInsets(top: 4, leading: 16, bottom: 6, trailing: 16)) }
           Header().bare(EdgeInsets(top: 4, leading: 16, bottom: 10, trailing: 16))
           if !store.asks.isEmpty { AskDeck(asks: store.asks).bare(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)) }
         }
@@ -66,6 +70,20 @@ struct AgentsView: View {
     .confirmationDialog("Terminer « \(closing?.name ?? "") » ?", isPresented: Binding { closing != nil } set: { if !$0 { closing = nil } }, titleVisibility: .visible, presenting: closing) { session in
       ClosingChoices(session: session) { copy in Task { await model.attempt { try await store.close(session, withCopy: copy) } } }
     } message: { ClosingChoices.message($0) }
+  }
+
+  private var refused: some View {
+    HStack(spacing: 4) {
+      Text("Notifications refusées").font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+      Button("Réglages d’iOS") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }
+        .font(.subheadline.weight(.semibold)).frame(minHeight: 44).buttonStyle(.borderless)
+      Button { withAnimation(.snappy) { isBannerClosed = true } } label: {
+        Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Ink.soft).frame(width: 44, height: 44).contentShape(.rect)
+      }
+      .buttonStyle(.borderless).accessibilityLabel("Fermer l’avertissement")
+    }
+    .padding(.leading, 16).padding(.trailing, 4).padding(.vertical, 2)
+    .card(18)
   }
 
   private var offline: Failure? { if case .offline(let failure) = store.link { failure } else { nil } }

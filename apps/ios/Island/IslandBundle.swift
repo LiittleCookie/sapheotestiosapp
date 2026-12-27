@@ -8,5 +8,6 @@ struct IslandBundle: WidgetBundle {
     AgentsWidget()
     QuotaWidget()
     NewSessionControl()
+    NotifyControl()
   }
 }

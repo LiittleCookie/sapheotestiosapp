@@ -207,7 +207,9 @@ struct PairingView: View {
       Haptics.drop()
       model.added(server)
       dismiss()
-      if await AppDelegate.askPermission() { await IslandKeeper.shared.register() }
+      // Déjà tranchée, iOS ne redemande rien. Refusée, le serveur s'inscrit quand même pour l'île.
+      if NotifyMode.current != .never { _ = await AppDelegate.askPermission() }
+      await IslandKeeper.shared.register()
     } catch {
       Haptics.failure()
       withAnimation(.snappy) { failure = error as? Failure ?? .offline }

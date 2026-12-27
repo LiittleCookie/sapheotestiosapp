@@ -39,6 +39,7 @@
   "devices.pairing",
   "live",
   "push",
+  "push.when",
   "team",
   "agent.update",
   "routines",

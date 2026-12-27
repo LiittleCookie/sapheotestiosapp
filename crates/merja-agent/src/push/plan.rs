@@ -189,7 +189,7 @@ impl Memory {
         }
         let note = self.news(reading, reach.preferences, now);
         if reach.preferences.when == PushWhen::Running {
-            steps.extend(self.through_the_app(note, reach, now));
+            steps.extend(self.through_the_app(note, reading, reach, now));
             return steps;
         }
         let asks = note.as_ref().is_some_and(|news| news.note == Note::Asks);
@@ -255,7 +255,13 @@ impl Memory {
 
     /// L'app ouverte montre tout elle-même. Restée muette après un réveil, elle a été fermée : son activité, que
     /// plus rien ne tient à jour, quitte l'écran.
-    fn through_the_app(&mut self, note: Option<News>, reach: Reach, now: i64) -> Vec<Step> {
+    fn through_the_app(
+        &mut self,
+        note: Option<News>,
+        reading: &Reading,
+        reach: Reach,
+        now: i64,
+    ) -> Vec<Step> {
         let mut steps = Vec::new();
         if let Some(woken) = self.woken_at_ms.filter(|at| now - at >= WAKE_ANSWER_MS) {
             self.woken_at_ms = None;
@@ -267,16 +273,21 @@ impl Memory {
         }
         if let Some(note) = note.filter(|_| reach.alerts) {
             self.woken_at_ms.get_or_insert(now);
+            self.remember(&note, reading);
             steps.push(Step::Wake(note));
         }
         steps
     }
 
     /// Une demande affichée se retire quand elle est réglée ailleurs.
-    fn alert(&mut self, news: News, reading: &Reading) -> Step {
+    fn remember(&mut self, news: &News, reading: &Reading) {
         if news.note == Note::Asks {
             self.posted.extend(reading.asks.iter().map(|ask| ask.request.clone()));
         }
+    }
+
+    fn alert(&mut self, news: News, reading: &Reading) -> Step {
+        self.remember(&news, reading);
         Step::Alert(news)
     }
 }
@@ -502,6 +513,9 @@ mod tests {
         let mut memory = Memory::default();
         memory.next(&asking(asked - 5_000), alive, asked);
         assert_eq!(memory.next(&asking(asked - 5_000), alive, later), []);
+        // Réglée ailleurs, sa notification se retire aussi.
+        let steps = memory.next(&working(0), alive, later + 1_000);
+        assert_eq!(steps, [Step::Withdraw(vec!["r".into()])]);
         // Rien n'est lancé à sa place, même sans activité.
         let none = Reach { activity: None, ..reach };
         assert_eq!(Memory::default().next(&working(0), none, 900_000), []);

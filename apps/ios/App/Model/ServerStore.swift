@@ -134,6 +134,7 @@ struct Ask: Identifiable, Hashable {
     adopt(live)
     ready()
     withAnimation { link = .online }
+    Task { await IslandKeeper.shared.linked(server) }
     for part in [Part.health, .projects, .pulls, .usage, .accounts, .tools, .assistants, .devices, .push, .routines, .prompts, .issues] where isLoaded(part) || part == .health || part == .accounts || part == .usage {
       Task { await read(part) }
     }

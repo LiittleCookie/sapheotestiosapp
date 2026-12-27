@@ -50,7 +50,9 @@ while true; do
   sleep 15
 done > "build/logs/charge-$look.log" &
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
-for _ in $(seq 50); do [ -s build/link ] && break; sleep 0.1; done
+# Sur un Mac débordé, Node peut mettre plus de cinq secondes à démarrer.
+for _ in $(seq 300); do [ -s build/link ] && break; sleep 0.1; done
+[ -s build/link ] || { echo "le faux agent n'a pas démarré"; cat "build/logs/faux-agent-$look.log"; exit 1; }
 [ -z "${CI:-}" ] || export TEST_RUNNER_MERJA_PATIENCE=4
 export TEST_RUNNER_MERJA_LINK
 TEST_RUNNER_MERJA_LINK="$(cat build/link)"

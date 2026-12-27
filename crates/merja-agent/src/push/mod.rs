@@ -199,13 +199,14 @@ impl Push {
         if activity.token.as_deref().is_some_and(|token| !hexadecimal(token)) {
             return Err(ApiError::invalid("bad_push_device", "malformed token"));
         }
-        let dismissed = activity.token.is_none() && activity.dismissed;
+        let swept = activity.token.is_none() && activity.dismissed;
         let shown = activity
             .token
             .map(|token| Shown { token, started_at_ms: activity.started_at_ms.min(now_ms()) });
         let known = self.change(|book| {
             let saved = book.devices.get_mut(device)?;
-            saved.dismissed = dismissed;
+            // Une activité que l'agent a lui-même terminée n'a pas été balayée, quoi qu'en dise iOS.
+            saved.dismissed = swept && (saved.activity.is_some() || saved.dismissed);
             let before = std::mem::replace(&mut saved.activity, shown);
             let token = |shown: &Option<Shown>| shown.as_ref().map(|shown| shown.token.clone());
             Some(token(&before) != token(&saved.activity))
@@ -655,8 +656,10 @@ mod tests {
         assert!(starts());
         push.show_activity("phone", shown(None, true)).unwrap();
         assert!(!starts());
-        // Finie d'elle-même, la suivante a le droit de venir.
+        // Finie d'elle-même, la suivante a le droit de venir, même si iOS n'a dit que sa disparition.
         push.show_activity("phone", shown(None, false)).unwrap();
+        assert!(starts());
+        push.show_activity("phone", shown(None, true)).unwrap();
         assert!(starts());
     }
 
