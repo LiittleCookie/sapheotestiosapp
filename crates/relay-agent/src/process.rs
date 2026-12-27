@@ -41,6 +41,72 @@ pub fn in_use(program: &str) -> bool {
         })
 }
 
+/// Un processus de l'utilisateur et son dossier courant.
+#[derive(Debug, Clone)]
+pub struct Working {
+    pub pid: u32,
+    pub name: String,
+    /// Chemin réel, même s'il a été effacé depuis.
+    pub folder: PathBuf,
+}
+
+/// Les processus de l'utilisateur et où ils travaillent. Ni l'agent, ni les `git` qu'il lance pour
+/// lire un dépôt, qui s'y placent le temps d'une commande.
+#[must_use]
+pub fn working() -> Vec<Working> {
+    let user = rustix::process::getuid().as_raw();
+    let agent = std::process::id();
+    let entries = std::fs::read_dir("/proc").into_iter().flatten().flatten();
+    entries
+        .filter(|entry| entry.metadata().is_ok_and(|data| data.uid() == user))
+        .filter_map(|entry| {
+            let pid: u32 = entry.file_name().to_str()?.parse().ok()?;
+            if pid == agent || reading_for(pid, agent) {
+                return None;
+            }
+            // Illisible pour un processus qui se protège ou vient de finir.
+            let folder = std::fs::read_link(entry.path().join("cwd")).ok()?;
+            let folder = match folder.to_str().and_then(|path| path.strip_suffix(" (deleted)")) {
+                Some(path) => PathBuf::from(path),
+                None => folder,
+            };
+            Some(Working { pid, name: name(pid)?, folder })
+        })
+        .collect()
+}
+
+/// Processus dont le dossier courant est dans `folder`.
+#[must_use]
+pub fn inside(folder: &Path) -> Vec<(u32, String)> {
+    let folder = folder.canonicalize().unwrap_or_else(|_| folder.to_path_buf());
+    let mut found: Vec<(u32, String)> = working()
+        .into_iter()
+        .filter(|process| process.folder.starts_with(&folder))
+        .map(|process| (process.pid, process.name))
+        .collect();
+    found.sort_unstable();
+    found
+}
+
+fn name(pid: u32) -> Option<String> {
+    let name = std::fs::read_to_string(format!("/proc/{pid}/comm")).ok()?;
+    Some(name.trim_end().chars().filter(|one| !one.is_control()).collect())
+}
+
+/// Est-ce un `git` lancé par l'agent, ou un de ses enfants ?
+fn reading_for(mut pid: u32, agent: u32) -> bool {
+    let mut git = false;
+    for _ in 0..16 {
+        git |= name(pid).is_some_and(|name| name == "git");
+        match parent(pid) {
+            Some(up) if up == agent => return git,
+            Some(up) if up > 1 => pid = up,
+            _ => return false,
+        }
+    }
+    false
+}
+
 /// Rien d'autre ne tourne dans ce terminal que son processus de départ.
 #[must_use]
 pub fn is_alone(root: u32) -> bool {
@@ -168,6 +234,35 @@ mod tests {
         drop(child.stdin.take());
         child.wait().unwrap();
         assert!(!in_use(&name));
+    }
+
+    #[test]
+    fn a_program_is_found_where_it_works_except_a_git_of_the_agent() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("ici");
+        std::fs::create_dir(&folder).unwrap();
+        let start = |program: &str, args: &[&str]| {
+            std::process::Command::new(program)
+                .args(args)
+                .current_dir(&folder)
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .unwrap()
+        };
+        let mut sleeping = start("sleep", &["30"]);
+        let mut reading = start("git", &["hash-object", "--stdin"]);
+        assert_eq!(inside(dir.path()), [(sleeping.id(), "sleep".to_owned())]);
+        // Effacé, le dossier retient encore ceux qui y sont.
+        let folder = folder.canonicalize().unwrap();
+        std::fs::remove_dir(&folder).unwrap();
+        assert_eq!(inside(&folder).len(), 1);
+        for child in [&mut sleeping, &mut reading] {
+            child.kill().unwrap();
+            child.wait().unwrap();
+        }
+        assert_eq!(inside(&folder), []);
     }
 
     #[test]

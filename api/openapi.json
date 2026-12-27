@@ -1400,6 +1400,40 @@
         ]
       }
     },
+    "/v1/projects/{id}/color": {
+      "put": {
+        "summary": "Couleur d'un projet, la même sur tous les appareils. `null` l'efface.",
+        "operationId": "put_projects_id_color",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectColor"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/projects/{id}/commit": {
       "post": {
         "summary": "Enregistre dans un commit les fichiers relus. Refusé si l'un d'eux a changé depuis. Les hooks du\ndépôt s'appliquent : la réponse peut prendre plusieurs minutes.",
@@ -1806,6 +1840,81 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReviewPull"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/projects/{id}/worktrees": {
+      "get": {
+        "summary": "Tous les dossiers de travail du dépôt, même créés hors de Relay.",
+        "operationId": "get_projects_id_worktrees",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Worktrees"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/projects/{id}/worktrees/label": {
+      "put": {
+        "summary": "Donne un nom et une note à un dossier de travail. Les deux sont remplacés.",
+        "operationId": "put_projects_id_worktrees_label",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "description": "Dossier de la copie, ou un dossier qu'elle contient.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorktreeLabel"
               }
             }
           },
@@ -7035,8 +7144,19 @@
       },
       "NewCopy": {
         "type": "object",
-        "description": "Copie de travail : un worktree Git, sur sa propre branche, à partir du dernier commit.",
+        "description": "Copie de travail : un worktree Git, sur sa propre branche. Sans `fresh` ni `base`, elle part du\ndernier commit du dossier.",
         "properties": {
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Branche de départ, locale ou `origin/…`. Implique `fresh`."
+          },
+          "fresh": {
+            "type": "boolean",
+            "description": "Branche neuve, partie de `base` ou de la branche principale du dépôt distant, relue juste\navant. Ce qui porte déjà ce nom est refusé au lieu d'être repris. Capacité\n`projects.copies.base`."
+          },
           "name": {
             "type": [
               "string",
@@ -7331,6 +7451,13 @@
           "path"
         ],
         "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Couleur choisie, `#rrggbb`. Capacité `projects.labels`."
+          },
           "git": {
             "oneOf": [
               {
@@ -7351,6 +7478,18 @@
           },
           "path": {
             "type": "string"
+          }
+        }
+      },
+      "ProjectColor": {
+        "type": "object",
+        "description": "`PUT /v1/projects/{id}/color`.",
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -10108,6 +10247,23 @@
           "sunday"
         ]
       },
+      "WorkingProcess": {
+        "type": "object",
+        "required": [
+          "pid",
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Worktree": {
         "type": "object",
         "required": [
@@ -10132,6 +10288,153 @@
           },
           "path": {
             "type": "string"
+          }
+        }
+      },
+      "WorktreeDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Worktree"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "changes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "description": "Fichiers pas encore enregistrés. `null` si Git n'a pas pu le dire.",
+                "minimum": 0
+              },
+              "last_activity_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              },
+              "locked": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "boolean",
+                "description": "Son dossier a disparu."
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ours": {
+                "type": "boolean",
+                "description": "Sa branche a été créée par Relay."
+              },
+              "processes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkingProcess"
+                },
+                "description": "Processus dont le dossier courant est dans ce worktree."
+              },
+              "pull": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/WorktreePull"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sessions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Sessions dont le dossier est dans ce worktree."
+              }
+            }
+          }
+        ]
+      },
+      "WorktreeLabel": {
+        "type": "object",
+        "description": "`PUT /v1/projects/{id}/worktrees/label` : remplace les deux, `null` ou vide efface.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "WorktreePull": {
+        "type": "object",
+        "description": "La pull request la plus récente de la branche, même fusionnée ou fermée.",
+        "required": [
+          "number",
+          "title",
+          "url",
+          "state"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "state": {
+            "$ref": "#/components/schemas/WorktreePullState"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "WorktreePullState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "draft",
+          "merged",
+          "closed"
+        ]
+      },
+      "Worktrees": {
+        "type": "object",
+        "description": "`GET /v1/projects/{id}/worktrees` : capacité `projects.worktrees`.",
+        "required": [
+          "worktrees"
+        ],
+        "properties": {
+          "pulls_known": {
+            "type": "boolean",
+            "description": "Faux si GitHub n'a pas pu être interrogé : un `pull` absent ne prouve alors rien."
+          },
+          "worktrees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorktreeDetail"
+            }
           }
         }
       }

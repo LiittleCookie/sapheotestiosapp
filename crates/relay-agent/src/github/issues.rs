@@ -166,7 +166,10 @@ impl Store {
             assistant: None,
             name: None,
             cwd: Some(folder.to_string_lossy().into_owned()),
-            copy: Some(NewCopy { name: Some(copy_name(number, &ticket.issue.title)) }),
+            copy: Some(NewCopy {
+                name: Some(copy_name(number, &ticket.issue.title)),
+                ..NewCopy::default()
+            }),
             team: false,
             account_id: wanted.account_id,
             cols: None,

@@ -352,7 +352,7 @@ impl<'a> Team<'a> {
         let request = CreateSession {
             kind,
             assistant: None,
-            copy: Some(NewCopy { name: Some(name.clone()) }),
+            copy: Some(NewCopy { name: Some(name.clone()), ..NewCopy::default() }),
             name: Some(name.clone()),
             cwd: Some(self.lead.cwd.clone()),
             team: false,
@@ -460,6 +460,7 @@ impl<'a> Team<'a> {
                     "copy_has_changes" => "elle contient du travail non enregistré",
                     "copy_in_use" => "une autre session y est ouverte",
                     "copy_has_commits" => "ses commits ne sont sur aucune branche",
+                    "copy_has_processes" => "des programmes y tournent encore",
                     _ => "Git a refusé de la retirer",
                 };
                 let copy = copy.display();

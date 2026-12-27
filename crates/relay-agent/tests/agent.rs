@@ -895,6 +895,93 @@ esac"#,
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn worktrees_are_shown_named_and_kept_while_a_program_works_there() {
+    let mut home = Home::new();
+    home.script("gh", "exit 4");
+    let project = home.root().join("repos/atelier");
+    std::fs::create_dir_all(&project).unwrap();
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &[
+            "-c",
+            "user.name=E",
+            "-c",
+            "user.email=e@example.com",
+            "commit",
+            "-qm",
+            "Début",
+            "--allow-empty",
+        ],
+        &["remote", "add", "origin", "git@github.com:exemple/atelier.git"],
+        // Créé à la main, hors de Relay.
+        &["worktree", "add", "-q", "-b", "essai", "../../essai"],
+    ] {
+        let mut git = home.command("git");
+        assert!(git.args(args).current_dir(&project).status().unwrap().success(), "{args:?}");
+    }
+    let copy = home.root().join("essai");
+    let client = home.start().await;
+    let id = client.get("/v1/projects").await[0]["id"].as_str().unwrap().to_owned();
+    let worktrees = format!("/v1/projects/{id}/worktrees");
+
+    let request = json!({ "kind": "shell", "cwd": copy, "cols": 80, "rows": 24 });
+    let (status, session) = client.call(Method::POST, "/v1/sessions", Some(request)).await;
+    assert_eq!(status, StatusCode::CREATED, "{session}");
+    let mut sleeping = home.command("sleep").arg("60").current_dir(&copy).spawn().unwrap();
+
+    let shown = client.get(&worktrees).await;
+    assert_eq!(shown["pulls_known"], false, "gh n'est pas connecté");
+    assert_eq!(shown["worktrees"][0]["main"], true);
+    assert_eq!(shown["worktrees"][0]["sessions"], json!([]));
+    let tree = &shown["worktrees"][1];
+    assert_eq!(
+        (&tree["branch"], &tree["ours"], &tree["changes"]),
+        (&json!("essai"), &json!(false), &json!(0))
+    );
+    assert_eq!(tree["sessions"], json!([session["id"]]));
+    let ran = json!({ "pid": sleeping.id(), "name": "sleep" });
+    assert!(tree["processes"].as_array().unwrap().contains(&ran), "{tree}");
+
+    let label = format!("{worktrees}/label?path={}", copy.display());
+    let wanted = json!({ "name": "Essai tarifs", "note": "À revoir" });
+    assert_eq!(client.call(Method::PUT, &label, Some(wanted)).await.0, StatusCode::NO_CONTENT);
+    let elsewhere = format!("{worktrees}/label?path={}", home.root().display());
+    let (status, _) = client.call(Method::PUT, &elsewhere, Some(json!({}))).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let color = format!("/v1/projects/{id}/color");
+    let wrong = json!({ "color": "bleu" });
+    let (status, refused) = client.call(Method::PUT, &color, Some(wrong)).await;
+    assert_eq!(
+        (status, &refused["error"]["code"]),
+        (StatusCode::UNPROCESSABLE_ENTITY, &json!("invalid_color"))
+    );
+    let blue = json!({ "color": "#336699" });
+    assert_eq!(client.call(Method::PUT, &color, Some(blue)).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(client.get("/v1/projects").await[0]["color"], "#336699");
+    assert_eq!(client.get(&format!("/v1/projects/{id}")).await["color"], "#336699");
+    assert_eq!(client.get(&worktrees).await["worktrees"][1]["name"], "Essai tarifs");
+
+    // La session fermée, le programme lancé à côté retient encore la copie.
+    let path = format!("/v1/sessions/{}", session["id"].as_str().unwrap());
+    client.call(Method::DELETE, &path, None).await;
+    let removal = format!("/v1/projects/{id}/copies?path={}", copy.display());
+    let (status, refused) = client.call(Method::DELETE, &removal, None).await;
+    assert_eq!(
+        (status, &refused["error"]["code"]),
+        (StatusCode::CONFLICT, &json!("copy_has_processes"))
+    );
+    let named = format!("sleep ({})", sleeping.id());
+    assert!(refused["error"]["message"].as_str().unwrap().contains(&named), "{refused}");
+    assert!(copy.is_dir());
+    sleeping.kill().unwrap();
+    sleeping.wait().unwrap();
+    let (status, removed) = client.call(Method::DELETE, &removal, None).await;
+    assert_eq!((status, copy.exists()), (StatusCode::OK, false), "{removed}");
+    let saved = std::fs::read_to_string(home.paths.config().join("projects.json")).unwrap();
+    assert!(!saved.contains("Essai tarifs") && saved.contains("#336699"), "{saved}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_app_in_development_is_found_in_its_worktree() {
     if !Path::new("/usr/bin/python3").exists() {
         eprintln!("NON VÉRIFIÉ : Python absent de cette machine");

@@ -637,12 +637,14 @@ async fn start(app: &App, id: &str, run: &str) {
         let folder = Path::new(&settings.cwd);
         match task.copy.filter(|copy| same_repository(copy, folder)) {
             Some(copy) => request.cwd = Some(copy.to_string_lossy().into_owned()),
-            None => request.copy = Some(NewCopy { name: Some(settings.name) }),
+            None => {
+                request.copy = Some(NewCopy { name: Some(settings.name), ..NewCopy::default() })
+            }
         }
     }
     let mut opened = app.open_session(request.clone(), None).await;
     // La branche de ce nom vit déjà ailleurs : celle d'une tâche supprimée, ou d'une homonyme.
-    if let Some(NewCopy { name: Some(name) }) = &mut request.copy
+    if let Some(NewCopy { name: Some(name), .. }) = &mut request.copy
         && opened.as_ref().is_err_and(|error| error.code == "branch_in_use")
     {
         *name = format!("{name} {}", &id[..4]);
