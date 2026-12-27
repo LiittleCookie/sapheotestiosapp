@@ -49,7 +49,7 @@ const INITIAL: Layout = {
 
 function load(server: string): Layout {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(`relay:layout:${server}`) ?? "null");
+    const saved: unknown = JSON.parse(localStorage.getItem(`merja:layout:${server}`) ?? "null");
     return saved ? { ...INITIAL, ...saved } : INITIAL;
   } catch {
     return INITIAL;
@@ -62,7 +62,7 @@ export function useLayout(server: string) {
     (next: (layout: Layout) => Layout) => {
       setLayout((current) => {
         const value = next(current);
-        localStorage.setItem(`relay:layout:${server}`, JSON.stringify(value));
+        localStorage.setItem(`merja:layout:${server}`, JSON.stringify(value));
         return value;
       });
     },
@@ -75,7 +75,7 @@ export function useLayout(server: string) {
 export function reveal(server: string, view: View, mode?: Mode | null): void {
   let layout = show(load(server), view);
   if (mode && view.kind === "session") layout = inMode(layout, view.id, mode);
-  localStorage.setItem(`relay:layout:${server}`, JSON.stringify(layout));
+  localStorage.setItem(`merja:layout:${server}`, JSON.stringify(layout));
 }
 
 export function show(layout: Layout, view: View): Layout {

@@ -1,7 +1,7 @@
 import CoreHaptics
 import UIKit
 
-/// Le toucher de Relay. Un cran quand un geste devient décidé, une goutte quand une réponse part.
+/// Le toucher de Merja. Un cran quand un geste devient décidé, une goutte quand une réponse part.
 enum Haptics {
   private static let rigid = UIImpactFeedbackGenerator(style: .rigid)
   private static let soft = UIImpactFeedbackGenerator(style: .soft)

@@ -33,7 +33,7 @@ export function insert(draft: string, at: number, spoken: string): [string, numb
 
 /** Une seule dictée à la fois : la grande fenêtre et le panneau se le disent. */
 const microphone =
-  typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("relay:mic");
+  typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("merja:mic");
 
 /** Du micro au texte. `onText` reçoit ce qui a été dit, jamais vide. */
 export function useDictation(server: string, onText: (text: string) => void) {

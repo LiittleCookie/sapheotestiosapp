@@ -1,8 +1,8 @@
 import CarPlay
-import RelayKit
+import MerjaKit
 import UIKit
 
-// Compilé toujours, branché seulement avec RELAY_CARPLAY = 1 (Config/Relay.xcconfig) : sans lui, l'app ne
+// Compilé toujours, branché seulement avec MERJA_CARPLAY = 1 (Config/Merja.xcconfig) : sans lui, l'app ne
 // déclare pas de scène et personne n'appelle ce délégué.
 
 final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
@@ -23,10 +23,10 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 }
 
 /// La liste des conversations, et par-dessus l'écran vocal de celle qu'on a choisie. Ce qui s'y dit est
-/// décidé dans RelayKit (`Car`) ; la boucle est celle de l'iPhone (`HandsFree`).
+/// décidé dans MerjaKit (`Car`) ; la boucle est celle de l'iPhone (`HandsFree`).
 private final class CarScreen {
   private let controller: CPInterfaceController
-  private let root = CPListTemplate(title: "Relay", sections: [])
+  private let root = CPListTemplate(title: "Merja", sections: [])
   private(set) var hands: HandsFree?
   private var voice: CPVoiceControlTemplate?
   private var shown: Car.List?

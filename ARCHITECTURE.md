@@ -1,4 +1,4 @@
-# Relay : architecture V1
+# Merja : architecture V1
 
 Avancement : [PLAN.md](PLAN.md).
 Les faits marqués **constaté** ont été relevés les 22 et 23/12/2026 sur le serveur de test, une machine
@@ -10,11 +10,11 @@ Debian 13 avec tmux 3.5a et un utilisateur sans root. Ceux marqués
 ```
 Mac                                              VPS (utilisateur standard, sans root)
 ┌───────────────────────────────┐                ┌────────────────────────────────────┐
-│ Relay.app                     │                │ relay-agent (service systemd user) │
+│ Merja.app                     │                │ merja-agent (service systemd user) │
 │                               │  HTTPS + WSS   │   API /v1                          │
 │ Interface React  ── IPC ──┐   │  Tailscale     │   ├─ sessions ── tmux (à part)     │
 │ xterm.js                  │   │ ─────────────► │   ├─ projets ─── git               │
-│                    relay-client│  ou tunnel SSH │   ├─ outils ──── claude, codex     │
+│                    merja-client│  ou tunnel SSH │   ├─ outils ──── claude, codex     │
 │                     (Rust) ───┘                │   ├─ conso, MCP, skills, consignes │
 │ Trousseau : clé SSH, jeton    │                │   └─ santé, appareils, mise à jour │
 └───────────────────────────────┘                └────────────────────────────────────┘
@@ -32,14 +32,14 @@ Trois principes :
 
 ```
 crates/
-  relay-protocol/   types de l'API (serde), génération d'openapi.json
-  relay-agent/      le binaire Linux
-  relay-client/     SSH, onboarding, client API, terminaux ; aucune dépendance à Tauri
+  merja-protocol/   types de l'API (serde), génération d'openapi.json
+  merja-agent/      le binaire Linux
+  merja-client/     SSH, onboarding, client API, terminaux ; aucune dépendance à Tauri
 apps/desktop/
   src/              interface React + TypeScript (Vite)
-  src-tauri/        coque Tauri mince : fenêtres, Trousseau, updater, passage vers relay-client
+  src-tauri/        coque Tauri mince : fenêtres, Trousseau, updater, passage vers merja-client
 apps/ios/           app iPhone en SwiftUI
-  RelayKit/         cœur Swift sans interface : modèles générés, liaison, règles ; testé sous Linux
+  MerjaKit/         cœur Swift sans interface : modèles générés, liaison, règles ; testé sous Linux
   App/  Island/  Notice/  Shared/   l'app, ses activités et widgets, ses notifications, ce qu'ils partagent
   Watch/            app Apple Watch ; CarPlay est dans App/CarPlay, inactif par défaut
 scripts/            compilation, versions, signature des mises à jour
@@ -47,7 +47,7 @@ scripts/            compilation, versions, signature des mises à jour
 docs/fr  docs/en    documentation utilisateur et développeur
 ```
 
-`relay-client` est séparé de Tauri pour une raison concrète : la coque Tauri ne se compile que
+`merja-client` est séparé de Tauri pour une raison concrète : la coque Tauri ne se compile que
 sur Mac. Tout ce qui porte de la logique vit dans des crates testables sous Linux.
 
 `openapi.json` est la source unique du contrat : les types TypeScript et les modèles Swift en sont générés.
@@ -59,36 +59,36 @@ sur Mac. Tout ce qui porte de la logique vit dans des crates testables sous Linu
 - Rust, `axum` et `rustls`, un binaire statique musl pour x86_64 et un pour aarch64. Aucune
   dépendance à la glibc du VPS.
 - Les deux binaires (11,4 et 9,5 Mo, tmux compris) sont embarqués dans l'app, qui choisit selon
-  `uname -m`. Le VPS n'a donc rien à télécharger pour installer Relay.
+  `uname -m`. Le VPS n'a donc rien à télécharger pour installer Merja.
 - Pas de base de données : fichiers JSON écrits de façon atomique. Le volume ne justifie pas plus.
 
 ### 3.2 Fichiers sur le VPS
 
 ```
-~/.local/bin/relay-agent                    lien vers la version active
-~/.local/share/relay/versions/<empreinte>/  binaires (active et précédente)
-~/.local/share/relay/bin/tmux               tmux 3.8a statique, embarqué dans l'agent
-~/.local/state/relay/                       sessions connues, relevés de conso, journaux
-~/.local/state/relay/routines.json          tâches programmées ; prompts.json : demandes ; issues.json : tickets confiés
-~/.local/state/relay/points/                états à restaurer : ce que Git ne porte pas
-~/.local/state/relay/library/               banques de skills (dépôts Git nus) ; registre library.json à côté
-~/.config/relay/                            réglages, certificat TLS, empreintes des jetons, service de dictée (0600)
-~/.config/systemd/user/relay-*.service      deux unités
-~/.local/share/relay-tools/                 Node et outils npm du catalogue (3.10), seulement si l'on en installe
+~/.local/bin/merja-agent                    lien vers la version active
+~/.local/share/merja/versions/<empreinte>/  binaires (active et précédente)
+~/.local/share/merja/bin/tmux               tmux 3.8a statique, embarqué dans l'agent
+~/.local/state/merja/                       sessions connues, relevés de conso, journaux
+~/.local/state/merja/routines.json          tâches programmées ; prompts.json : demandes ; issues.json : tickets confiés
+~/.local/state/merja/points/                états à restaurer : ce que Git ne porte pas
+~/.local/state/merja/library/               banques de skills (dépôts Git nus) ; registre library.json à côté
+~/.config/merja/                            réglages, certificat TLS, empreintes des jetons, service de dictée (0600)
+~/.config/systemd/user/merja-*.service      deux unités
+~/.local/share/merja-tools/                 Node et outils npm du catalogue (3.10), seulement si l'on en installe
 ```
 
-`relay-agent uninstall` retire ces chemins, les unités et la clé SSH dédiée d'`authorized_keys`.
-Il laisse intacts les projets, Claude Code, Codex, `relay-tools` et les réglages de chaque outil. L'app demande avant de
+`merja-agent uninstall` retire ces chemins, les unités et la clé SSH dédiée d'`authorized_keys`.
+Il laisse intacts les projets, Claude Code, Codex, `merja-tools` et les réglages de chaque outil. L'app demande avant de
 fermer des sessions encore ouvertes.
 
 ### 3.3 Sessions de terminal
 
-**Isolation.** Relay utilise son propre serveur tmux (socket
-`~/.local/state/relay/tmux.sock`) avec sa propre configuration. Les sessions tmux personnelles et celles d'autres
+**Isolation.** Merja utilise son propre serveur tmux (socket
+`~/.local/state/merja/tmux.sock`) avec sa propre configuration. Les sessions tmux personnelles et celles d'autres
 outils ne sont ni listées ni touchées.
 
-**Survie.** Le serveur tmux tourne dans sa propre unité `relay-tmux.service`, distincte de
-`relay-agent.service`. Redémarrer l'agent n'atteint donc pas les sessions.
+**Survie.** Le serveur tmux tourne dans sa propre unité `merja-tmux.service`, distincte de
+`merja-agent.service`. Redémarrer l'agent n'atteint donc pas les sessions.
 
 **Reprise exacte.** L'agent se connecte à tmux en *mode contrôle*, le protocole texte prévu pour
 piloter tmux depuis une autre application. Il reçoit la sortie brute de chaque terminal et la
@@ -110,7 +110,7 @@ le défilement et la sélection natifs dans xterm.js et permet plusieurs apparei
 L'agent utilise le tmux 3.8a statique qu'il embarque, et celui du système (3.2 au minimum) seulement si
 le sien ne peut pas s'exécuter. Le serveur tmux 3.5a de Debian 13 plante parfois quand une session se
 ferme, et emporte toutes les autres : 3 plantages pour 651 sessions ouvertes puis fermées, sans aucun
-code de Relay. Avec 3.8a, aucun pour 1 821 (**constaté** le 22/12/2026).
+code de Merja. Avec 3.8a, aucun pour 1 821 (**constaté** le 22/12/2026).
 
 Un client tmux 3.5a ne sait pas parler à un serveur 3.8a (**constaté**). Quand une mise à jour de
 l'agent apporte un autre tmux, l'ancien reste donc en place tant que des sessions en dépendent. Il est
@@ -162,7 +162,7 @@ Claude 2.1.350 vers 2.1.356 et de Codex 0.178.0 vers 0.179.0 :
 
 | Installation trouvée | Claude Code | Codex |
 |---|---|---|
-| Script officiel, dans le home | `claude install` et `claude update` marchent (**constaté**) ; Relay utilise `claude install` | `codex update` (**constaté**) |
+| Script officiel, dans le home | `claude install` et `claude update` marchent (**constaté**) ; Merja utilise `claude install` | `codex update` (**constaté**) |
 | npm, dossier de l'utilisateur | `claude update`, qui passe par npm (**constaté**) | `codex update`, qui passe par npm (**constaté**) |
 | npm, dossier de root | `claude update` **échoue**, droits insuffisants ; `claude install` pose une version à jour dans le home (**constaté**) | `codex update` **échoue** ; le script officiel pose une version à jour dans le home (**constaté**) |
 
@@ -177,7 +177,7 @@ l'agent aurait lancé l'ancien. Conséquences pour l'agent :
 - il signale une seconde copie, sans la supprimer.
 
 `claude install` respecte le canal `stable` choisi par l'utilisateur (**constaté** : 2.1.350 vers 2.1.352,
-alors que `latest` était en 2.1.356). Relay compare donc la version installée à celle du même canal.
+alors que `latest` était en 2.1.356). Merja compare donc la version installée à celle du même canal.
 
 **Sessions et mise à jour** (`upkeep.rs`). Remplacer un outil sous une session ouverte peut la casser.
 Sans accord, l'agent refuse donc (`sessions_open`). Avec accord, il arrête les terminaux concernés, met à
@@ -185,13 +185,13 @@ jour, vérifie la version, puis les rouvre par le chemin habituel, conversation 
 ait réussi ou non.
 
 **Mise à jour automatique**, coupée par défaut. Toutes les 30 minutes, ou dès l'activation, l'agent prend
-les outils un par un : une version plus récente existe, aucune session de Relay ne s'en sert, et aucun
-processus de l'utilisateur ne porte ce nom, même hors de Relay. Une version tentée ne l'est plus pendant
+les outils un par un : une version plus récente existe, aucune session de Merja ne s'en sert, et aucun
+processus de l'utilisateur ne porte ce nom, même hors de Merja. Une version tentée ne l'est plus pendant
 24 heures. Un outil du catalogue qui n'a ni paquet npm ni commande de mise à jour n'est pas concerné :
 rejouer son installation chaque jour serait du gâchis.
 
 **Fin de connexion.** `claude auth status` annonce `loginExpiresAt` (**constaté**, 2.1.357) : l'app prévient
-dans les trois derniers jours, comme Claude Code lui-même. Codex n'annonce rien, Relay non plus. Pendant
+dans les trois derniers jours, comme Claude Code lui-même. Codex n'annonce rien, Merja non plus. Pendant
 une reconnexion, l'état du compte est relu toutes les 2 secondes au lieu de 60.
 
 - Claude Code demande 4 Go de RAM selon sa documentation. L'onboarding prévient en dessous.
@@ -199,7 +199,7 @@ une reconnexion, l'état du compte est relu toutes les 2 secondes au lieu de 60.
   d'abord être activée dans les réglages de sécurité ChatGPT. Le guide l'explique avant de lancer la
   commande (**à prouver** sur un compte où elle est désactivée).
 - Un **compte** est un couple outil + dossier de configuration. Plusieurs comptes par outil sont
-  gérés dès la V1. Relay ne lit ni ne copie
+  gérés dès la V1. Merja ne lit ni ne copie
   jamais les fichiers d'identifiants : il demande l'état de connexion aux CLI.
 
 **Changer le compte d'une session** (`App::switch_account`, `handover.rs`). Les deux outils reprennent une
@@ -214,7 +214,7 @@ fin (**constaté** avec Claude Code 2.1.358 et Codex 0.180.0).
 
 Le service de Codex garde une conversation chargée et ignorerait la suite copiée. L'agent la lui fait
 décharger avant la copie, en l'archivant puis en la désarchivant : le journal n'en est pas modifié
-(**constaté**). Relay ne change jamais de compte de lui-même.
+(**constaté**). Merja ne change jamais de compte de lui-même.
 
 ### 3.6 Consommation
 
@@ -224,12 +224,12 @@ décharger avant la copie, en l'archivant puis en la désarchivant : le journal 
 | Limites du compte (%) | `rate_limits` transmis à la *statusline*, abonnements Pro, Max et Ultra | `rate_limits` des journaux (**constaté**) |
 | Coût | `cost.total_cost_usd`, estimation au tarif public faite par la CLI | indisponible |
 
-- Pour obtenir les limites Claude, les sessions lancées par Relay reçoivent une statusline via
+- Pour obtenir les limites Claude, les sessions lancées par Merja reçoivent une statusline via
   `claude --settings`, sans modifier les réglages de l'utilisateur. Elle enregistre les chiffres,
   puis affiche la statusline habituelle de l'utilisateur s'il en a une (**constaté**).
 - Chaque chiffre porte sa source et son heure de relevé. L'app écrit « relevé il y a 12 min »,
   pas « en direct ».
-- Relay lance Claude avec un identifiant de session choisi (`--session-id`), ce qui relie le
+- Merja lance Claude avec un identifiant de session choisi (`--session-id`), ce qui relie le
   terminal à sa conso avec certitude. Si l'utilisateur tape `claude` à la main et que le lien est
   ambigu, la conso compte pour le compte et reste « indisponible » pour le terminal.
 - Ces journaux ne sont pas un format garanti par les éditeurs. Lecture tolérante : un champ absent
@@ -289,7 +289,7 @@ terminal.
 
 **Codex.** L'agent se connecte au service local de Codex, celui auquel son propre terminal est relié.
 Rien, chez Codex, ne relie un terminal à une conversation encore vide. Le terminal passe donc par un
-relais, `relay-agent codex-bridge`, lancé dans le panneau tmux : il transmet tout sans rien changer et
+relais, `merja-agent codex-bridge`, lancé dans le panneau tmux : il transmet tout sans rien changer et
 note l'identifiant de la conversation affichée dans `state/codex/<session>.link`. Il vit avec le
 terminal, pas avec l'agent. S'il ne peut pas servir, Codex est lancé seul et le chat attend le premier
 message.
@@ -303,7 +303,7 @@ effacés à la fermeture de la session, au plus tard après sept jours.
 **Outil quitté.** Quitter l'outil laisse un shell dans le terminal, où un message du chat serait exécuté
 comme une commande. L'agent vérifie donc, avant le collage puis avant Entrée, que l'outil tient encore le
 terminal, d'après la commande du processus de départ. Dans le doute, il refuse (`tool_closed`). Entre
-l'outil et le shell, `relay-agent to-shell` jette pendant 250 ms ce qui était destiné à l'outil. Le fil
+l'outil et le shell, `merja-agent to-shell` jette pendant 250 ms ce qui était destiné à l'outil. Le fil
 passe à l'état `closed` : il se lit, et la session peut être rouverte tant que le shell ne fait rien.
 
 **Côté app.** L'app demande la suite d'un fil avec son `epoch` et son dernier numéro reçu, comme pour le
@@ -320,7 +320,7 @@ l'écran et n'envoie Entrée que si l'accord est bien choisi. Une formulation in
 le chat renvoie alors au terminal. Touches **constatées** sur Claude Code 2.1.357 et Codex 0.180.0.
 
 **Activité.** Une session dit si son outil travaille (`working`), si une demande attend (`waiting`) et quels
-sous-agents l'occupent (`agents`), même sans lecteur. `relay-client/pulse.rs` en tire l'état de l'icône de la
+sous-agents l'occupent (`agents`), même sans lecteur. `merja-client/pulse.rs` en tire l'état de l'icône de la
 barre de menus : une question passe avant un travail, un travail avant une fin. Une liaison perdue n'annonce
 jamais une fin.
 
@@ -333,14 +333,14 @@ avertissements ; l'installation reprend exactement le commit montré.
 
 - Liens, sous-modules et noms sortant du dossier : refusés avant toute écriture. 500 fichiers et
   25 Mio par skill, 300 Mio par dépôt, 12 dépôts gardés.
-- Relay ne remplace et n'efface que les dossiers de son registre, jamais à travers un lien, et pas un
+- Merja ne remplace et n'efface que les dossiers de son registre, jamais à travers un lien, et pas un
   dossier modifié à la main sans accord.
 - Une skill reste un texte qu'un agent suivra : les avertissements ne remplacent pas la lecture.
 
 ### 3.10 Outils des autres éditeurs
 
 `assistants/catalog.json` décrit chaque outil : programme, installation officielle, commande de mise à
-jour. Relay l'installe et l'ouvre dans un terminal, rien de plus : ni chat, ni compte, ni consommation, qui
+jour. Merja l'installe et l'ouvre dans un terminal, rien de plus : ni chat, ni compte, ni consommation, qui
 demanderaient de connaître le format de chacun. Ajouter un outil n'est qu'une entrée de ce fichier, et un
 logo dans l'app.
 
@@ -348,7 +348,7 @@ logo dans l'app.
 - Paquet npm (`install.sh`) : beaucoup de VPS n'ont pas Node, ou un Node trop ancien. Le Node officiel est
   posé à part, empreinte vérifiée, un préfixe par outil. Celui de l'utilisateur n'est ni remplacé ni placé
   devant.
-- Une copie npm installée par l'utilisateur est utilisée, jamais mise à jour par Relay.
+- Une copie npm installée par l'utilisateur est utilisée, jamais mise à jour par Merja.
 - Un outil en cours d'installation ou de mise à jour est réservé (`upkeep::Busy`) : aucune session ne
   s'ouvre dessus avant la fin (`tool_updating`). Une ancienne version de Node reste tant qu'un outil s'en sert.
 - Si l'agent redémarre pendant une mise à jour, les sessions fermées pour elle restent « interrompues » et
@@ -356,7 +356,7 @@ logo dans l'app.
 
 ### 3.11 État des fournisseurs
 
-Lu par l'app et non par l'agent (`relay-client/src/services/`) : l'état reste connu quand le serveur ne
+Lu par l'app et non par l'agent (`merja-client/src/services/`) : l'état reste connu quand le serveur ne
 répond plus, et les pages sont publiques.
 
 - `catalog.json` donne pour chaque outil sa page de statut, son flux et les services dont il dépend : un
@@ -373,8 +373,8 @@ répond plus, et les pages sont publiques.
 
 ### 3.12 Pull requests
 
-Lues et modifiées par l'agent (`relay-agent/src/github/`) avec `gh`, l'outil officiel de GitHub, déjà celui
-que les agents IA utilisent. Le jeton reste à `gh` : Relay ne le demande pas et n'ouvre pas son fichier.
+Lues et modifiées par l'agent (`merja-agent/src/github/`) avec `gh`, l'outil officiel de GitHub, déjà celui
+que les agents IA utilisent. Le jeton reste à `gh` : Merja ne le demande pas et n'ouvre pas son fichier.
 
 - Dépôt déduit de l'adresse distante du projet, sur github.com seulement. Propriétaire et nom sont limités aux
   caractères qui n'ont aucun effet dans une requête. `gh` est lancé depuis le home, avec `--repo` : il ne lit
@@ -390,7 +390,7 @@ que les agents IA utilisent. Le jeton reste à `gh` : Relay ne le demande pas et
 - Titre, description et commentaires viennent de tiers. L'app ne les interprète pas comme du HTML, n'ouvre que
   des adresses `https`, et ne les recopie pas dans la demande faite à une IA. Cette demande dit aussi de ne
   suivre aucune consigne trouvée dans la pull request : c'est une précaution, pas une garantie.
-- Installation : archive des Releases de `cli/cli` et sa somme SHA-256, dans `~/.local/share/relay-tools`.
+- Installation : archive des Releases de `cli/cli` et sa somme SHA-256, dans `~/.local/share/merja-tools`.
 
 ### 3.13 Tableau en direct et envois vers l'iPhone
 
@@ -411,7 +411,7 @@ lue en entier est marquée partielle : aucun client ne propose de l'accepter san
 Une seule activité par serveur, plutôt qu'une par session : iOS n'en montre qu'une dans l'île, et une demande ne
 doit pas se cacher derrière une autre.
 
-Pas de relais public : il faudrait garder la clé de l'éditeur sur un service central, que Relay n'a pas. La
+Pas de relais public : il faudrait garder la clé de l'éditeur sur un service central, que Merja n'a pas. La
 conséquence est écrite dans la documentation : la clé vient du compte qui a signé l'app.
 
 ### 3.14 App iPhone
@@ -434,7 +434,7 @@ conséquence est écrite dans la documentation : la clé vient du compte qui a s
   sur son adresse Tailscale.
 - La démonstration joue de vraies réponses enregistrées. Elle sert aussi aux essais et à la validation par Apple.
 - Résumé du jour, tâches programmées, demandes enregistrées, recherche, retour en arrière et tickets reprennent les routes
-  et les règles du Mac ; ces règles sont réécrites dans `RelayKit`. Un écran ne s'affiche que si l'agent annonce la
+  et les règles du Mac ; ces règles sont réécrites dans `MerjaKit`. Un écran ne s'affiche que si l'agent annonce la
   capacité correspondante. Le rappel quotidien est une notification locale, sans contenu de la journée.
 - Annotation : la capture est agrandie et dessinée en pixels de l'image (`Annotation.swift`), les traits y sont fondus,
   puis elle part avec la remarque, le chemin de la page et la taille de l'écran. Une question en attente la retient dans le
@@ -479,13 +479,13 @@ conséquence est écrite dans la documentation : la clé vient du compte qui a s
 ### 3.18 Copies de travail et équipes
 
 - Une copie est un `git worktree` ordinaire dans `~/worktrees` (`git/copies.rs`). Une session y garde `project_path`, le même
-  dossier dans le dépôt principal : c'est lui qui la range sous son projet. Une branche créée par Relay porte la marque
-  `branch.<nom>.relaycopy` dans la configuration du dépôt : elle seule peut être supprimée, une fois réunie.
+  dossier dans le dépôt principal : c'est lui qui la range sous son projet. Une branche créée par Merja porte la marque
+  `branch.<nom>.merjacopy` dans la configuration du dépôt : elle seule peut être supprimée, une fois réunie.
 - Retirer ne perd rien : refus si une session y est ouverte, si du travail n'est pas enregistré ou si des commits ne sont sur
   aucune branche.
-- Une équipe passe par un serveur MCP propre à la session qui dirige (`team.rs`) : `relay-agent team`, lancé par l'outil,
+- Une équipe passe par un serveur MCP propre à la session qui dirige (`team.rs`) : `merja-agent team`, lancé par l'outil,
   relaie chaque appel à l'agent par sa socket locale. Cinq outils : `start_agent`, `list_agents`, `read_agent`,
-  `message_agent`, `close_agent`. Il est donné au lancement (`--mcp-config` pour Claude Code, `-c mcp_servers.relay` pour
+  `message_agent`, `close_agent`. Il est donné au lancement (`--mcp-config` pour Claude Code, `-c mcp_servers.merja` pour
   Codex) : rien n'est écrit dans la configuration de l'utilisateur. **Constaté** : les consignes du serveur arrivent au
   modèle avec les deux outils.
 - Des sessions entières plutôt que les sous-agents de l'outil : l'utilisateur voit chacune, y répond et l'arrête. Un membre
@@ -500,7 +500,7 @@ conséquence est écrite dans la documentation : la clé vient du compte qui a s
   comme toutes les autres.
 - Un commit ne contient que ce qui a été lu. Chaque fichier porte une empreinte (inode, taille, date de changement) ; le
   client la rend avec le commit de départ. Si l'un d'eux a changé, rien n'est enregistré.
-- Le commit se prépare dans un index à part, `relay-index` dans le dossier de Git. Ce que l'utilisateur avait indexé pour
+- Le commit se prépare dans un index à part, `merja-index` dans le dossier de Git. Ce que l'utilisateur avait indexé pour
   d'autres fichiers reste en place, et un refus ne laisse aucune trace. `git commit --only` a été écarté : il remettrait un
   fichier retiré du suivi mais gardé sur le disque.
 - Le commit est celui de l'utilisateur : ses hooks, ses filtres et son identité s'appliquent. Leur réponse revient telle
@@ -529,10 +529,10 @@ conséquence est écrite dans la documentation : la clé vient du compte qui a s
 
 ### 3.22 Points de retour
 
-- `points.rs` prend un état avant chaque message parti de Relay et à l'annonce d'une demande tapée dans Claude Code. Codex
+- `points.rs` prend un état avant chaque message parti de Merja et à l'annonce d'une demande tapée dans Claude Code. Codex
   au terminal ne dit rien : l'état est pris au début du tour.
 - `git/points.rs` écrit les contenus octet pour octet, sans `git add` : ses conversions rendraient un autre fichier au
-  retour. Ni la branche, ni HEAD, ni l'index ne sont écrits. Les références sont sous `refs/relay/points`.
+  retour. Ni la branche, ni HEAD, ni l'index ne sont écrits. Les références sont sous `refs/merja/points`.
 - Une demande n'attend pas son point plus de 3 secondes, 1,5 seconde dans le hook de Claude Code. Un point en retard n'est
   pas enregistré : l'outil a pu écrire entre-temps.
 - Un retour garde d'abord l'état présent, lit tous les contenus avant d'écrire, et revient sur ses pas s'il échoue.
@@ -546,12 +546,12 @@ conséquence est écrite dans la documentation : la clé vient du compte qui a s
 
 ### 3.24 Panneau de la barre de menus
 
-- Une fenêtre ordinaire ramènerait Relay au premier plan en prenant le clavier. La page est déplacée dans un `NSPanel`
+- Une fenêtre ordinaire ramènerait Merja au premier plan en prenant le clavier. La page est déplacée dans un `NSPanel`
   « non activating » (`src-tauri/src/panel.rs`), par `objc2`, `objc2-app-kit` et `objc2-foundation`. `unsafe` reste interdit.
 - La fermeture au clic ailleurs est un relevé toutes les 100 ms : un observateur demanderait du code `unsafe`.
-- La place du panneau et le routage des événements sont dans `relay-client/src/panel.rs`, essayés sous Linux. La page est
+- La place du panneau et le routage des événements sont dans `merja-client/src/panel.rs`, essayés sous Linux. La page est
   dans `features/panel/`. Cachée, elle ne relit ni n'anime rien.
-- `.github/workflows/mac.yml` (branche `ci/mac-barre`) observe de l'extérieur, sur un Mac, que Relay ne passe pas au premier
+- `.github/workflows/mac.yml` (branche `ci/mac-barre`) observe de l'extérieur, sur un Mac, que Merja ne passe pas au premier
   plan.
 
 ### 3.25 Notes de version
@@ -563,12 +563,12 @@ conséquence est écrite dans la documentation : la clé vient du compte qui a s
 
 ### 3.26 Boucle vocale
 
-- La boucle est sans interface : `RelayKit/Talk.swift` (micro, voix et liaison remplaçables), `Spoken.swift` (ce qui se dit
+- La boucle est sans interface : `MerjaKit/Talk.swift` (micro, voix et liaison remplaçables), `Spoken.swift` (ce qui se dit
   et se comprend), `Endpoint.swift` (fin de phrase après 1,8 s de silence). Elle est testée sous Linux ; un autre écran
   pourra la reprendre.
 - La voix répond aux questions et n'autorise jamais : une voix mal comprise ne doit pas lancer une commande.
 - Commandes Siri (`Shortcuts.swift`) : « Demander à un agent » et « Dernière réponse » passent écran verrouillé, sauf si le
-  verrou Face ID de Relay est actif.
+  verrou Face ID de Merja est actif.
 
 ### 3.27 Apple Watch
 
@@ -584,7 +584,7 @@ conséquence est écrite dans la documentation : la clé vient du compte qui a s
 
 ### 3.28 CarPlay
 
-- Inactif : `RELAY_CARPLAY = 0` dans `Config/Relay.xcconfig` ne signe ni le droit ni la scène, car un droit non accordé par
+- Inactif : `MERJA_CARPLAY = 0` dans `Config/Merja.xcconfig` ne signe ni le droit ni la scène, car un droit non accordé par
   Apple ferait échouer l'export. Le code demande tout de même le SDK d'iOS 26.4.
 - Une liste de conversations (noms et états, jamais le texte d'une réponse), puis la boucle mains libres (3.26). Aucune
   autorisation ne s'y donne ; verrou Face ID actif, rien n'est disponible. Aucun écran n'a été exécuté : à prouver.
@@ -615,7 +615,7 @@ Règles de stabilité :
 | `POST /v1/sessions/{id}/chat/messages`, `/chat/interrupt` | envoyer un message, arrêter |
 | `GET, POST, PUT /v1/sessions/{id}/queue`, `DELETE …/queue/{item}` | demandes à la suite : lire, ajouter, mettre en pause ou reprendre, retirer |
 | `POST /v1/sessions/{id}/chat/requests/{request}` | répondre à une question, une autorisation, un plan ou un dossier à approuver |
-| `GET, PUT /v1/folders/trust` | approuver sans demander les dossiers ouverts depuis Relay |
+| `GET, PUT /v1/folders/trust` | approuver sans demander les dossiers ouverts depuis Merja |
 | `POST /v1/sessions/{id}/images` | déposer une image, pour un message ou un terminal |
 | `GET, PUT, DELETE /v1/voice` | service de dictée : lire, essayer puis garder, oublier |
 | `POST /v1/voice/transcript` | transcrire un enregistrement |
@@ -664,7 +664,7 @@ Règles de stabilité :
 pour le contrôle. Serveur : `hello`, `snapshot`, `resized`, `ended`. Client : `resize`, `theme` ; la
 saisie est une trame binaire brute. Numérotation propre à chaque démarrage de l'agent (`epoch`).
 
-**Appairage.** L'app Mac, ou `relay-agent pair` sur le serveur, affiche un QR code : `relay://pair` avec l'adresse
+**Appairage.** L'app Mac, ou `merja-agent pair` sur le serveur, affiche un QR code : `merja://pair` avec l'adresse
 Tailscale, l'empreinte du certificat et le code à usage unique. L'iPhone connaît donc le certificat avant sa
 première requête, et n'a jamais besoin du Mac ensuite.
 
@@ -680,7 +680,7 @@ réglable.
 - L'IP peut apparaître après le démarrage du VPS : l'agent la surveille et s'y attache dès qu'elle existe.
 
 L'app essaie Tailscale, puis le tunnel SSH. Le tunnel est un canal `direct-tcpip` ouvert par
-`relay-client` : la liaison n'ouvre aucun port sur le Mac. Écouter aussi en local rend ce repli immédiat
+`merja-client` : la liaison n'ouvre aucun port sur le Mac. Écouter aussi en local rend ce repli immédiat
 si Tailscale tombe, sans reconfigurer l'agent.
 
 Une app en développement passe aussi par SSH (`forward`), après un clic. Le Mac écoute sur `127.0.0.1` et
@@ -730,7 +730,7 @@ Le mot de passe SSH ne sert qu'à déposer la clé dédiée. Il n'est ni enregis
 peuvent rester en mémoire jusqu'à leur réutilisation, dans la vue web et la bibliothèque SSH. La clé
 privée (ed25519) et le jeton sont dans le Trousseau, jamais dans un fichier.
 
-Relay ne protège pas contre un VPS déjà compromis ni contre root sur ce VPS.
+Merja ne protège pas contre un VPS déjà compromis ni contre root sur ce VPS.
 
 ## 7. Onboarding
 
@@ -744,7 +744,7 @@ Relay ne protège pas contre un VPS déjà compromis ni contre root sur ce VPS.
 | e. Terminaux IA | installe ceux choisis, puis ouvre un vrai terminal pour la connexion au compte ; le lien s'ouvre sur le Mac | étape à passer et à reprendre depuis le dashboard |
 | f. Vérification | crée une session, écrit, coupe, reprend, compare, supprime | dit quelle étape a échoué et propose de la relancer |
 
-- **Offres de VPS** (`relay-client/src/offers/`) : catalogue livré avec l'app et daté, complété en direct
+- **Offres de VPS** (`merja-client/src/offers/`) : catalogue livré avec l'app et daté, complété en direct
   par les API publiques d'OVHcloud (prix, stock) et de Scaleway (stock). Seules des URL fixes sont lues,
   sans aucune donnée de l'utilisateur. Une source en panne donne « inconnu », jamais une valeur supposée.
   Classement : prix hors promotion, épuisés à la fin. Le stock confirmé ne départage que deux prix égaux,
@@ -753,7 +753,7 @@ Relay ne protège pas contre un VPS déjà compromis ni contre root sur ce VPS.
 - Chaque étape est rejouable sans dégât. Fermer l'app au milieu reprend à la bonne étape.
 - Un seul accord pour la liste complète des commandes de l'étape c, pas un clic par commande.
 - **Tailscale SSH** : quand il est actif, le port 22 de l'IP Tailscale est
-  servi par Tailscale, sans mot de passe ni clé (**constaté**). `relay-client` essaie donc d'abord cette
+  servi par Tailscale, sans mot de passe ni clé (**constaté**). `merja-client` essaie donc d'abord cette
   authentification et adapte l'écran au lieu de réclamer un mot de passe inutile.
 
 ### Protéger le serveur
@@ -767,9 +767,9 @@ l'utilisateur ne peut pas le remplacer. `sudo -k` ne garde pas le mot de passe p
   relancé par le panneau de l'hébergeur pendant l'attente revient aussi en arrière. Il attend ensuite un fichier que seule une nouvelle connexion
   SSH de l'app dépose. Une connexion déjà ouverte ne prouverait rien : elle survit à un pare-feu qui bloque les
   suivantes. Sans ce fichier en 180 s, ou si le terminal se ferme, les fichiers d'origine sont remis. Les
-  copies sont dans `/var/lib/relay-secure`, effacé une fois la décision prise. Un verrou interdit deux passages à la
+  copies sont dans `/var/lib/merja-secure`, effacé une fois la décision prise. Un verrou interdit deux passages à la
   fois, et une annulation interrompue se reprend.
-- **SSH** : un fichier à part, `00-relay.conf`, lu avant les autres. `sshd -t` puis `sshd -T` vérifient l'effet réel
+- **SSH** : un fichier à part, `00-merja.conf`, lu avant les autres. `sshd -t` puis `sshd -T` vérifient l'effet réel
   avant le rechargement. Les comptes sans clé sont listés avant d'aller plus loin.
 - **Pare-feu** : `ufw`, seulement si aucun autre n'est réglé. Les ports SSH viennent de la configuration effective et des
   prises réellement ouvertes.
@@ -790,20 +790,20 @@ Détail dans [ROOT-LIMITS.md](ROOT-LIMITS.md).
 |---|---|---|
 | Service permanent | `systemd --user` | lancement détaché, relancé par l'app et par `crontab @reboot` si disponible |
 | Survie à la déconnexion | `loginctl enable-linger`, refusé (« Access denied ») quand `polkitd` est absent, ce qui est le cas des Debian minimales (**constaté**) | une commande `sudo` unique est montrée, puis lancée par l'utilisateur dans un terminal de l'app (`needs.rs`) |
-| tmux absent ou trop vieux | binaire statique dans le dossier de Relay | aucun |
+| tmux absent ou trop vieux | binaire statique dans le dossier de Merja | aucun |
 | Git absent | aucun contournement prévu en V1 | terminaux disponibles, écran Projets expliqué |
 | Tailscale absent | `tailscaled` en mode *userspace*, dans le home (**à prouver**) | tunnel SSH |
-| Port inférieur à 1024 | inutile, Relay n'ouvre rien vers l'extérieur | sans objet |
+| Port inférieur à 1024 | inutile, Merja n'ouvre rien vers l'extérieur | sans objet |
 | Pare-feu, réglages de SSH | aucun moyen sans root | l'utilisateur lance le script dans un terminal, sinon l'app montre seulement l'état |
 
-Appartenir au groupe `docker` équivaut à être root. Relay ne s'en sert pas et les tests non plus, sinon
+Appartenir au groupe `docker` équivaut à être root. Merja ne s'en sert pas et les tests non plus, sinon
 ils ne prouveraient rien pour un utilisateur ordinaire.
 
 ## 9. Mises à jour
 
 **Agent.** L'app compare sa version embarquée à celle du VPS et propose la mise à jour.
 
-1. Envoi du binaire, contrôle SHA-256, essai à blanc (`relay-agent self-check`).
+1. Envoi du binaire, contrôle SHA-256, essai à blanc (`merja-agent self-check`).
 2. L'**ancien** binaire lance un superviseur dans une unité systemd temporaire. C'est lui qui
    bascule le lien et redémarre le service : un nouveau binaire qui plante ne peut pas bloquer le retour.
 3. Il attend une réponse stable, 30 secondes au plus (15 si l'agent reste muet) : bonne version, tmux
@@ -851,7 +851,7 @@ liaison avec chacun. Changer de serveur remonte l'écran entier : rien d'un serv
 | Vérifié sous Linux | Vérifié seulement sur un Mac |
 |---|---|
 | agent complet, vrais tmux, git, claude et codex | compilation de la coque Tauri |
-| `relay-client` : SSH, tunnel, onboarding, reprise | Trousseau, fenêtre, menus, raccourcis macOS |
+| `merja-client` : SSH, tunnel, onboarding, reprise | Trousseau, fenêtre, menus, raccourcis macOS |
 | interface dans Chromium, captures, clavier | rendu dans WebKit, updater, .dmg |
 | cœur de l'app iPhone, face aux réponses enregistrées de l'agent | app iPhone, île et liaison épinglée, dans un simulateur |
 
@@ -917,7 +917,7 @@ Prouvé au jalon 1, le 22/12/2026 :
 | Hypothèse | Preuve |
 |---|---|
 | Instantané puis direct sans trou ni doublon | 80 captures en plein flux sur 80 ; écrans de Claude Code et de Codex restitués à l'identique ; tests automatiques avec coupure et plantage |
-| `relay-tmux.service` survit au redémarrage de l'agent | agent tué par `kill -9` : même serveur tmux, vrai Claude Code intact |
+| `merja-tmux.service` survit au redémarrage de l'agent | agent tué par `kill -9` : même serveur tmux, vrai Claude Code intact |
 | Statusline passée par `--settings` | limites 5 h et 7 j reçues dès l'ouverture ; statusline personnelle toujours affichée |
 | tmux statique pour x86_64 et aarch64 | compilé avec zig, 1,3 Mo ; exécuté sur x86_64 seulement |
 | Reprise après redémarrage du VPS | simulé en arrêtant les deux services : conversations Claude Code et Codex reprises |
@@ -927,7 +927,7 @@ Prouvé au jalon 1, le 22/12/2026 :
 ## 12. Après la V1 : ce qui est déjà prêt
 
 - **iPad** : même code, mise en page à concevoir.
-- **Windows** : `relay-client` ne dépend pas de macOS ; seul le stockage des secrets change.
+- **Windows** : `merja-client` ne dépend pas de macOS ; seul le stockage des secrets change.
 - **Modification des MCP** : nouvelles routes et `capabilities`, sans rupture.
 
 Rien de cette liste n'est codé.

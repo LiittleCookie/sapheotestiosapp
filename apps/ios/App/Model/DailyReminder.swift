@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import UserNotifications
 
 /// Le rappel du soir : une notification locale, à l'heure choisie, tant qu'il est allumé. Elle ne promet rien
@@ -16,7 +16,7 @@ enum DailyReminder {
     center.removePendingNotificationRequests(withIdentifiers: [key])
     guard isOn else { return true }
     let content = UNMutableNotificationContent()
-    content.title = "Relay"
+    content.title = "Merja"
     content.body = "Votre journée est prête à relire"
     content.sound = .default
     content.userInfo = [info: true]

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/relay-protocol", "crates/relay-agent", "crates/relay-client"]
+members = ["crates/merja-protocol", "crates/merja-agent", "crates/merja-client"]
 
 [workspace.package]
 version = "0.5.0"
@@ -10,7 +10,7 @@ license = "Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-relay-protocol = { path = "crates/relay-protocol" }
+merja-protocol = { path = "crates/merja-protocol" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 tokio = { version = "1", features = ["full"] }

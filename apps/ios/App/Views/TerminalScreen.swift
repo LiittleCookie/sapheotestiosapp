@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftTerm
 import SwiftUI
 
@@ -43,7 +43,7 @@ struct TerminalScreen: View {
     Group {
       switch link.state {
       case .connecting: note("Ouverture du terminal", nil, nil)
-      case .lost(let failure): note(failure.what, failure.isFinal ? failure.fix : "Relay réessaie tout seul", nil)
+      case .lost(let failure): note(failure.what, failure.isFinal ? failure.fix : "Merja réessaie tout seul", nil)
       case .ended: note("Session terminée", nil, nil)
       case .live: if link.isForeign { note("Affiché à la taille d’un autre écran", nil, ("Adapter ici", { link.claim() })) }
       }

@@ -1,19 +1,19 @@
 import Foundation
 import Network
-import RelayKit
+import MerjaKit
 
 /// Une app en développement du serveur, ouverte sur cet iPhone : un port local, relié au sien par l'agent.
 /// Il n'écoute que sur l'iPhone lui-même, et seulement tant que l'écran qui la montre est affiché.
 actor SiteDoor {
-  private let api: RelayAPI
+  private let api: MerjaAPI
   private let remote: UInt16
   /// Numéro pris sur l'iPhone. Il se garde d'une ouverture à l'autre : l'adresse de la page en dépend.
   private var local: UInt16?
   private var doors: [NWListener] = []
   private var visits: [UUID: Task<Void, Never>] = [:]
-  private let queue = DispatchQueue(label: "relay.site")
+  private let queue = DispatchQueue(label: "merja.site")
 
-  init(_ port: Int, api: RelayAPI) { (remote, self.api) = (UInt16(clamping: port), api) }
+  init(_ port: Int, api: MerjaAPI) { (remote, self.api) = (UInt16(clamping: port), api) }
 
   /// Le même numéro que sur le serveur s'il est libre, pour que les adresses écrites dans l'app restent
   /// justes. `exactly` : sinon, rien.
@@ -78,7 +78,7 @@ actor SiteDoor {
   }
 
   /// Une connexion de la page, du début à la fin.
-  private static func carry(_ guest: NWConnection, to port: Int, _ api: RelayAPI) async {
+  private static func carry(_ guest: NWConnection, to port: Int, _ api: MerjaAPI) async {
     guard let app = try? await api.reach(port) else { return guest.cancel() }
     let end = { @Sendable in
       guest.cancel()

@@ -2466,6 +2466,64 @@ dependencies = [
 ]
 
 [[package]]
+name = "merja-client"
+version = "0.5.0"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "getrandom 0.4.4",
+ "hex",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "if-addrs",
+ "merja-protocol",
+ "qrcodegen",
+ "russh",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
+name = "merja-desktop"
+version = "0.5.0"
+dependencies = [
+ "merja-client",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "tauri-plugin-updater",
+ "tauri-plugin-window-state",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "merja-protocol"
+version = "0.5.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "utoipa",
+]
+
+[[package]]
 name = "mime"
 version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3484,64 +3542,6 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
-
-[[package]]
-name = "relay-client"
-version = "0.5.0"
-dependencies = [
- "base64 0.22.1",
- "bytes",
- "futures-util",
- "getrandom 0.4.4",
- "hex",
- "http-body-util",
- "hyper",
- "hyper-util",
- "if-addrs",
- "qrcodegen",
- "relay-protocol",
- "russh",
- "rustls",
- "serde",
- "serde_json",
- "sha2",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite",
- "tracing",
- "zeroize",
-]
-
-[[package]]
-name = "relay-desktop"
-version = "0.5.0"
-dependencies = [
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "relay-client",
- "security-framework",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "tauri-plugin-updater",
- "tauri-plugin-window-state",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "relay-protocol"
-version = "0.5.0"
-dependencies = [
- "serde",
- "serde_json",
- "utoipa",
-]
 
 [[package]]
 name = "reqwest"

@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 /// Ce qui attend d'être fait, ce qui vous est confié d'abord. La section vit dans la liste des relectures.
@@ -23,7 +23,7 @@ struct IssueSections: View {
 
   private func notes(_ issues: Issues) -> String {
     var lines = issues.repositories.filter { ($0.open ?? 0) > $0.issues.count }
-      .map { "\($0.name) a \($0.open ?? 0) tickets ouverts. Relay montre les \($0.issues.count) derniers modifiés." }
+      .map { "\($0.name) a \($0.open ?? 0) tickets ouverts. Merja montre les \($0.issues.count) derniers modifiés." }
     let hidden = issues.repositories.filter { !$0.readable }.map(\.name)
     if !hidden.isEmpty { lines.append("GitHub ne montre pas les tickets de \(Format.list(hidden)). Ils sont fermés sur ce dépôt, ou ce compte n’y a pas accès.") }
     return lines.joined(separator: "\n")
@@ -157,7 +157,7 @@ private struct StartIssueSheet: View {
     NavigationStack {
       Form {
         Section {
-          Text("Relay ouvre une session dans une copie du projet, sur sa propre branche. L’agent corrige, vérifie, puis ouvre une pull request, avec la consigne de ne pas la fusionner.")
+          Text("Merja ouvre une session dans une copie du projet, sur sa propre branche. L’agent corrige, vérifie, puis ouvre une pull request, avec la consigne de ne pas la fusionner.")
           Text("N’importe qui peut écrire un ticket. Relisez-le avant de le confier.").foregroundStyle(Ink.soft)
         }
         .font(.subheadline).listRowBackground(Ink.card)

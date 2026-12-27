@@ -1,19 +1,19 @@
-# Relay
+# Merja
 
-Relay is a Mac app that runs Claude Code, Codex and other AI tools on your own server: close the Mac and the work goes on
+Merja is a Mac app that runs Claude Code, Codex and other AI tools on your own server: close the Mac and the work goes on
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/chat-dark.webp">
-  <img src="docs/images/chat-light.webp" alt="A conversation in Relay, showing the agent's steps and changed files">
+  <img src="docs/images/chat-light.webp" alt="A conversation in Merja, showing the agent's steps and changed files">
 </picture>
 
 [Français](README.md)
 
-"Relay" is a working name. The app's interface is in French only.
+Merja was called Relay up to version 0.5.0. The app's interface is in French only.
 
 ## What it changes
 
-Your sessions run on the server. A dropped network or a sleeping Mac does not stop them, and you find the screen where it now is. Restarting the server stops the programs: Relay can then reopen a Claude Code or Codex conversation.
+Your sessions run on the server. A dropped network or a sleeping Mac does not stop them, and you find the screen where it now is. Restarting the server stops the programs: Merja can then reopen a Claude Code or Codex conversation.
 
 ### Chat or terminal, on the same session
 
@@ -26,7 +26,7 @@ With Claude Code and Codex, you switch between the two at any time. The chat unf
 
 ### Follow the agents at a glance
 
-Subagents show under their session, and a drawing shows the Git branches moving forward and joining. In the Mac's menu bar, Relay's icon tells whether an agent is working, waiting for your answer or done, even with the window closed. A click opens [a panel](docs/en/app.md#the-panel) to answer, write or start a request without leaving the app you are in.
+Subagents show under their session, and a drawing shows the Git branches moving forward and joining. In the Mac's menu bar, Merja's icon tells whether an agent is working, waiting for your answer or done, even with the window closed. A click opens [a panel](docs/en/app.md#the-panel) to answer, write or start a request without leaving the app you are in.
 
 When an app runs in development, a button with its port opens it in your browser, for each project and each working copy. It goes through SSH, exposing nothing to the Internet.
 
@@ -44,24 +44,24 @@ The iPhone app shows who is working and what is waiting. A permission is given w
 
 ### Know where an outage comes from
 
-When Claude Code or Codex stops answering, Relay tells you whether the vendor has announced an incident. It reads the official status pages of the tools you installed and warns you in the session concerned. [Vendors followed](docs/en/app.md#status-of-the-services).
+When Claude Code or Codex stops answering, Merja tells you whether the vendor has announced an incident. It reads the official status pages of the tools you installed and warns you in the session concerned. [Vendors followed](docs/en/app.md#status-of-the-services).
 
 ### Review and merge as a team
 
-The GitHub pull requests of all your projects are on one screen, those waiting for your review first. Relay shows the checks, the reviews and the changed files. You give your opinion, you merge, or you first ask Claude Code or Codex for a review. [How it works](docs/en/app.md#pull-requests).
+The GitHub pull requests of all your projects are on one screen, those waiting for your review first. Merja shows the checks, the reviews and the changed files. You give your opinion, you merge, or you first ask Claude Code or Codex for a review. [How it works](docs/en/app.md#pull-requests).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/pulls-dark.webp">
-  <img src="docs/images/pulls-light.webp" alt="A pull request in Relay: checks, expected review and changed files">
+  <img src="docs/images/pulls-light.webp" alt="A pull request in Merja: checks, expected review and changed files">
 </picture>
 
 ### Protect the server
 
-Right after the installation, Relay shows what already protects your server and offers the rest: keys only, firewall, bans for addresses that insist, security updates. It then checks that it can still connect. If not, the server goes back to its previous settings by itself. On Debian and Ubuntu, [with an administrator account](docs/en/app.md#protect-the-server).
+Right after the installation, Merja shows what already protects your server and offers the rest: keys only, firewall, bans for addresses that insist, security updates. It then checks that it can still connect. If not, the server goes back to its previous settings by itself. On Debian and Ubuntu, [with an administrator account](docs/en/app.md#protect-the-server).
 
 ### See what you use
 
-Usage is broken down by account, session and project. Relay also points out costly settings and habits.
+Usage is broken down by account, session and project. Merja also points out costly settings and habits.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/consommation-dark.webp">
@@ -70,11 +70,11 @@ Usage is broken down by account, session and project. Relay also points out cost
 
 ### Move from one account to another
 
-With several Claude Code or Codex accounts, each session shows its own and what is left on it. When you open a session, Relay recommends the account to use, for example the one whose limit renews soon. When one reaches its limit, you continue the same conversation with another. [What to know first](docs/en/app.md#several-accounts).
+With several Claude Code or Codex accounts, each session shows its own and what is left on it. When you open a session, Merja recommends the account to use, for example the one whose limit renews soon. When one reaches its limit, you continue the same conversation with another. [What to know first](docs/en/app.md#several-accounts).
 
 ### Skills, MCP servers and accounts
 
-You install skills after reviewing them. You see whether your MCP servers respond, and Relay warns you when the Claude Code sign-in is about to end.
+You install skills after reviewing them. You see whether your MCP servers respond, and Merja warns you when the Claude Code sign-in is about to end.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/skills-dark.webp">
@@ -108,18 +108,18 @@ Get the `.dmg` file from the repository's [Releases](../../releases) tab. You ca
 
 The app has no Apple certificate, so macOS blocks its first launch.
 
-1. Open the `.dmg` and drag Relay into Applications
-2. Open Relay once, then close the blocking message
+1. Open the `.dmg` and drag Merja into Applications
+2. Open Merja once, then close the blocking message
 3. In System Settings, open "Privacy & Security"
 4. At the bottom of the page, click "Open Anyway" and confirm
 
-These are the standard macOS steps. We have not checked them with a Relay `.dmg` yet. macOS may also ask for Keychain access again after an update.
+These are the standard macOS steps. We have not checked them with a Merja `.dmg` yet. macOS may also ask for Keychain access again after an update.
 
 At first launch the app guides you: [set up a server](docs/en/app.md#set-up-a-server).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/accueil-dark.webp">
-  <img src="docs/images/accueil-light.webp" alt="Relay setup screen asking where your projects will live">
+  <img src="docs/images/accueil-light.webp" alt="Merja setup screen asking where your projects will live">
 </picture>
 
 ### Build it yourself
@@ -138,7 +138,7 @@ Details: [build the app](docs/en/app.md#build-on-a-mac) and [the agent](docs/en/
 
 ```mermaid
 flowchart LR
-  Mac["Relay app on the Mac"] -- "Tailscale or SSH tunnel" --> Agent["Relay agent on the server"]
+  Mac["Merja app on the Mac"] -- "Tailscale or SSH tunnel" --> Agent["Merja agent on the server"]
   Agent --> Tmux["tmux"]
   Tmux --> Tools["Claude Code, Codex, other tools"]
 ```
@@ -172,7 +172,7 @@ Not checked yet:
 . scripts/env.sh
 cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo build -p relay-agent -p relay-client --bins --example bridge
+cargo build -p merja-agent -p merja-client --bins --example bridge
 cd apps/desktop && npm ci
 npm run typecheck && npm run lint && npm test
 npm run test:app
@@ -196,6 +196,6 @@ To open the interface against a simulated server, see [develop](docs/en/app.md#d
 
 ## Licence
 
-Relay is free software, under the [Apache License 2.0](LICENSE). The components it includes keep their own: [list and texts](THIRD-PARTY-LICENSES.txt).
+Merja is free software, under the [Apache License 2.0](LICENSE). The components it includes keep their own: [list and texts](THIRD-PARTY-LICENSES.txt).
 
 Tool logos belong to their vendors. Their origin is noted [next to the files](apps/desktop/src/features/tools/logos/LISEZMOI.md).

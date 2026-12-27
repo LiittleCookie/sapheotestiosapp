@@ -28,7 +28,7 @@ export const voice = {
     language ? `${service}, ${language.toLowerCase()}` : `${service}, langue reconnue seule`,
 
   remote:
-    "Votre voix part de votre serveur vers ce service, qui la transcrit et facture l’usage à votre compte. Relay ne garde pas l’enregistrement.",
+    "Votre voix part de votre serveur vers ce service, qui la transcrit et facture l’usage à votre compte. Merja ne garde pas l’enregistrement.",
   local:
     "Votre voix ne va qu’à cette adresse. Convient à whisper.cpp, faster-whisper, LocalAI et à tout service compatible avec l’API d’OpenAI.",
   key: "Clé d’API",

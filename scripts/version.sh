@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 desktop=apps/desktop
-ios=apps/ios/Config/Relay.xcconfig
+ios=apps/ios/Config/Merja.xcconfig
 
 current() { sed -n 's/^ *"\{0,1\}version"\{0,1\} *[:=] *"\([^"]*\)".*/\1/p' "$1" | head -1; }
 

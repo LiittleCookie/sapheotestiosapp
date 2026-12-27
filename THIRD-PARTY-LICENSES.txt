@@ -1,7 +1,7 @@
-THIRD-PARTY SOFTWARE IN RELAY
+THIRD-PARTY SOFTWARE IN MERJA
 
-Relay is licensed under the Apache License 2.0, see LICENSE. It includes the software listed below, under
-its own licenses. When a component offers a choice that includes Apache-2.0, Relay uses it under Apache-2.0.
+Merja is licensed under the Apache License 2.0, see LICENSE. It includes the software listed below, under
+its own licenses. When a component offers a choice that includes Apache-2.0, Merja uses it under Apache-2.0.
 
 Written by scripts/licenses.mjs. Do not edit by hand.
 

@@ -9,7 +9,7 @@ const mac = { id: "d1", name: "Mac", created_at_ms: 0, last_seen_ms: null, curre
 const phone = { ...mac, id: "d2", name: "iPhone", current: false };
 
 const pairing = () => ({
-  link: "relay://pair?v=1&host=100.64.0.9&port=7410&fp=ab&code=0A1B2C3D4E&name=vps",
+  link: "merja://pair?v=1&host=100.64.0.9&port=7410&fp=ab&code=0A1B2C3D4E&name=vps",
   qr: { size: 21, path: "M0,0h7v1h-7z" },
   code: "0A1B2C3D4E",
   expires_at_ms: Date.now() + 300_000,

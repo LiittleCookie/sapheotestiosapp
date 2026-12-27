@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const WEB = process.env.RELAY_WEB ?? `${ROOT}/apps/desktop/dist-bridge`;
+const WEB = process.env.MERJA_WEB ?? `${ROOT}/apps/desktop/dist-bridge`;
 
 export interface Target {
   host: string;
@@ -74,8 +74,8 @@ export const test = base.extend<{
         stdio: ["ignore", "pipe", "inherit"],
         env: {
           ...process.env,
-          ...(update && { RELAY_DEMO_UPDATE: update }),
-          ...(notes && { RELAY_DEMO_NOTES: notes }),
+          ...(update && { MERJA_DEMO_UPDATE: update }),
+          ...(notes && { MERJA_DEMO_NOTES: notes }),
         },
       },
     );
@@ -162,13 +162,13 @@ export async function finish(page: Page, until: Until = "done"): Promise<void> {
   await verify.waitFor();
   if (until === "verify") return;
   await verify.click();
-  await page.getByRole("button", { name: "Ouvrir Relay" }).click();
+  await page.getByRole("button", { name: "Ouvrir Merja" }).click();
   await page.getByRole("navigation", { name: "Navigation" }).waitFor();
 }
 
-const SHOTS = process.env.RELAY_SHOTS;
+const SHOTS = process.env.MERJA_SHOTS;
 
-/** Captures à la demande : `RELAY_SHOTS=dossier`. */
+/** Captures à la demande : `MERJA_SHOTS=dossier`. */
 export async function shoot(page: Page, name: string): Promise<void> {
   if (!SHOTS) return;
   for (const width of [1180, 760]) {

@@ -102,7 +102,7 @@ export interface Service {
   name: string;
   vendor: string;
   page: string | null;
-  /** Relay sait lire cette page. Sinon, seul son lien est proposé. */
+  /** Merja sait lire cette page. Sinon, seul son lien est proposé. */
   readable: boolean;
   /** `null` : inconnu, jamais « tout va bien ». */
   level: "operational" | "maintenance" | "degraded" | "partial_outage" | "major_outage" | null;

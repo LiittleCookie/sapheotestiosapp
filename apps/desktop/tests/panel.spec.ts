@@ -25,7 +25,7 @@ test("depuis le panneau : répondre, écrire dans une conversation, créer une d
 
   await page.setViewportSize({ width: 400, height: 580 });
   await page.goto(panel);
-  const main = page.getByRole("main", { name: "Relay, barre de menus" });
+  const main = page.getByRole("main", { name: "Merja, barre de menus" });
   await expect(main.getByText("Aucune session")).toBeVisible();
   await shot(page, "1-vide");
 

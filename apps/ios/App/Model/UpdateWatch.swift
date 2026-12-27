@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import StoreKit
 import UIKit
 
@@ -14,7 +14,7 @@ import UIKit
   private var lastLook: ContinuousClock.Instant?
 
   private static let source = URL(string: "https://github.com/hugoinformatique/relay/releases/latest/download/latest.json")!
-  /// La fiche de Relay dans TestFlight, sinon TestFlight lui-même.
+  /// La fiche de Merja dans TestFlight, sinon TestFlight lui-même.
   private static let page = URL(string: "itms-beta://beta.itunes.apple.com/v1/app/6852122066")!
   private static let testFlight = URL(string: "https://testflight.apple.com")!
   private static let later = "updateLater"
@@ -48,7 +48,7 @@ import UIKit
   private func latest() async -> AppRelease? {
     #if targetEnvironment(simulator)
     // Un simulateur n'a pas TestFlight : l'essai donne lui-même le numéro à annoncer.
-    return ProcessInfo.processInfo.environment["RELAY_RELEASE"].map(AppRelease.init(version:))
+    return ProcessInfo.processInfo.environment["MERJA_RELEASE"].map(AppRelease.init(version:))
     #else
     // Compilée chez soi, l'app ne se met pas à jour par TestFlight.
     guard case .verified(let copy) = try? await AppTransaction.shared, copy.environment == .sandbox else { return nil }

@@ -1,5 +1,5 @@
 import Foundation
-import RelayKit
+import MerjaKit
 
 /// Attend qu'un serveur se présente, tant que l'écran d'accueil est affiché. Rien n'écoute le reste du temps.
 @Observable final class Doorbell {
@@ -89,7 +89,7 @@ private nonisolated final class Porch: Sendable {
     }
     let (visitors, doors) = AsyncStream.makeStream(of: PairingLink.self, bufferingPolicy: .bufferingNewest(8))
     // Un visiteur à la fois, quelques secondes au plus.
-    let source = DispatchSource.makeReadSource(fileDescriptor: door, queue: DispatchQueue(label: "relay.accueil"))
+    let source = DispatchSource.makeReadSource(fileDescriptor: door, queue: DispatchQueue(label: "merja.accueil"))
     source.setEventHandler {
       let visitor = accept(door, nil, nil)
       guard visitor >= 0 else { return }

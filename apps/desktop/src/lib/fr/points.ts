@@ -6,10 +6,10 @@ const NAMED = 8;
 export const points = {
   title: "Retour en arrière",
   intro:
-    "Relay garde l’état des fichiers avant chaque demande. Revenir en arrière change vos fichiers, pas la conversation.",
+    "Merja garde l’état des fichiers avant chaque demande. Revenir en arrière change vos fichiers, pas la conversation.",
   loading: "Lecture des états gardés",
-  offline: "Relay relira les états gardés dès le retour du serveur.",
-  empty: "Aucun état gardé pour l’instant. Relay en garde un à chaque demande envoyée.",
+  offline: "Merja relira les états gardés dès le retour du serveur.",
+  empty: "Aucun état gardé pour l’instant. Merja en garde un à chaque demande envoyée.",
   before: "Revenir avant cette demande",
   beforeRestore: "Avant un retour en arrière",
   unnamed: "Demande au texte indisponible",
@@ -78,7 +78,7 @@ export const points = {
 export const pointFailures = {
   restore_blocked: {
     what: "Le retour est bloqué",
-    fix: "Un fichier que Relay ne garde pas occupe la place d’un fichier à rétablir. Déplacez-le, puis réessayez.",
+    fix: "Un fichier que Merja ne garde pas occupe la place d’un fichier à rétablir. Déplacez-le, puis réessayez.",
   },
   restore_failed: {
     what: "Le retour n’a pas pu se faire",

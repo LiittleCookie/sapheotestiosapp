@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 /// Une conversation suivie en direct.
@@ -33,10 +33,10 @@ import SwiftUI
   @ObservationIgnored private var again = false
   /// Images des demandes à la suite, pour les retrouver si on les modifie.
   @ObservationIgnored private var kept: [String: Picture] = [:]
-  @ObservationIgnored private let api: RelayAPI
+  @ObservationIgnored private let api: MerjaAPI
   @ObservationIgnored private let changed: () -> Void
 
-  init(_ session: String, api: RelayAPI, changed: @escaping () -> Void) {
+  init(_ session: String, api: MerjaAPI, changed: @escaping () -> Void) {
     (self.session, self.api, self.changed) = (session, api, changed)
     draft = Vault.shared.string(forKey: "draft.\(session)") ?? ""
   }

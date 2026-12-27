@@ -1,5 +1,5 @@
 import Observation
-import RelayKit
+import MerjaKit
 import SwiftTerm
 import UIKit
 
@@ -19,14 +19,14 @@ import UIKit
 
   @ObservationIgnored weak var view: TerminalView?
   @ObservationIgnored private let session: String
-  @ObservationIgnored private let api: RelayAPI
+  @ObservationIgnored private let api: MerjaAPI
   @ObservationIgnored private var size: (columns: Int, rows: Int)?
   @ObservationIgnored private var epoch: String?
   @ObservationIgnored private var position: UInt64?
   @ObservationIgnored private var outbox: AsyncStream<WireMessage>.Continuation?
   @ObservationIgnored private var expectsSnapshot = false
 
-  init(_ session: String, api: RelayAPI) { (self.session, self.api) = (session, api) }
+  init(_ session: String, api: MerjaAPI) { (self.session, self.api) = (session, api) }
 
   /// Vit aussi longtemps que l'écran.
   func run() async {
@@ -66,7 +66,7 @@ import UIKit
       while true {
         switch try await socket.receive() {
         case .text(let text):
-          guard let message: ServerMessage = try? RelayAPI.decode(from: Data(text.utf8)) else { continue }
+          guard let message: ServerMessage = try? MerjaAPI.decode(from: Data(text.utf8)) else { continue }
           if case .hello = message {
             ready()
             state = .live

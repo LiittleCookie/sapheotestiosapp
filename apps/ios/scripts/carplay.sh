@@ -5,12 +5,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 want="${1:?0 ou 1}"
 options=()
-[ "$want" = 1 ] && options=(RELAY_CARPLAY=1)
+[ "$want" = 1 ] && options=(MERJA_CARPLAY=1)
 # Sans signature, aucun droit n'est écrit dans l'app : on lit le fichier avec lequel elle serait signée.
-entitlements="$(xcodebuild -project Relay.xcodeproj -scheme Relay -configuration Release -destination "generic/platform=iOS" \
+entitlements="$(xcodebuild -project Merja.xcodeproj -scheme Merja -configuration Release -destination "generic/platform=iOS" \
   -derivedDataPath build/derived -skipPackagePluginValidation -skipMacroValidation -showBuildSettings -json ${options[@]+"${options[@]}"} 2>/dev/null \
-  | python3 -c 'import json,sys; print(next(t["buildSettings"]["CODE_SIGN_ENTITLEMENTS"] for t in json.load(sys.stdin) if t["target"] == "Relay"))')"
-python3 - "$want" build/derived/Build/Products/Release-iphoneos/Relay.app/Info.plist "$entitlements" <<'PY'
+  | python3 -c 'import json,sys; print(next(t["buildSettings"]["CODE_SIGN_ENTITLEMENTS"] for t in json.load(sys.stdin) if t["target"] == "Merja"))')"
+python3 - "$want" build/derived/Build/Products/Release-iphoneos/Merja.app/Info.plist "$entitlements" <<'PY'
 import plistlib, sys
 
 want, info, used = sys.argv[1] == "1", sys.argv[2], sys.argv[3]
@@ -25,7 +25,7 @@ if want:
         problems.append(f"{used} ne porte pas le droit CarPlay")
     if rights != read("Config/App.entitlements"):
         problems.append(f"{used} et Config/App.entitlements ont divergé")
-    if [s.get("UISceneDelegateClassName") for s in scenes.get(role, [])] != ["Relay.CarPlaySceneDelegate"]:
+    if [s.get("UISceneDelegateClassName") for s in scenes.get(role, [])] != ["Merja.CarPlaySceneDelegate"]:
         problems.append(f"la scène CarPlay manque dans Info.plist, qui déclare : {app.get('UIApplicationSceneManifest')}")
 else:
     if any("carplay" in name.lower() for name in rights):

@@ -278,7 +278,7 @@ describe("accueil", () => {
       sessions: { a: [session("t1", { kind: "shell" })] },
     });
     open([server("a", "Atelier")]);
-    await userEvent.click(await screen.findByRole("button", { name: /s’ouvre dans Relay/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /s’ouvre dans Merja/ }));
     await waitFor(() =>
       expect(seen.shell).toEqual([
         { command: "panel_open", args: { server: "a", session: "t1", draft: null } },
@@ -302,7 +302,7 @@ test("le brouillon reste d'une ouverture à l'autre, puis déménage dans la gra
   await userEvent.click(await screen.findByRole("button", { name: /^brouillon/ }));
   expect((await screen.findByRole<HTMLTextAreaElement>("textbox")).value).toBe("à moitié écrit");
 
-  await userEvent.click(screen.getByRole("button", { name: "Ouvrir dans Relay" }));
+  await userEvent.click(screen.getByRole("button", { name: "Ouvrir dans Merja" }));
   await waitFor(() =>
     expect(seen.shell.at(-1)).toEqual({
       command: "panel_open",
@@ -414,9 +414,9 @@ test("les flèches parcourent les conversations et Entrée ouvre", async () => {
   await screen.findByRole("heading", { name: "bas" });
 });
 
-test("sans serveur, un bouton ouvre Relay", async () => {
+test("sans serveur, un bouton ouvre Merja", async () => {
   const seen = world({ servers: [], sessions: {} });
   open([]);
-  await userEvent.click(await screen.findByRole("button", { name: "Ouvrir Relay" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Ouvrir Merja" }));
   await waitFor(() => expect(seen.shell[0]?.command).toBe("panel_open"));
 });

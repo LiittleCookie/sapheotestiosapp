@@ -9,7 +9,7 @@ import { FailureNotice, Provider } from "@/ui";
 import { reveal } from "./layout";
 import { Shell } from "./Shell";
 
-const CHOSEN = "relay:server";
+const CHOSEN = "merja:server";
 
 export function App() {
   return (

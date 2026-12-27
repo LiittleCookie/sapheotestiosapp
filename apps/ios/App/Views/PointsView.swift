@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 /// Le retour en arrière : les états gardés, ce qu'un retour changerait, puis ce qui vient d'être fait.
@@ -21,10 +21,10 @@ struct PointsSheet: View {
   var body: some View {
     NavigationStack(path: $path) {
       List {
-        Section { Text("Relay garde l’état des fichiers avant chaque demande. Revenir en arrière change vos fichiers, pas la conversation.").font(.subheadline).foregroundStyle(Ink.soft).bare() }
+        Section { Text("Merja garde l’état des fichiers avant chaque demande. Revenir en arrière change vos fichiers, pas la conversation.").font(.subheadline).foregroundStyle(Ink.soft).bare() }
         Loaded(value: points, failure: failure, retry: read) { points in
           if let words = access(points.access) { Quiet(title: words.0, message: words.1).bare() }
-          else if points.items.isEmpty { Text("Aucun état gardé pour l’instant. Relay en garde un à chaque demande envoyée.").foregroundStyle(Ink.soft).bare() }
+          else if points.items.isEmpty { Text("Aucun état gardé pour l’instant. Merja en garde un à chaque demande envoyée.").foregroundStyle(Ink.soft).bare() }
           ForEach(points.items) { point in
             NavigationLink(value: Step.point(point.id)) {
               VStack(alignment: .leading, spacing: 2) {

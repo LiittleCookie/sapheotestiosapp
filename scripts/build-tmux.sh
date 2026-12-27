@@ -4,8 +4,8 @@
 set -euo pipefail
 . "$(dirname "$0")/env.sh"
 
-sources="$RELAY_ROOT/.toolchain/sources"
-output="$RELAY_ROOT/dist/tmux"
+sources="$MERJA_ROOT/.toolchain/sources"
+output="$MERJA_ROOT/dist/tmux"
 mkdir -p "$sources" "$output"
 
 # Nom, SHA-256 (recoupé avec les formules Homebrew), puis les adresses à essayer dans l'ordre. Un site peut répondre
@@ -34,7 +34,7 @@ fetch ncurses 355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11 \
 
 build() (
     arch="$1"
-    work="$RELAY_ROOT/.toolchain/build-tmux-$arch"
+    work="$MERJA_ROOT/.toolchain/build-tmux-$arch"
     prefix="$work/prefix"
     mkdir -p "$prefix"
     cd "$work"
@@ -82,7 +82,7 @@ for arch in "$@"; do
 done
 for arch in "$@"; do
     if wait "${jobs[$arch]}"; then
-        rm -rf "$output/$arch.log" "$RELAY_ROOT/.toolchain/build-tmux-$arch"
+        rm -rf "$output/$arch.log" "$MERJA_ROOT/.toolchain/build-tmux-$arch"
         echo "dist/tmux/$arch : $(sha256sum <"$output/$arch" | cut -c1-16)"
     else
         echo "échec pour $arch, voir dist/tmux/$arch.log" >&2

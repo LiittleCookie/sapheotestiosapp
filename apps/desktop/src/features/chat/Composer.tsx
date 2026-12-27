@@ -182,8 +182,8 @@ export function Composer({
   useEffect(() => {
     if (!active) return;
     const listen = () => shortcut.current();
-    window.addEventListener("relay:dictate", listen);
-    return () => window.removeEventListener("relay:dictate", listen);
+    window.addEventListener("merja:dictate", listen);
+    return () => window.removeEventListener("merja:dictate", listen);
   }, [active]);
   // Un micro ouvert dans un onglet caché ne se voit plus : ce qui est dit rejoint le brouillon.
   useEffect(() => {

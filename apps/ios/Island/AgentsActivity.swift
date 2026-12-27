@@ -1,6 +1,6 @@
 import ActivityKit
 import AppIntents
-import RelayKit
+import MerjaKit
 import SwiftUI
 import WidgetKit
 
@@ -23,7 +23,7 @@ struct AgentsActivity: Widget {
         DynamicIslandExpandedRegion(.leading, priority: 1) {
           HStack(spacing: 7) {
             DropMark(mood: live?.mood ?? .unknown, count: live?.working ?? 0, size: 28)
-            Text(lead?.name ?? "Relay").font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
+            Text(lead?.name ?? "Merja").font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
           }
           .frame(height: 34).padding(.leading, 4)
         }
@@ -253,7 +253,7 @@ private struct LockScreen: View {
         HStack(spacing: 10) {
           DropMark(mood: live?.mood ?? .unknown, count: live?.working ?? 0, size: 30)
           VStack(alignment: .leading, spacing: 1) {
-            Text(live?.leading?.name ?? "Relay").font(.headline).lineLimit(1)
+            Text(live?.leading?.name ?? "Merja").font(.headline).lineLimit(1)
             Text(isStale ? "Dernier état connu, \(Format.when(ms: state.at * 1000))" : live?.caption ?? "Ouvrez l’app pour actualiser")
               .font(.caption).foregroundStyle(.secondary).lineLimit(1)
           }
@@ -277,7 +277,7 @@ private struct Small: View {
     HStack(spacing: 8) {
       DropMark(mood: live?.mood ?? .unknown, count: live?.working ?? 0, size: 26)
       VStack(alignment: .leading, spacing: 0) {
-        Text(live?.leading?.name ?? "Relay").font(.headline).lineLimit(1)
+        Text(live?.leading?.name ?? "Merja").font(.headline).lineLimit(1)
         Text(live?.ask?.content.title ?? live?.caption ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(2)
       }
       Spacer(minLength: 0)

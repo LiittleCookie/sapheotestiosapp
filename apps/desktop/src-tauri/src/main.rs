@@ -1,4 +1,4 @@
-//! Coque Mac de Relay : fenêtre, Trousseau, menu et mises à jour. Tout le reste est dans `relay-client`.
+//! Coque Mac de Merja : fenêtre, Trousseau, menu et mises à jour. Tout le reste est dans `merja-client`.
 
 mod keychain;
 mod menu;
@@ -9,13 +9,13 @@ mod update;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use relay_client::appearance::Appearance;
-use relay_client::core::{Core, Host};
-use relay_client::failure::{Failure, Outcome};
-use relay_client::install::Agents;
-use relay_client::panel::{Listeners, MAIN, PANEL};
-use relay_client::pulse::Pulse;
-use relay_client::web::Web;
+use merja_client::appearance::Appearance;
+use merja_client::core::{Core, Host};
+use merja_client::failure::{Failure, Outcome};
+use merja_client::install::Agents;
+use merja_client::panel::{Listeners, MAIN, PANEL};
+use merja_client::pulse::Pulse;
+use merja_client::web::Web;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -158,8 +158,8 @@ fn core(
 }
 
 fn main() -> tauri::Result<()> {
-    let filter = tracing_subscriber::EnvFilter::try_from_env("RELAY_LOG");
-    let filter = filter.unwrap_or_else(|_| "warn,relay_client=info".into());
+    let filter = tracing_subscriber::EnvFilter::try_from_env("MERJA_LOG");
+    let filter = filter.unwrap_or_else(|_| "warn,merja_client=info".into());
     tracing_subscriber::fmt().with_env_filter(filter).init();
 
     let listener = Arc::new(Listener::default());

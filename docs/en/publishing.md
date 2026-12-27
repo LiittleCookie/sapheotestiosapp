@@ -41,9 +41,9 @@ The Tauri updater only accepts a signed archive. This key is independent from Ap
 
 | GitHub setting | Type | Content |
 |---|---|---|
-| `TAURI_SIGNING_PRIVATE_KEY` | secret | private key created by `npx tauri signer generate -w relay.key` |
+| `TAURI_SIGNING_PRIVATE_KEY` | secret | private key created by `npx tauri signer generate -w merja.key` |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | secret | its password |
-| `RELAY_UPDATE_PUBKEY` | variable | content of the `.pub` file created with the key |
+| `MERJA_UPDATE_PUBKEY` | variable | content of the `.pub` file created with the key |
 
 Keep a copy of the private key and its password outside GitHub. Without it, installed apps can no longer be
 updated; with it, anyone can sign a version they will accept.
@@ -72,13 +72,13 @@ To do once, in the developer account:
    it the export would probably be refused, iPhone included (not yet proven;
    [Apple's help](https://developer.apple.com/help/account/identifiers/register-an-app-id)). The first one also
    has *Push Notifications* and *Time Sensitive Notifications*. The project's identifier is
-   `fr.hugoinformatique.relay.ios`.
+   `fr.hugoinformatique.merja.ios`.
 2. *App Store Connect → Apps*: create the app with that first identifier.
 3. *App Store Connect → Users and Access → Integrations*: an API key with the *Admin* role, required by signing
    managed by Apple.
 
 GitHub secrets: `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_PRIVATE_KEY`, the same as above, and
-`APPLE_TEAM_ID`. The `RELAY_IOS_BUNDLE_ID` variable replaces the project's identifier if needed.
+`APPLE_TEAM_ID`. The `MERJA_IOS_BUNDLE_ID` variable replaces the project's identifier if needed.
 
 The notification key (APNs) is another `.p8` key. It goes on your server, never in GitHub:
 [iphone.md](iphone.md#pushes-from-the-server).
