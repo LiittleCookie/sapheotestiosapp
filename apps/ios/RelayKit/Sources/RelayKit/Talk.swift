@@ -288,7 +288,7 @@ import Observation
   }
 
   private func handle(_ request: ChatRequest) async throws {
-    guard case .questions(let body) = request.content, !body.questions.contains(where: \.secret) else {
+    guard case .questions(let body) = request.content, !request.terminal, !body.questions.contains(where: \.secret) else {
       try await say(Spoken.permission(request.content, tool: tool))
       return try await onScreen(request)
     }
