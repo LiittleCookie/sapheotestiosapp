@@ -228,6 +228,8 @@ struct Ask: Identifiable, Hashable {
     case .routines: routines != nil
     case .prompts: prompts != nil
     case .issues: issues != nil
+    case .needs: needs != nil
+    case .advice: advice != nil
     }
   }
 
