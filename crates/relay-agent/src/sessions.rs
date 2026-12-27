@@ -1094,7 +1094,7 @@ impl Sessions {
                     // `--mcp-config` prend tout ce qui le suit jusqu'à l'option suivante.
                     args.extend(["--mcp-config".to_owned(), tools]);
                 }
-                args.extend(["--settings".to_owned(), self.claude_settings(record.team)]);
+                args.extend(["--settings".to_owned(), self.claude_settings(record)]);
                 args.extend(options::arguments(Tool::Claude, &program, &wanted).await);
                 if let Some(id) = conversation {
                     // Une conversation sans message n'a pas de journal, et ne peut pas être reprise.
@@ -1167,7 +1167,7 @@ impl Sessions {
 
     /// Ligne d'état et hooks ajoutés pour cette seule session, sans toucher aux réglages de
     /// l'utilisateur : ses propres hooks continuent de s'exécuter.
-    fn claude_settings(&self, team: bool) -> String {
+    fn claude_settings(&self, record: &Record) -> String {
         let binary = self.paths.binary().to_string_lossy().replace('\'', r"'\''");
         let statusline = format!("'{binary}' statusline");
         // Un hook qui échoue avec le code 2 bloque l'outil : un agent d'une autre version ne doit
@@ -1187,10 +1187,12 @@ impl Sessions {
             "statusLine": { "type": "command", "command": statusline },
             "hooks": hooks,
         });
-        if team {
-            // S'ajoute aux autorisations de l'utilisateur, et ne couvre que les outils d'équipe.
-            settings["permissions"] = serde_json::json!({ "allow": [team::PERMISSION] });
-        }
+        // S'ajoute aux autorisations de l'utilisateur : lire ce qu'il a joint à cette session, et se
+        // servir des outils d'équipe.
+        let joined = crate::files::folder(&self.paths, &record.id);
+        let mut allow = vec![format!("Read(/{}/**)", joined.display())];
+        allow.extend(record.team.then(|| team::PERMISSION.to_owned()));
+        settings["permissions"] = serde_json::json!({ "allow": allow });
         settings.to_string()
     }
 

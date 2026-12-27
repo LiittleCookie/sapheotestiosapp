@@ -1092,3 +1092,30 @@ async fn a_ticket_is_given_to_an_agent_in_its_own_copy() {
         (StatusCode::CONFLICT, &json!("issue_in_progress"))
     );
 }
+
+/// Un fichier joint est rangé hors du projet : sans cette règle, Claude Code demanderait à le lire.
+#[tokio::test(flavor = "multi_thread")]
+async fn claude_may_read_what_was_joined_to_its_own_session() {
+    let mut stage = Stage::new();
+    stage.program(
+        "claude",
+        "#!/bin/sh\n[ \"$1\" = --settings ] && printf '%s' \"$2\" > \"$HOME/reglages\"\nsleep 60\n",
+    );
+    stage.start().await;
+    let body = json!({ "kind": "claude", "cwd": "atelier-velo" });
+    let (status, session) = stage.call(Method::POST, "/v1/sessions", Some(body)).await;
+    assert_eq!(status, StatusCode::CREATED, "{session}");
+    let written = stage.paths.home.join("reglages");
+    let start = Instant::now();
+    let settings: Value = loop {
+        let read = std::fs::read(&written).ok();
+        if let Some(settings) = read.and_then(|text| serde_json::from_slice(&text).ok()) {
+            break settings;
+        }
+        assert!(start.elapsed() < Duration::from_secs(10));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    let own = stage.paths.state().join("files").join(session["id"].as_str().unwrap());
+    let expected = format!("Read(/{}/**)", own.display());
+    assert_eq!(settings["permissions"]["allow"], json!([expected]));
+}

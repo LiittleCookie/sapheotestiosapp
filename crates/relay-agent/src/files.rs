@@ -39,6 +39,12 @@ fn root(paths: &Paths) -> PathBuf {
     paths.state().join("files")
 }
 
+/// Dossier des fichiers d'une session.
+#[must_use]
+pub fn folder(paths: &Paths, session: &str) -> PathBuf {
+    root(paths).join(session)
+}
+
 #[must_use]
 pub fn too_large() -> ApiError {
     let status = axum::http::StatusCode::PAYLOAD_TOO_LARGE;
@@ -112,7 +118,7 @@ where
     let failed = |error| ApiError::internal("the file could not be saved", error);
     let name = clean(name);
     let id = random_hex(16).map_err(failed)?;
-    let kept = root(paths).join(session);
+    let kept = folder(paths, session);
     let before = used(&kept);
     if before >= limits.session {
         return Err(full());
@@ -157,11 +163,11 @@ pub fn find(paths: &Paths, session: &str, ids: &[String]) -> ApiResult<Vec<Strin
     if ids.len() > MAX_PER_MESSAGE {
         return Err(ApiError::invalid("too_many_files", "a message carries 10 files at most"));
     }
-    let folder = root(paths).join(session);
+    let kept = folder(paths, session);
     ids.iter()
         .map(|id| {
             let plain = !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_hexdigit());
-            let held = plain.then(|| std::fs::read_dir(folder.join(id)).ok()).flatten();
+            let held = plain.then(|| std::fs::read_dir(kept.join(id)).ok()).flatten();
             held.into_iter()
                 .flatten()
                 .flatten()
@@ -188,7 +194,7 @@ pub fn attach(paths: &Paths, session: &str, text: &str, ids: &[String]) -> ApiRe
 }
 
 pub fn forget(paths: &Paths, session: &str) {
-    let _ = std::fs::remove_dir_all(root(paths).join(session));
+    let _ = std::fs::remove_dir_all(folder(paths, session));
 }
 
 /// Efface les fichiers anciens, envois abandonnés compris, puis les dossiers restés vides.
