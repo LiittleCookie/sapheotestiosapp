@@ -1,5 +1,5 @@
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { expectScreen, setup, shoot, test } from "./app";
 
@@ -138,10 +138,15 @@ test("une autre version de l'agent en place n'est remplacée qu'avec l'accord", 
   page,
   stage,
 }) => {
-  const old = join(stage.vps.home, ".local/bin/merja-agent");
-  mkdirSync(join(stage.vps.home, ".local/bin"), { recursive: true });
+  // La forme d'une vraie installation : c'est à elle que l'app reconnaît un agent.
+  const at = (path: string) => join(stage.vps.home, path);
+  const old = at(".local/share/merja/versions/ancienne/merja-agent");
+  for (const folder of [dirname(old), at(".local/bin"), at(".config/merja")])
+    mkdirSync(folder, { recursive: true });
   writeFileSync(old, '#!/bin/sh\n[ "$1" = self-check ] && echo \'{"version":"0.0.1"}\'\n');
   chmodSync(old, 0o755);
+  symlinkSync(old, at(".local/bin/merja-agent"));
+  writeFileSync(at(".config/merja/devices.json"), "[]");
   await setup(page, stage, "network");
   await page.getByRole("button", { name: "Continuer avec SSH" }).click();
   await expect(page.getByText("Une autre version de l’agent est déjà installée")).toBeVisible({
