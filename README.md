@@ -17,7 +17,7 @@ Vos sessions tournent sur le serveur. Une coupure de réseau ou un Mac en veille
 
 ### Chat ou terminal, sur la même session
 
-Avec Claude Code et Codex, vous passez de l'un à l'autre à tout moment. Le chat déplie les étapes et les fichiers modifiés, et vous y répondez aux questions, aux autorisations et à l'approbation d'un nouveau dossier.
+Avec Claude Code, Codex, Mistral Vibe et Gemini CLI, vous passez de l'un à l'autre à tout moment, même pour un agent lancé à la main dans un terminal. Le chat déplie les étapes et les fichiers modifiés, et vous y répondez aux questions, aux autorisations et à l'approbation d'un nouveau dossier.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-dark.webp">
@@ -83,7 +83,7 @@ Vous installez des skills après les avoir examinées. Vous voyez si vos serveur
 
 ### D'autres outils IA
 
-Des outils d'autres éditeurs s'installent depuis les réglages et s'ouvrent dans un terminal. Le chat et la consommation restent réservés à Claude Code et Codex.
+Des outils d'autres éditeurs s'installent depuis les réglages et s'ouvrent dans un terminal. Mistral Vibe et Gemini CLI ont aussi le chat. La consommation reste réservée à Claude Code et Codex.
 
 - Avec le compte de leur éditeur : Antigravity, Gemini CLI, Mistral Vibe, Kimi Code, MiniMax Code, Qwen Code, Grok Build, GitHub Copilot, Kiro, Junie, Devin, Amp, Droid et Auggie
 - Avec le modèle de votre choix : OpenCode, Goose, Cline, Kilo Code, Crush et Pi

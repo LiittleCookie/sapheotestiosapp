@@ -17,7 +17,7 @@ Your sessions run on the server. A dropped network or a sleeping Mac does not st
 
 ### Chat or terminal, on the same session
 
-With Claude Code and Codex, you switch between the two at any time. The chat unfolds steps and changed files, and there you answer questions, approvals and the check on a new folder.
+With Claude Code, Codex, Mistral Vibe and Gemini CLI, you switch between the two at any time, even for an agent started by hand in a terminal. The chat unfolds steps and changed files, and there you answer questions, approvals and the check on a new folder.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/terminal-dark.webp">
@@ -83,7 +83,7 @@ You install skills after reviewing them. You see whether your MCP servers respon
 
 ### Other AI tools
 
-Tools from other vendors are installed from the settings and open in a terminal. Chat and usage are only for Claude Code and Codex.
+Tools from other vendors are installed from the settings and open in a terminal. Mistral Vibe and Gemini CLI also have the chat. Usage is only for Claude Code and Codex.
 
 - With their vendor's account: Antigravity, Gemini CLI, Mistral Vibe, Kimi Code, MiniMax Code, Qwen Code, Grok Build, GitHub Copilot, Kiro, Junie, Devin, Amp, Droid and Auggie
 - With the model of your choice: OpenCode, Goose, Cline, Kilo Code, Crush and Pi
