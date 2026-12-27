@@ -19,8 +19,8 @@ struct ChatView: View {
       }
       .task(id: Waiting(count: session.queued, hold: session.queueHold)) { await conversation.readQueue() }
       // Une demande de plus : l'agent vient de garder un état.
-      .task(id: Kept(asked: conversation.chat?.lastUserOrder, can: store.can("sessions.points"))) {
-        if store.can("sessions.points") { await conversation.readPoints() }
+      .task(id: Kept(asked: conversation.chat?.lastUserOrder, can: keepsPoints)) {
+        if keepsPoints { await conversation.readPoints() }
       }
       .task(id: session.id) {
         await conversation.watch()
@@ -29,6 +29,9 @@ struct ChatView: View {
         conversation.leave()
       }
   }
+
+  /// Ni un agent reconnu dans un terminal ni un autre outil n'ont de points de retour.
+  private var keepsPoints: Bool { store.can("sessions.points") && (session.kind == .claude || session.kind == .codex) }
 
   private struct Kept: Hashable {
     var asked: Int?
@@ -60,7 +63,7 @@ struct ChatView: View {
   }
 
   private func notice(_ chat: Chat) -> (String, String)? {
-    let tool = session.kind.toolName
+    let tool = session.toolName
     return switch chat.state {
     case .starting: ("\(tool) n’est pas encore prêt", "Il attend peut-être une réponse dans le terminal : dossier à approuver ou connexion au compte.")
     case .readOnly: ("Questions et autorisations dans le terminal", "Cette session a été ouverte avant l’arrivée du chat. Les prochaines y répondront ici.")
@@ -104,17 +107,17 @@ struct ChatThread: View {
             Button { earlier() } label: { if isLoading { ProgressView() } else { Text("Afficher la suite plus ancienne") } }
               .font(.subheadline).buttonStyle(.bordered).frame(maxWidth: .infinity)
           }
-          if chat.items.isEmpty, conversation.outgoing.isEmpty, chat.requests.isEmpty, chat.state == .ready { Welcome(tool: session.kind.toolName) }
+          if chat.items.isEmpty, conversation.outgoing.isEmpty, chat.requests.isEmpty, chat.state == .ready { Welcome(tool: session.toolName) }
           let anchors = rewind == nil ? [:] : Rewind.anchors(conversation.points, chat.items)
           ForEach(conversation.passages) { passage in
             PassageView(passage: passage, session: session, agents: chat.agents, rewind: back(passage, anchors))
           }
           ForEach(conversation.outgoing) { message in
-            UserBubble(text: message.text, images: message.images, isWaiting: true)
+            UserBubble(text: message.text, images: message.images, files: message.files, isWaiting: true)
           }
           let running = chat.agents.filter { $0.state == .running }
           if !running.isEmpty { Subagents(agents: running, session: session.id) }
-          if chat.busy, chat.requests.isEmpty { Working(tool: session.kind.toolName) }
+          if chat.busy, chat.requests.isEmpty { Working(tool: session.toolName) }
           tail
         } else if let failure = conversation.failure { FailureView(failure: failure) { await conversation.read() } } else {
           ProgressView().controlSize(.large).frame(maxWidth: .infinity).padding(.vertical, 80)
@@ -205,7 +208,8 @@ struct PassageView: View {
     case .item(let item):
       switch item.content {
       case .user(let said):
-        UserBubble(text: said.text, images: said.images, isWaiting: false)
+        let sent = Attached.sent(said.text)
+        UserBubble(text: sent.text, images: said.images, files: sent.files, isWaiting: false)
           .contextMenu {
             Button("Copier", systemImage: "doc.on.doc") { UIPasteboard.general.string = said.text }
             ShareLink(item: said.text) { Label("Partager", systemImage: "square.and.arrow.up") }
@@ -227,7 +231,13 @@ struct PassageView: View {
 private struct UserBubble: View {
   var text: String
   var images: Int
+  var files: [String]
   var isWaiting: Bool
+
+  private var spoken: String {
+    let joined = (images > 0 ? [Format.plural(images, "image jointe", "images jointes")] : []) + files.map { "fichier \($0)" }
+    return (["Vous : \(text)"] + joined).joined(separator: ", ")
+  }
 
   var body: some View {
     VStack(alignment: .trailing, spacing: 4) {
@@ -239,12 +249,15 @@ private struct UserBubble: View {
           .opacity(isWaiting ? 0.65 : 1)
       }
       if images > 0 { Text(Format.plural(images, "image jointe", "images jointes")).font(.caption).foregroundStyle(Ink.soft) }
+      ForEach(Array(files.enumerated()), id: \.offset) { _, name in
+        Label(name, systemImage: "doc").font(.caption).foregroundStyle(Ink.soft).lineLimit(1).truncationMode(.middle)
+      }
       if isWaiting { Text("Envoyé, sera lu à la prochaine étape").font(.caption).foregroundStyle(Ink.soft) }
     }
     .frame(maxWidth: .infinity, alignment: .trailing)
     .padding(.leading, 44)
     .accessibilityElement(children: .combine)
-    .accessibilityLabel(images > 0 ? "Vous : \(text), \(Format.plural(images, "image jointe", "images jointes"))" : "Vous : \(text)")
+    .accessibilityLabel(spoken)
   }
 }
 

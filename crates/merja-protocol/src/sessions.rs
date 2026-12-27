@@ -22,7 +22,65 @@ pub enum SessionState {
     Interrupted,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+/// Ce qu'un outil peut faire sans demander. Chaque outil a ses mots, l'agent les traduit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PermissionMode {
+    /// Il demande avant d'agir.
+    Default,
+    /// Il modifie les fichiers sans demander, et demande pour le reste.
+    AcceptEdits,
+    /// Il juge lui-même ce qui peut se passer de demande.
+    Auto,
+    /// Il prépare un plan sans rien modifier.
+    Plan,
+    /// Il ne demande jamais rien.
+    Bypass,
+}
+
+/// Ce que l'outil attend de l'utilisateur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WaitingKind {
+    Question,
+    /// Autorisation d'agir, plan à approuver compris.
+    Permission,
+    /// Confirmation de démarrage : dossier à approuver, avertissement à accepter. L'outil n'a pas
+    /// encore commencé.
+    Startup,
+}
+
+/// Peut-on lire la conversation de cet agent ?
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ChatAccess {
+    /// `GET /v1/sessions/{id}/chat` la donne.
+    Available,
+    /// Elle n'est pas encore connue : l'outil démarre, ou rien n'a été écrit.
+    Pending,
+    /// Plusieurs conversations peuvent être celle de ce terminal : l'agent ne devine pas.
+    Ambiguous,
+    /// Cet outil ne laisse pas de journal que Merja sache lire.
+    Unsupported,
+}
+
+/// Agent IA qui tient le terminal en ce moment, quelle que soit la façon dont il a été lancé : par
+/// Merja, par un autre programme ou à la main dans un shell.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct LiveAgent {
+    /// `claude`, `codex`, ou l'identifiant de l'outil dans le catalogue (`vibe`, `gemini`…).
+    pub tool: String,
+    /// Nom à afficher.
+    pub name: String,
+    /// Compte déclaré dans Merja. Absent s'il ne l'est pas, ou si l'outil n'en a pas.
+    pub account_id: Option<String>,
+    /// Dossier du compte, même s'il n'est pas déclaré dans Merja.
+    pub config_dir: Option<String>,
+    pub conversation_id: Option<String>,
+    pub chat: ChatAccess,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct Session {
     pub id: String,
     pub name: String,
@@ -42,16 +100,39 @@ pub struct Session {
     #[serde(default)]
     pub team: bool,
     pub account_id: Option<String>,
-    /// Identifiant de conversation Claude ou Codex, quand il est connu avec certitude.
+    /// Identifiant de la conversation, quand il est connu avec certitude.
     pub conversation_id: Option<String>,
+    /// Agent au premier plan, y compris dans une session `shell`. Absent quand il n'y en a pas, ou
+    /// plus. `kind` dit comment la session a été ouverte, et ne change pas.
+    #[serde(default)]
+    pub agent: Option<LiveAgent>,
+    /// L'outil de cette session a rendu la main : il ne reste que le shell. Toujours faux pour une
+    /// session `shell`.
+    #[serde(default)]
+    pub tool_left: bool,
+    /// Mode en cours d'après l'outil, sinon celui demandé à l'ouverture. Absent si rien ne le dit.
+    #[serde(default)]
+    pub permission_mode: Option<PermissionMode>,
+    /// Modèle de la dernière réponse d'après l'outil, sinon celui demandé à l'ouverture.
+    #[serde(default)]
+    pub model: Option<String>,
+    /// Effort de raisonnement, lu de la même façon.
+    #[serde(default)]
+    pub effort: Option<String>,
     /// Programme au premier plan, d'après tmux.
     pub foreground: Option<String>,
-    /// Tâche en cours, annoncée par Claude Code ou Codex dans le titre du terminal.
-    /// Absent si l'utilisateur a choisi le nom de la session.
+    /// Tâche en cours, annoncée dans le titre du terminal. Absent si l'utilisateur a choisi le nom
+    /// de la session, ou si le titre ne dit rien d'utile (nom de la machine, dossier).
     pub title: Option<String>,
     /// Une question ou une autorisation attend l'utilisateur.
     #[serde(default)]
     pub waiting: bool,
+    /// Ce qui est attendu. Absent si rien ne l'est, ou si l'outil ne le dit pas.
+    #[serde(default)]
+    pub waiting_kind: Option<WaitingKind>,
+    /// Depuis quand.
+    #[serde(default)]
+    pub waiting_since_ms: Option<i64>,
     /// L'outil travaille ou non, d'après lui-même. Absent quand il ne le dit pas : terminal, outil du
     /// catalogue, session que l'agent vient de retrouver.
     #[serde(default)]
@@ -108,20 +189,125 @@ pub struct CreateSession {
     pub account_id: Option<String>,
     pub cols: Option<u16>,
     pub rows: Option<u16>,
+    /// Première demande, envoyée dès que l'outil est prêt. Refusée pour un terminal. Capacité
+    /// `sessions.prompt` : un agent plus ancien l'ignorerait.
+    #[serde(default)]
+    pub prompt: Option<String>,
+    /// Mode de permission, gardé à la réouverture. Absent : celui que l'outil prend de lui-même.
+    /// Capacité `sessions.permission_mode`.
+    #[serde(default)]
+    pub permission_mode: Option<PermissionMode>,
+    /// Modèle, dans les mots de l'outil. Capacité `sessions.model`, comme `effort`.
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub effort: Option<String>,
+    /// Taille en dessous de laquelle aucun client ne peut réduire le terminal. Capacité
+    /// `sessions.size`.
+    #[serde(default)]
+    pub min_cols: Option<u16>,
+    #[serde(default)]
+    pub min_rows: Option<u16>,
 }
 
-/// Copie de travail : un worktree Git, sur sa propre branche, à partir du dernier commit.
+impl CreateSession {
+    /// Demande la plus simple pour ce genre : tout le reste est laissé à l'agent.
+    #[must_use]
+    pub fn new(kind: SessionKind) -> Self {
+        Self {
+            kind,
+            assistant: None,
+            name: None,
+            cwd: None,
+            copy: None,
+            team: false,
+            account_id: None,
+            cols: None,
+            rows: None,
+            prompt: None,
+            permission_mode: None,
+            model: None,
+            effort: None,
+            min_cols: None,
+            min_rows: None,
+        }
+    }
+}
+
+/// Copie de travail : un worktree Git, sur sa propre branche. Sans `fresh` ni `base`, elle part du
+/// dernier commit du dossier.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
 pub struct NewCopy {
     /// Écrit librement, l'agent en fait un nom de branche. Une branche de ce nom est reprise si elle
     /// existe. Par défaut, `merja-1`, `merja-2` et ainsi de suite.
     #[serde(default)]
     pub name: Option<String>,
+    /// Branche neuve, partie de `base` ou de la branche principale du dépôt distant, relue juste
+    /// avant. Ce qui porte déjà ce nom est refusé au lieu d'être repris. Capacité
+    /// `projects.copies.base`.
+    #[serde(default)]
+    pub fresh: bool,
+    /// Branche de départ, locale ou `origin/…`. Implique `fresh`.
+    #[serde(default)]
+    pub base: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct RenameSession {
-    pub name: String,
+    /// `null` rend à la session son nom et son titre automatiques (capacité `sessions.title`).
+    // Un champ oublié reste une erreur : il ne doit pas effacer un nom.
+    #[serde(deserialize_with = "Option::deserialize")]
+    #[schema(required = true)]
+    pub name: Option<String>,
+}
+
+/// `PUT /v1/sessions/{id}/size` : taille en dessous de laquelle aucun client ne peut réduire le
+/// terminal. Absente : aucune limite. Sans client, un terminal réduit par un petit écran retrouve de
+/// lui-même la taille qu'il avait avant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct SetSize {
+    #[serde(default)]
+    pub min_cols: Option<u16>,
+    #[serde(default)]
+    pub min_rows: Option<u16>,
+}
+
+/// Écran d'un terminal : `GET /v1/sessions/{id}/screen`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ScreenText {
+    /// Lignes séparées par `\n`, sans les espaces de fin. Avec `colors=true`, elles contiennent les
+    /// séquences de couleur et de style ANSI, et aucune autre.
+    pub text: String,
+    /// Lignes d'historique placées avant l'écran, au plus celles demandées par `history`.
+    pub history: u32,
+    pub cols: u16,
+    pub rows: u16,
+    /// Compté depuis zéro, à partir de la première ligne de l'écran, historique exclu.
+    pub cursor_x: u16,
+    pub cursor_y: u16,
+    pub cursor_visible: bool,
+    /// Application plein écran.
+    pub alternate: bool,
+    /// Avance à chaque sortie du terminal : le même nombre veut dire que rien n'a bougé.
+    pub position: u64,
+}
+
+/// Saisie dans un terminal : `POST /v1/sessions/{id}/input`. Tout part dans l'ordre, sans qu'une
+/// autre saisie de l'agent puisse s'y glisser.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct TerminalInput {
+    pub steps: Vec<InputStep>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum InputStep {
+    /// Texte tapé tel quel. Sur plusieurs lignes, il arrive en collage encadré si le programme sait
+    /// le recevoir : il n'est donc pas validé ligne à ligne.
+    Text { text: String },
+    /// `Enter`, `Escape`, `Tab`, `Shift-Tab`, `Up`, `Down`, `Left`, `Right`, `Backspace`, `Delete`,
+    /// `Home`, `End`, `PageUp`, `PageDown`, `Space`, ou `Ctrl-` suivi d'une lettre.
+    Key { key: String },
 }
 
 /// Continuer une conversation avec un autre compte du même outil : `POST /v1/sessions/{id}/account`.

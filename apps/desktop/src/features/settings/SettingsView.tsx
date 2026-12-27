@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useHealth } from "@/app/data";
+import { useCan, useHealth } from "@/app/data";
 import { Page, Section } from "@/app/Page";
 import { linkText } from "@/app/Servers";
 import type { useAgentUpdate, useAppUpdate } from "@/app/updates";
@@ -59,7 +59,7 @@ export function SettingsView({
         <Devices server={server.id} />
       </Section>
       <Section title={text.agent}>
-        <Agent agent={agent} />
+        <Agent server={server.id} agent={agent} />
       </Section>
       <Section title={text.app}>
         <App app={app} onNews={onNews} />
@@ -270,7 +270,66 @@ function Devices({ server }: { server: string }) {
   );
 }
 
-function Agent({ agent }: { agent: ReturnType<typeof useAgentUpdate> }) {
+/** Revenir à la version précédente, quand le serveur en garde une qui démarre. */
+function Rollback({ server, busy }: { server: string; busy: boolean }) {
+  const able = useCan(server)("agent.rollback");
+  const versions = useApi<Schemas["AgentVersions"]>(
+    server,
+    "health",
+    able ? "/v1/agent/versions" : null,
+  );
+  const [asking, setAsking] = useState(false);
+  const back = useAction(() =>
+    call<Schemas["UpdateStatus"]>("agent_rollback", { server }).finally(() =>
+      client.invalidateQueries({ queryKey: [server] }),
+    ),
+  );
+  const previous = versions.data?.previous?.version;
+  if (!previous && !back.data && !back.error && !back.isPending) return null;
+  return (
+    <>
+      {back.isPending && <p role="status">{text.rollingBack}</p>}
+      {previous && !back.isPending && (
+        <div>
+          <Button variant="plain" disabled={busy} onClick={() => setAsking(true)}>
+            {text.rollback(previous)}
+          </Button>
+        </div>
+      )}
+      {back.data?.phase === "rolled_back" && (
+        <Notice tone="warn" title={text.rollbackFailed}>
+          {back.data.reason}
+        </Notice>
+      )}
+      {back.error && <FailureNotice failure={back.error} />}
+      <Dialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={text.rollback(previous ?? "")}
+        footer={
+          <>
+            <Button onClick={() => setAsking(false)} autoFocus>
+              {t.common.cancel}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setAsking(false);
+                back.mutate(undefined);
+              }}
+            >
+              {text.rollbackConfirm}
+            </Button>
+          </>
+        }
+      >
+        <p>{text.rollbackBody}</p>
+      </Dialog>
+    </>
+  );
+}
+
+function Agent({ server, agent }: { server: string; agent: ReturnType<typeof useAgentUpdate> }) {
   const version = agent.version.data;
   const { isPending, data, error } = agent.update;
   return (
@@ -291,6 +350,7 @@ function Agent({ agent }: { agent: ReturnType<typeof useAgentUpdate> }) {
           </Button>
         )}
       </div>
+      <Rollback server={server} busy={isPending} />
       {data?.phase === "rolled_back" && (
         <Notice tone="warn" title={text.agentRolledBack}>
           {data.reason}

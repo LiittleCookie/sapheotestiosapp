@@ -4,6 +4,7 @@
 pub mod bridge;
 mod commands;
 mod items;
+pub mod loaded;
 mod state;
 #[cfg(test)]
 mod tests;

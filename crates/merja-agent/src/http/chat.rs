@@ -1,13 +1,16 @@
+use axum::body::Body;
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use merja_protocol::chat::{Chat, ChatCommand, ChatReply, SavedImage, SendMessage};
+use merja_protocol::chat::{Chat, ChatCommand, ChatReply, SavedFile, SavedImage, SendMessage};
+use serde::Deserialize;
 
 use super::system::LargeBody;
 use super::{Json, Shared, blocking};
 use crate::chat::Position;
 use crate::chat::hook::HookCall;
 use crate::error::ApiResult;
+use crate::files;
 use crate::images::{self, MAX_IMAGE};
 
 /// Appel de `merja-agent hook`, sur la socket d'administration seulement. La réponse à une demande
@@ -46,7 +49,13 @@ pub async fn send(
     Path(id): Path<String>,
     Json(message): Json<SendMessage>,
 ) -> ApiResult<StatusCode> {
-    app.chats.send(&id, &message.text, &message.images).await?;
+    let mut text = message.text;
+    if !message.files.is_empty() {
+        // L'identifiant de l'adresse ne désigne un dossier que s'il est celui d'une session.
+        let session = app.sessions.get(&id)?.id;
+        text = files::attach(&app.paths, &session, &text, &message.files)?;
+    }
+    app.chats.send(&id, &text, &message.images).await?;
     Ok(StatusCode::ACCEPTED)
 }
 
@@ -67,6 +76,36 @@ pub async fn add_image(
     Ok((StatusCode::CREATED, axum::Json(saved)))
 }
 
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct FileQuery {
+    /// Nom d'origine du fichier. L'agent le nettoie avant de s'en servir.
+    name: String,
+}
+
+/// Dépose un fichier de tout type (100 Mo au plus) pour un prochain message de la session.
+#[utoipa::path(post, path = "/v1/sessions/{id}/files", params(("id" = String, Path), FileQuery), request_body(content = Vec<u8>, content_type = "application/octet-stream"), responses((status = 201, body = SavedFile)), security(("token" = [])))]
+pub async fn add_file(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Query(query): Query<FileQuery>,
+    headers: HeaderMap,
+    body: Body,
+) -> ApiResult<(StatusCode, axum::Json<SavedFile>)> {
+    let session = app.sessions.get(&id)?.id;
+    let declared = headers.get(header::CONTENT_LENGTH).and_then(|value| value.to_str().ok());
+    // Refusé avant de rien écrire, quand la taille est annoncée.
+    if declared.and_then(|value| value.parse().ok()).is_some_and(|size: u64| size > files::MAX_FILE)
+    {
+        return Err(files::too_large());
+    }
+    let paths = app.paths.clone();
+    blocking(move || images::sweep(&paths)).await?;
+    let body = body.into_data_stream();
+    let saved = files::save(&app.paths, &session, &query.name, body, files::LIMITS).await?;
+    Ok((StatusCode::CREATED, axum::Json(saved)))
+}
+
 /// Arrête ce que l'outil est en train de faire.
 #[utoipa::path(post, path = "/v1/sessions/{id}/chat/interrupt", params(("id" = String, Path)), responses((status = 202)), security(("token" = [])))]
 pub async fn interrupt(State(app): Shared, Path(id): Path<String>) -> ApiResult<StatusCode> {
@@ -83,7 +122,9 @@ pub async fn reply(
     Path((id, request)): Path<(String, String)>,
     Json(reply): Json<ChatReply>,
 ) -> ApiResult<StatusCode> {
-    app.chats.reply(&id, &request, reply).await?;
+    if let Some(left) = app.chats.reply(&id, &request, reply).await? {
+        app.queue.first(&app, &id, left)?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

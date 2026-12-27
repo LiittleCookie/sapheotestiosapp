@@ -83,7 +83,7 @@ export function Button({
         className,
       )}
       // Un bouton réellement désactivé perdrait le focus clavier pendant l'attente.
-      aria-disabled={blocked || undefined}
+      aria-disabled={blocked || rest["aria-disabled"]}
       aria-busy={busy || undefined}
       data-spinning={spinning || undefined}
       onClick={(event) => {
@@ -148,10 +148,17 @@ export function IconButton({
   label,
   combo,
   side,
+  hint,
   ...rest
-}: ButtonProps & { label: string; combo?: string; side?: "top" | "bottom" | "right" }) {
+}: ButtonProps & {
+  label: string;
+  combo?: string;
+  side?: "top" | "bottom" | "right";
+  /** Infobulle plus longue que le nom : pourquoi l'action n'est pas possible. */
+  hint?: string;
+}) {
   return (
-    <Hint text={label} combo={combo} side={side}>
+    <Hint text={hint ?? label} combo={combo} side={side}>
       <Button variant="plain" size="square" aria-label={label} {...rest} />
     </Hint>
   );
@@ -309,11 +316,21 @@ export function Notice({
 }
 
 /** Explique un échec avec les mots du catalogue, et garde la précision technique à portée. */
-export function FailureNotice({ failure, action }: { failure: Failure; action?: ReactNode }) {
+/** `action` : bouton court, à droite. `children` : sous l'explication, pour ce qui demande de la place. */
+export function FailureNotice({
+  failure,
+  action,
+  children,
+}: {
+  failure: Failure;
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
   const { what, fix } = t.failure(failure.code);
   return (
     <Notice tone="danger" title={what} action={action}>
       <p>{fix}</p>
+      {children}
       {failure.detail && (
         <Disclosure label={t.common.technicalDetail}>
           <Technical>{failure.detail}</Technical>

@@ -62,20 +62,35 @@ mod tests {
     use merja_protocol::live::{LiveLine, LiveMood};
     use merja_protocol::sessions::SessionKind;
 
+    fn open(key: &[u8; 32], text: &str) -> Option<Vec<u8>> {
+        let data = STANDARD.decode(text).unwrap();
+        let (nonce, sealed) = data.split_at(NONCE_LEN);
+        let cipher = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, key).unwrap());
+        let nonce = Nonce::try_assume_unique_for_key(nonce).unwrap();
+        let mut sealed = sealed.to_vec();
+        cipher.open_in_place(nonce, Aad::from(CONTEXT), &mut sealed).map(|text| text.to_vec()).ok()
+    }
+
+    /// L'exemple que l'iPhone ouvre dans ses essais, qui ne tournent que sur un Mac.
+    #[test]
+    fn the_example_of_the_phone_is_sealed_as_today() {
+        let tests =
+            include_str!("../../../../apps/ios/MerjaKit/Tests/MerjaKitTests/WireTests.swift");
+        let example = tests.split_once("let sealed = \"").unwrap().1.split('"').next().unwrap();
+        let text = "Autoriser « npm test » ?";
+        assert!(tests.contains(&format!("== \"{text}\"")));
+        let key = [7; 32];
+        let fresh = seal(&key, text.as_bytes()).unwrap();
+        assert_eq!(
+            open(&key, example).as_deref(),
+            Some(text.as_bytes()),
+            "à remplacer par {fresh}"
+        );
+    }
+
     #[test]
     fn only_the_key_opens_it_and_no_two_messages_look_alike() {
         let (mine, other) = ([7; 32], [8; 32]);
-        let open = |key: &[u8; 32], text: &str| {
-            let data = STANDARD.decode(text).unwrap();
-            let (nonce, sealed) = data.split_at(NONCE_LEN);
-            let cipher = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, key).unwrap());
-            let nonce = Nonce::try_assume_unique_for_key(nonce).unwrap();
-            let mut sealed = sealed.to_vec();
-            cipher
-                .open_in_place(nonce, Aad::from(CONTEXT), &mut sealed)
-                .map(|text| text.to_vec())
-                .ok()
-        };
         let (first, second) = (seal(&mine, b"rm").unwrap(), seal(&mine, b"rm").unwrap());
         assert_ne!(first, second);
         assert_eq!(open(&mine, &first).as_deref(), Some(&b"rm"[..]));

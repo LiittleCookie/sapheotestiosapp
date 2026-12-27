@@ -1,5 +1,6 @@
 use std::os::unix::fs::PermissionsExt;
 
+use merja_protocol::projects::WorktreePullState;
 use merja_protocol::pulls::{CheckState, MergeReadiness, PullDecision, PullState};
 use serde_json::json;
 
@@ -362,4 +363,44 @@ async fn a_merge_follows_the_rules_and_is_checked_afterwards() {
     );
     assert!(calls.starts_with(&expected), "{calls}");
     assert!(!calls.contains("--admin") && !calls.contains("--delete-branch"));
+}
+
+#[tokio::test]
+async fn the_latest_pull_of_each_branch_is_found_merged_included() {
+    let desk = Desk::new("cat branches");
+    let found = |number: u32, state: &str, draft: bool, fork: bool| {
+        json!({ "number": number, "title": "Vélo", "state": state, "isDraft": draft,
+            "isCrossRepository": fork,
+            "url": format!("https://github.com/exemple/atelier/pull/{number}") })
+    };
+    let data = json!({ "data": { "repository": {
+        "b0": { "nodes": [found(9, "OPEN", false, true), found(7, "MERGED", false, false)] },
+        "b1": { "nodes": [found(8, "OPEN", true, false)] },
+        "b2": { "nodes": [] }
+    } } });
+    std::fs::write(desk.path().join("branches"), data.to_string()).unwrap();
+    let branches = ["fusionnee", "brouillon", "@seule"].map(str::to_owned);
+    let ask = async || desk.store.of_branches(desk.path(), &desk.project(), &branches).await;
+    let pulls = ask().await.unwrap();
+    // La pull request d'un fork, sur une branche du même nom, n'est pas celle-ci.
+    assert_eq!(
+        (pulls["fusionnee"].number, pulls["fusionnee"].state),
+        (7, WorktreePullState::Merged)
+    );
+    assert_eq!(pulls["brouillon"].state, WorktreePullState::Draft);
+    assert_eq!(pulls.len(), 2);
+    ask().await.unwrap();
+    assert_eq!(desk.calls().matches("graphql").count(), 1);
+    // Les noms passent en variables, pris tels quels.
+    assert!(desk.calls().contains("--raw-field=b2=@seule\n"));
+}
+
+#[tokio::test]
+async fn without_an_answer_from_github_the_pulls_are_unknown() {
+    for script in ["exit 4", "exit 1", "echo '{\"data\":{\"repository\":null}}'"] {
+        let desk = Desk::new(script);
+        let branches = ["une".to_owned()];
+        let pulls = desk.store.of_branches(desk.path(), &desk.project(), &branches).await;
+        assert!(pulls.is_none(), "{script}");
+    }
 }

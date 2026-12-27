@@ -1,9 +1,10 @@
 //! Réponses de GitHub, ramenées au contrat de Merja. Un champ absent reste inconnu.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
 use merja_protocol::chat::FileChange;
+use merja_protocol::projects::{WorktreePull, WorktreePullState};
 use merja_protocol::pulls::{
     CheckState, MergeMethod, MergeReadiness, Pull, PullCheck, PullComment, PullDecision,
     PullDetail, PullRepository, PullReview, PullState, PullThread, PullVerdict,
@@ -44,6 +45,51 @@ pub(super) fn list_query(fragments: &str, slugs: &[&Slug]) -> String {
     query.push_str(" }\n");
     query.push_str(fragments);
     query
+}
+
+/// La plus récente de chaque branche, fusionnée ou fermée comprise. Quelques-unes de plus sont
+/// lues : un fork peut avoir une branche du même nom.
+pub(super) fn branches_query(slug: &Slug, count: usize) -> String {
+    let Slug { owner, name } = slug;
+    let variables: Vec<String> = (0..count).map(|rank| format!("$b{rank}: String!")).collect();
+    let mut query = format!(
+        "query({}) {{ repository(owner: \"{owner}\", name: \"{name}\") {{",
+        variables.join(", ")
+    );
+    for rank in 0..count {
+        let _ = write!(
+            query,
+            " b{rank}: pullRequests(headRefName: $b{rank}, first: 10, \
+             orderBy: {{field: CREATED_AT, direction: DESC}}) \
+             {{ nodes {{ number title url state isDraft isCrossRepository }} }}"
+        );
+    }
+    query.push_str(" } }");
+    query
+}
+
+pub(super) fn branches(data: &Value, branches: &[String]) -> Option<HashMap<String, WorktreePull>> {
+    let repository = &data["repository"];
+    repository.is_object().then(|| {
+        let found = |(rank, branch): (usize, &String)| {
+            let node = nodes(&repository[format!("b{rank}")])
+                .find(|node| node["isCrossRepository"].as_bool() == Some(false))?;
+            let state = match node["state"].as_str()? {
+                "MERGED" => WorktreePullState::Merged,
+                "CLOSED" => WorktreePullState::Closed,
+                _ if node["isDraft"].as_bool() == Some(true) => WorktreePullState::Draft,
+                _ => WorktreePullState::Open,
+            };
+            let pull = WorktreePull {
+                number: number(&node["number"])?,
+                title: text(&node["title"])?,
+                url: link(&node["url"])?,
+                state,
+            };
+            Some((branch.clone(), pull))
+        };
+        branches.iter().enumerate().filter_map(found).collect()
+    })
 }
 
 pub(super) fn text(value: &Value) -> Option<String> {

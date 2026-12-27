@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAssistants } from "@/features/tools/Assistants";
 import { useTools } from "@/features/tools/ToolList";
-import type { Service, ServiceIncident, Session } from "@/lib/api";
+import type { Service, ServiceIncident } from "@/lib/api";
 import { client } from "@/lib/server";
 import { t } from "@/lib/text";
 import { call, type Failure } from "@/lib/transport";
@@ -60,10 +60,6 @@ export const failing = (service: Service): boolean =>
 /** À montrer en premier : une panne, une maintenance en cours ou un incident à la portée incertaine. */
 export const troubled = (service: Service): boolean =>
   failing(service) || service.level === "maintenance" || near(service).length > 0;
-
-/** Outil qui tourne dans une session. Un terminal simple ne dépend de personne. */
-export const toolOf = (session: Session): string | undefined =>
-  session.kind === "shell" ? undefined : (session.assistant ?? session.kind);
 
 /** Phrase qui résume l'état d'un service, incidents compris. */
 export function stateOf(service: Service): string {

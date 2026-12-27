@@ -43,7 +43,7 @@ struct WaitingList: View {
     case .closed: "La suite attend la réouverture"
     case .question: "La suite attend votre réponse"
     case .failed: "Dernier envoi incertain : vérifiez la conversation, puis reprenez"
-    case nil, .unknown: "Part quand \(session.kind.toolName) a fini"
+    case nil, .unknown: "Part quand \(session.toolName) a fini"
     }
   }
 
@@ -56,6 +56,10 @@ struct WaitingList: View {
           if !item.images.isEmpty, !item.text.isEmpty {
             Label("\(item.images.count)", systemImage: "photo").font(.footnote).foregroundStyle(Ink.soft)
               .accessibilityLabel(Format.plural(item.images.count, "image", "images"))
+          }
+          if !item.files.isEmpty, !item.text.isEmpty {
+            Label("\(item.files.count)", systemImage: "doc").font(.footnote).foregroundStyle(Ink.soft)
+              .accessibilityLabel(Format.plural(item.files.count, "fichier", "fichiers"))
           }
           Menu { choices(item) } label: {
             Image(systemName: "ellipsis").foregroundStyle(Ink.soft).frame(width: 44, height: 44).contentShape(.rect)
@@ -71,7 +75,9 @@ struct WaitingList: View {
 
   private func label(_ item: QueuedMessage) -> String {
     if item.resume { return "Reprendre le travail arrêté" }
-    return item.text.isEmpty ? Format.plural(item.images.count, "image", "images") : item.text
+    if !item.text.isEmpty { return item.text }
+    let joined = [(item.images.count, "image", "images"), (item.files.count, "fichier", "fichiers")]
+    return Format.list(joined.filter { $0.0 > 0 }.map { Format.plural($0.0, $0.1, $0.2) })
   }
 
   @ViewBuilder private func choices(_ item: QueuedMessage) -> some View {

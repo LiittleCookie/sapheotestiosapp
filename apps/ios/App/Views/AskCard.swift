@@ -37,11 +37,12 @@ struct AskCard: View {
       switch content {
       case .approval(let body): Approval(content: body)
       case .plan(let body): Plan(text: body.plan) { reading = true }
-      case .folder(let body): Folder(path: body.path, tool: ask.session.kind.toolName)
-      case .questions(let body): QuestionForm(questions: body.questions, isSending: isSending) { answer($0, allows: false) }
+      case .folder(let body): Folder(path: body.path, tool: ask.session.toolName)
+      case .questions(let body):
+        if ask.request.terminal { Asked(questions: body.questions) } else { QuestionForm(questions: body.questions, isSending: isSending) { answer($0, allows: false) } }
       case .unknown: Text("Cette demande vient d’un agent plus récent. Répondez-y dans le terminal, ou mettez Merja à jour.").font(.subheadline)
       }
-      if !content.choices.isEmpty { buttons(content) }
+      if ask.request.terminal { inTerminal } else if !content.choices.isEmpty { buttons(content) }
     }
     .padding(18)
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -57,12 +58,23 @@ struct AskCard: View {
     .sheet(isPresented: $reading) { if case .plan(let body) = content { PlanSheet(text: body.plan) } }
     .accessibilityElement(children: .contain)
     .accessibilityActions {
-      if let yes = content.choices.approval { Button(yes.effect.label(content.brief.matter)) { choose(yes) } }
-      if let no = content.choices.refusal { Button(no.effect.label(content.brief.matter)) { choose(no) } }
+      if !ask.request.terminal {
+        if let yes = content.choices.approval { Button(yes.effect.label(content.brief.matter)) { choose(yes) } }
+        if let no = content.choices.refusal { Button(no.effect.label(content.brief.matter)) { choose(no) } }
+      }
     }
   }
 
-  private var canSwipe: Bool { ask.request.content.choices.approval != nil && ask.request.content.choices.refusal != nil }
+  private var canSwipe: Bool { !ask.request.terminal && ask.request.content.choices.approval != nil && ask.request.content.choices.refusal != nil }
+
+  /// Rien ne se répond d'ici : le chemin pour y aller.
+  private var inTerminal: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text("Cette demande se règle dans le terminal.").font(.footnote).foregroundStyle(Ink.soft)
+      Button { model.openTerminal(ask.session.id) } label: { Text("Répondre dans le terminal").frame(maxWidth: .infinity) }
+        .prominent().controlSize(.large)
+    }
+  }
 
   /// Ce que ferait le geste s'il s'arrêtait là.
   private var wash: some View {
@@ -160,7 +172,11 @@ struct AskCard: View {
 
 private struct Approval: View {
   @Environment(\.dynamicTypeSize) private var typeSize
+  @State private var isWhole = false
   var content: RequestContent.Approval
+
+  /// Assez long pour être coupé à huit lignes : ce qui dépasse doit pouvoir se lire avant d'accorder.
+  private func isLong(_ text: String) -> Bool { text.count > 280 || text.split(separator: "\n", omittingEmptySubsequences: false).count > 8 }
 
   var body: some View {
     let tool = content.tool
@@ -169,17 +185,32 @@ private struct Approval: View {
       if let subject = tool.subject {
         HStack(alignment: .top, spacing: 10) {
           Image(systemName: tool.action.symbol).foregroundStyle(Ink.soft).font(.footnote).padding(.top, 2).accessibilityHidden(true)
-          Text(subject).font(.footnote.monospaced()).textSelection(.enabled).lineLimit(8)
+          Text(subject).font(.footnote.monospaced()).textSelection(.enabled).lineLimit(isWhole ? nil : 8)
           Spacer(minLength: 0)
           if let file = tool.files.first, tool.files.count == 1, !typeSize.isAccessibilitySize { Lines(added: file.added, removed: file.removed) }
         }
         .padding(12)
         .background(Ink.sunken, in: .rect(cornerRadius: 14))
+        if isLong(subject), !isWhole { Button("Tout afficher") { withAnimation(.snappy) { isWhole = true } }.font(.footnote.weight(.semibold)) }
       }
       if tool.files.count == 1, let file = tool.files.first, !file.patch.isEmpty { DiffView(patch: file.patch, limit: 6) } else {
         ForEach(tool.files, id: \.path) { FileChangeRow(file: $0) }
       }
       if let reason = content.reason { Text(reason).font(.footnote).foregroundStyle(Ink.soft) }
+    }
+  }
+}
+
+/// Des questions lues, sans rien à toucher.
+private struct Asked: View {
+  var questions: [ChatQuestion]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      ForEach(questions, id: \.id) { question in
+        Text(question.question).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+        ForEach(question.options, id: \.label) { Text($0.label).font(.subheadline).foregroundStyle(Ink.soft) }
+      }
     }
   }
 }

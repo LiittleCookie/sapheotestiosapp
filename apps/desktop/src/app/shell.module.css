@@ -117,6 +117,34 @@
   font-weight: 500;
 }
 
+/* Les projets au repos se rangent derrière cette ligne. */
+.others {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  margin-top: 6px;
+  padding: 0 14px 0 11px;
+  border: 0;
+  border-radius: var(--pill) 0 0 var(--pill);
+  background: none;
+  color: var(--ink-2);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.others svg {
+  flex: none;
+  width: 16px;
+  transition: rotate 200ms var(--out);
+}
+
+.others[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+
 /* Toute la ligne va jusqu'à la rive : c'est là que le contenu vient la prendre. */
 .row {
   position: relative;
@@ -223,6 +251,10 @@
 @media (hover: hover) {
   .row:not(:has([aria-current="page"])):hover > button:first-child,
   .link:not([aria-current="page"]):hover {
+    background: linear-gradient(to right, var(--active), transparent);
+  }
+
+  .others:hover {
     background: linear-gradient(to right, var(--active), transparent);
   }
 
@@ -371,6 +403,12 @@
 
 .modes button[aria-checked="true"] {
   color: var(--accent);
+}
+
+/* Impossible ici : grisée, mais toujours là pour dire pourquoi. */
+.modes button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
 }
 
 /* Le survol voilerait la goutte : le mode choisi paraîtrait éteint juste après le clic. */
@@ -756,11 +794,18 @@
 .form {
   display: grid;
   gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .place {
   display: grid;
   gap: 8px;
+}
+
+/* Un nom de branche peut être long : il se coupe, la fenêtre ne s'élargit pas. */
+.local span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .place > p {

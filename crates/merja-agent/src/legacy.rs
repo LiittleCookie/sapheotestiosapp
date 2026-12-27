@@ -65,7 +65,8 @@ impl Former {
         format!("{}copy", self.0)
     }
 
-    fn link(&self, paths: &Paths) -> PathBuf {
+    #[must_use]
+    pub fn link(&self, paths: &Paths) -> PathBuf {
         paths.home.join(".local/bin").join(self.binary())
     }
 
@@ -108,9 +109,11 @@ pub fn migrate(paths: &Paths) -> io::Result<()> {
     if std::fs::read_link(&link)? == Path::new(BINARY) {
         return Ok(());
     }
-    // Le lien désigne la version active, rangée par l'ancien agent sous l'ancien nom.
+    // Toutes ont été rangées par l'ancien agent sous l'ancien nom, y compris celle où revenir.
+    for folder in std::fs::read_dir(paths.versions())?.flatten() {
+        alias(&folder.path(), &former)?;
+    }
     if let Some(folder) = std::fs::canonicalize(&link)?.parent() {
-        alias(folder, &former)?;
         activate(paths, folder)?;
     }
     let temporary = link.with_file_name(format!(".{}.new", former.binary()));

@@ -587,3 +587,72 @@ async fn an_index_without_habits_is_completed_from_the_journals() {
     assert_eq!(account.tokens, Some(tokens(10, 5, 3, 1)));
     assert_eq!(account.daily[0].habits.as_ref().unwrap().replies, 1);
 }
+
+#[tokio::test]
+async fn the_latest_figure_wins_window_by_window() {
+    let f = Fixture::new(ToolId::Claude);
+    let state = f.root.path().join("state");
+    let account = &f.accounts[0];
+    let now = util::now_ms();
+    let soon = now / 1000 + 3600;
+    let surveyed = |window_minutes, model: Option<&str>, used_percent, resets_at_ms| Reading {
+        window_minutes,
+        model: model.map(str::to_owned),
+        used_percent,
+        resets_at_ms,
+        observed_at_ms: 0,
+    };
+    let survey = |readings| {
+        assert!(f.index.begin_reading(account, false));
+        assert!(f.index.end_reading(account, Some(readings)));
+        // Un second relevé n'est permis qu'après un délai.
+        f.index.inner.lock().surveys.get_mut(&account.config_dir).unwrap().forget_delay();
+    };
+    let shown = async || {
+        f.index.refresh(&f.accounts).await;
+        f.index.usage(1, &[], &f.accounts, &[]).accounts.remove(0)
+    };
+    let general = |usage: &AccountUsage| -> Vec<(u32, f64)> {
+        let limits = usage.rate_limits.iter().flat_map(|limits| &limits.limits);
+        limits.map(|limit| (limit.window_minutes, limit.used_percent)).collect()
+    };
+    let status = |five: Value| {
+        let input = json!({"rate_limits": {"five_hour": five}}).to_string();
+        record_statusline(&state, &account.config_dir, input.as_bytes()).unwrap();
+    };
+    let pause = || std::thread::sleep(Duration::from_millis(5));
+
+    // Sans ligne d'état, le relevé suffit.
+    survey(vec![
+        surveyed(300, None, 30.0, Some(soon * 1000)),
+        surveyed(10_080, None, 50.0, Some(soon * 1000)),
+        surveyed(10_080, Some("Opus"), 8.0, None),
+    ]);
+    let usage = shown().await;
+    assert_eq!(general(&usage), [(300, 30.0), (10_080, 50.0)]);
+    let models = &usage.rate_limits.as_ref().unwrap().model_limits;
+    assert_eq!((models[0].model.as_str(), models[0].used_percent), ("Opus", 8.0));
+    assert!(usage.rate_limits.unwrap().observed_at_ms >= now);
+
+    // La ligne d'état, plus récente, gagne pour la seule fenêtre qu'elle donne.
+    pause();
+    status(json!({"used_percentage": 35.0, "resets_at": soon}));
+    assert_eq!(general(&shown().await), [(300, 35.0), (10_080, 50.0)]);
+
+    // Puis un relevé plus récent qu'elle.
+    pause();
+    survey(vec![surveyed(300, None, 40.0, Some(soon * 1000))]);
+    assert_eq!(general(&shown().await), [(300, 40.0)]);
+
+    // Un échec garde les chiffres d'avant.
+    assert!(f.index.begin_reading(account, false));
+    assert!(!f.index.end_reading(account, None));
+    assert_eq!(general(&shown().await), [(300, 40.0)]);
+
+    // Une fenêtre renouvelée n'est plus une limite actuelle.
+    f.index.inner.lock().surveys.get_mut(&account.config_dir).unwrap().forget_delay();
+    survey(vec![surveyed(300, None, 100.0, Some(now - 1000)), surveyed(10_080, None, 51.0, None)]);
+    let usage = shown().await;
+    assert_eq!(general(&usage), [(10_080, 51.0)]);
+    assert_eq!(usage.renewed_minutes, [300]);
+}

@@ -9,19 +9,19 @@ use axum::response::Response;
 use merja_protocol::security::{Secure, Security};
 use merja_protocol::sessions::Session;
 use merja_protocol::system::{
-    ClaimPairing, Device, DeviceCredentials, Event, Health, Job, Needs, PairingCode, PhoneOffer,
-    Topic, UpdateStatus,
+    AgentVersions, ClaimPairing, Device, DeviceCredentials, Event, Health, Job, Needs, PairingCode,
+    PhoneOffer, Topic, UpdateStatus,
 };
 use serde::Deserialize;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::{Caller, Json, Peer, Shared};
-use crate::app::App;
+use crate::app::{App, VERSION};
 use crate::auth::PairingError;
 use crate::error::{ApiError, ApiResult};
 use crate::phones;
 use crate::security;
-use crate::update::AdminState;
+use crate::update::{self, AdminState};
 
 const PING_INTERVAL: Duration = Duration::from_secs(20);
 const SEND_LIMIT: Duration = Duration::from_secs(15);
@@ -219,6 +219,20 @@ pub async fn update(
     LargeBody(binary): LargeBody<MAX_BINARY>,
 ) -> ApiResult<(StatusCode, axum::Json<UpdateStatus>)> {
     let status = app.updates.receive(&app.paths, &app.service, &binary, &query.sha256).await?;
+    app.events.changed(Topic::Update, None);
+    Ok((StatusCode::ACCEPTED, axum::Json(status)))
+}
+
+/// Version en service, et version précédente à laquelle on peut revenir.
+#[utoipa::path(get, path = "/v1/agent/versions", responses((status = 200, body = AgentVersions)), security(("token" = [])))]
+pub async fn versions(State(app): Shared) -> axum::Json<AgentVersions> {
+    axum::Json(update::versions(&app.paths, VERSION, &app.build_id).await)
+}
+
+/// Revient à la version précédente. Même surveillance qu'une mise à jour, dont il partage le suivi.
+#[utoipa::path(post, path = "/v1/agent/rollback", responses((status = 202, body = UpdateStatus)), security(("token" = [])))]
+pub async fn rollback(State(app): Shared) -> ApiResult<(StatusCode, axum::Json<UpdateStatus>)> {
+    let status = app.updates.roll_back(&app.paths, &app.service).await?;
     app.events.changed(Topic::Update, None);
     Ok((StatusCode::ACCEPTED, axum::Json(status)))
 }

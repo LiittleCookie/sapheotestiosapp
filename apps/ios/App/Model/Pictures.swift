@@ -13,6 +13,32 @@ struct Picture: Identifiable {
   static let most = 10
 }
 
+/// Un fichier joint au prochain message.
+struct Joined: Identifiable {
+  let id = UUID()
+  var name: String
+  /// L'identifiant que lui donne le serveur ; absent tant que l'envoi dure.
+  var saved: String?
+}
+
+/// Ce que rend le sélecteur de fichiers : hors de l'app, il faut demander à le lire.
+nonisolated enum PickedFile {
+  static func size(of url: URL) -> Int? {
+    let opened = url.startAccessingSecurityScopedResource()
+    defer { if opened { url.stopAccessingSecurityScopedResource() } }
+    return (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
+  }
+
+  @concurrent static func data(at url: URL) async throws -> Data {
+    let opened = url.startAccessingSecurityScopedResource()
+    defer { if opened { url.stopAccessingSecurityScopedResource() } }
+    guard let data = try? Data(contentsOf: url) else { throw Failure("file_unreadable") }
+    // La taille n'était peut-être pas connue avant de le lire.
+    try Attached.check(size: data.count, already: 0)
+    return data
+  }
+}
+
 nonisolated enum PictureFile {
   /// Au-delà, les modèles réduisent l'image eux-mêmes : autant ne pas l'envoyer plus grande.
   private static let edge = 2000

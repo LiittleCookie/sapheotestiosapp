@@ -101,7 +101,10 @@ test("neuf onglets dans une fenêtre étroite, puis hors ligne", async ({ page, 
   });
 });
 
-test("ouvrir une session ne déplace pas les projets", async ({ page, stage }) => {
+test("ouvrir une session fait passer son projet en tête, sans déranger les autres", async ({
+  page,
+  stage,
+}) => {
   await setup(page, stage, "done");
   const nav = page.getByRole("navigation", { name: "Navigation" });
   const names = () =>
@@ -111,10 +114,14 @@ test("ouvrir une session ne déplace pas les projets", async ({ page, stage }) =
   await expect(nav.getByRole("button", { name: /^atelier-velo/ })).toBeVisible();
   const before = await names();
   expect(before.length).toBeGreaterThan(1);
-  await nav.getByRole("button", { name: before.at(-1) ?? "" }).click();
+  const chosen = before.at(-1) ?? "";
+  await nav.getByRole("button", { name: chosen }).click();
   await page.getByRole("menuitem", { name: "Terminal" }).click();
   await expect(page.getByRole("tab")).toHaveCount(1);
-  expect(await names()).toEqual(before);
+  await expect.poll(names).toEqual([chosen, ...before.filter((name) => name !== chosen)]);
+  for (const name of before) {
+    await expect(nav.getByRole("button", { name: name ?? "" })).toBeVisible();
+  }
 });
 
 test("un collage piégé ne lance rien", async ({ page, stage }) => {

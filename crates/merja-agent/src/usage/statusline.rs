@@ -7,11 +7,11 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use merja_protocol::usage::{RateLimit, RateLimits, UsageSource};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+use super::Reading;
 use crate::paths::Paths;
 use crate::{legacy, run, util};
 
@@ -94,38 +94,24 @@ pub(super) fn load(state_dir: &Path, cutoff_ms: i64) -> Snapshot {
     snapshot
 }
 
-/// Les fenêtres en cours d'un compte, et la durée de celles qui se sont renouvelées depuis.
-pub(super) fn account_limits(
-    snapshot: &Snapshot,
-    config_dir: &Path,
-    now: i64,
-) -> (Option<RateLimits>, Vec<u32>) {
+/// Les fenêtres enregistrées d'un compte, échues comprises.
+pub(super) fn readings(snapshot: &Snapshot, config_dir: &Path) -> Vec<Reading> {
     let Some(account) = snapshot.accounts.get(&account_file(config_dir)) else {
-        return (None, Vec::new());
+        return Vec::new();
     };
-    let (open, renewed): (Vec<_>, Vec<_>) =
-        [(300, &account.five_hour), (10_080, &account.seven_day)]
-            .into_iter()
-            .filter_map(|(minutes, window)| Some((minutes, window.as_ref()?)))
-            .partition(|(_, window)| window.resets_at_ms.is_none_or(|reset| reset > now));
-    let renewed = renewed.into_iter().map(|(minutes, _)| minutes).collect();
-    // L'heure annoncée est celle du plus vieux chiffre affiché.
-    let Some(observed_at_ms) = open.iter().map(|(_, window)| window.observed_at_ms).min() else {
-        return (None, renewed);
-    };
-    let limits = RateLimits {
-        limits: open
-            .into_iter()
-            .map(|(window_minutes, window)| RateLimit {
+    [(300, &account.five_hour), (10_080, &account.seven_day)]
+        .into_iter()
+        .filter_map(|(window_minutes, window)| {
+            let window = window.as_ref()?;
+            Some(Reading {
                 window_minutes,
+                model: None,
                 used_percent: window.used_percent,
                 resets_at_ms: window.resets_at_ms,
+                observed_at_ms: window.observed_at_ms,
             })
-            .collect(),
-        source: UsageSource::Statusline,
-        observed_at_ms,
-    };
-    (Some(limits), renewed)
+        })
+        .collect()
 }
 
 fn number(value: &Value, pointer: &str) -> Option<f64> {

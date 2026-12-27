@@ -15,7 +15,7 @@ use crate::run;
 use crate::service::{self, Service, Units};
 use crate::tls;
 use crate::tmux::server::Tmux;
-use crate::update::{activate, admin_state, store};
+use crate::update::{SelfCheck, activate, active, admin_state, record, store};
 use crate::util::{create_private_dir, sha256_hex, write_atomic};
 
 /// Commentaire des clés SSH déposées par l'app. La désinstallation les retire grâce à lui.
@@ -55,6 +55,32 @@ async fn mode(systemd: bool) -> ServiceMode {
     } else {
         ServiceMode::Detached
     }
+}
+
+/// Une autre version est en place : la remplacer demande un accord.
+#[derive(Debug, Serialize)]
+pub struct Differs {
+    pub code: &'static str,
+    /// `null` : l'agent en place ne sait plus dire sa version.
+    pub installed: Option<String>,
+    pub proposed: &'static str,
+}
+
+/// `None` : aucun agent, ou la même version.
+pub async fn differs(paths: &Paths) -> Option<Differs> {
+    // Jamais mis à jour depuis le changement de nom, un agent n'a encore que l'ancien.
+    let older = legacy::former(paths).map(|former| former.link(paths));
+    // Un lien qui ne mène à rien n'est pas un agent.
+    let binary = [Some(paths.binary()), older].into_iter().flatten().find(|path| path.exists())?;
+    let mut command = run::command(binary);
+    let output = run::capture(command.arg("self-check"), LIMIT).await.ok();
+    let check = output.and_then(|output| serde_json::from_slice::<SelfCheck>(&output.stdout).ok());
+    let installed = check.map(|check| check.version);
+    (installed.as_deref() != Some(VERSION)).then_some(Differs {
+        code: "agent_version_differs",
+        installed,
+        proposed: VERSION,
+    })
 }
 
 /// Liste exacte de ce que fera `install` sur cette machine.
@@ -101,7 +127,10 @@ pub async fn install(paths: &Paths, device: &str, systemd: bool) -> Result<Insta
     let folder = store(paths, &binary, &digest).map_err(text)?;
     let running = admin_state(paths).await;
     let port = choose_port(paths, running.is_some()).map_err(text)?;
+    let before = active(paths)
+        .and_then(|folder| folder.file_name().map(|name| name.to_string_lossy().into_owned()));
     activate(paths, &folder).map_err(text)?;
+    record(paths, &build_id, before.as_deref());
     let fingerprint = tls::identity(paths).map_err(text)?.fingerprint;
 
     let tmux = Tmux::locate(paths).await;

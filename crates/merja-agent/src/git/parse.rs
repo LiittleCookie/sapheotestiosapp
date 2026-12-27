@@ -312,6 +312,39 @@ pub(super) fn worktrees(output: &[u8]) -> Vec<Worktree> {
     worktrees
 }
 
+/// Chemins des worktrees verrouillés (`git worktree lock`).
+pub(super) fn locked(output: &[u8]) -> BTreeSet<String> {
+    let mut locked = BTreeSet::new();
+    let mut path = String::new();
+    for field in fields(output) {
+        if let Some(found) = field.strip_prefix(b"worktree ") {
+            path = text(found);
+        } else if field == b"locked" || field.starts_with(b"locked ") {
+            locked.insert(path.clone());
+        }
+    }
+    locked
+}
+
+/// Réglages à passer à Git (`config --show-scope -z --get-regexp`) pour que les assistants
+/// d'identification déclarés par le dépôt ne soient pas lancés.
+pub(super) fn credential_helpers(output: &[u8]) -> Vec<(String, String)> {
+    let parts: Vec<_> = fields(output).collect();
+    let entries = parts.as_chunks::<2>().0;
+    let local = |scope: &[u8]| matches!(scope, b"local" | b"worktree");
+    if !entries.iter().any(|[scope, _]| local(scope)) {
+        return Vec::new();
+    }
+    // Une valeur vide efface tout ce qui précède, réglages par adresse compris.
+    let mut kept = vec![("credential.helper".to_owned(), String::new())];
+    kept.extend(entries.iter().filter(|[scope, _]| !local(scope)).filter_map(|[_, entry]| {
+        let entry = text(entry);
+        let (key, value) = entry.split_once('\n')?;
+        Some((key.to_owned(), value.to_owned()))
+    }));
+    kept
+}
+
 /// Noms des filtres déclarés par le dépôt (`config --show-scope --name-only -z`). Ceux de
 /// l'utilisateur (global, système) restent actifs.
 pub(super) fn repository_filters(output: &[u8]) -> BTreeSet<OsString> {

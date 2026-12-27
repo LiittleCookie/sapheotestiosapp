@@ -57,8 +57,15 @@ impl Desk {
         std::fs::write(&gh, text).unwrap();
         std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755)).unwrap();
         let service = Service::new(ServiceMode::Detached, paths.clone());
-        let sessions =
-            Sessions::start(paths.clone(), None, service, Events::default()).await.unwrap();
+        let sessions = Sessions::start(
+            paths.clone(),
+            None,
+            service,
+            Arc::new(crate::config::Config::load(&paths).unwrap()),
+            Events::default(),
+        )
+        .await
+        .unwrap();
         Self { home, paths, sessions }
     }
 

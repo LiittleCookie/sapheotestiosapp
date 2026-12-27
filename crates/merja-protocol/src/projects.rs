@@ -17,6 +17,9 @@ pub struct Project {
     pub path: String,
     /// `null` si le dossier n'est pas un dépôt Git ou si Git a échoué.
     pub git: Option<GitSummary>,
+    /// Couleur choisie, `#rrggbb`. Capacité `projects.labels`.
+    #[serde(default)]
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -113,6 +116,86 @@ pub struct Worktree {
     pub branch: Option<String>,
     pub head: Option<String>,
     pub main: bool,
+}
+
+/// `GET /v1/projects/{id}/worktrees` : capacité `projects.worktrees`.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct Worktrees {
+    pub worktrees: Vec<WorktreeDetail>,
+    /// Faux si GitHub n'a pas pu être interrogé : un `pull` absent ne prouve alors rien.
+    #[serde(default)]
+    pub pulls_known: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct WorktreeDetail {
+    #[serde(flatten)]
+    pub worktree: Worktree,
+    /// Sa branche a été créée par Merja.
+    #[serde(default)]
+    pub ours: bool,
+    #[serde(default)]
+    pub locked: bool,
+    /// Son dossier a disparu.
+    #[serde(default)]
+    pub missing: bool,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
+    #[serde(default)]
+    pub pull: Option<WorktreePull>,
+    /// Fichiers pas encore enregistrés. `null` si Git n'a pas pu le dire.
+    #[serde(default)]
+    pub changes: Option<u32>,
+    #[serde(default)]
+    pub last_activity_ms: Option<i64>,
+    /// Sessions dont le dossier est dans ce worktree.
+    #[serde(default)]
+    pub sessions: Vec<String>,
+    /// Processus dont le dossier courant est dans ce worktree.
+    #[serde(default)]
+    pub processes: Vec<WorkingProcess>,
+}
+
+/// La pull request la plus récente de la branche, même fusionnée ou fermée.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct WorktreePull {
+    pub number: u32,
+    pub title: String,
+    pub url: String,
+    pub state: WorktreePullState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WorktreePullState {
+    Open,
+    Draft,
+    Merged,
+    Closed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct WorkingProcess {
+    pub pid: u32,
+    pub name: String,
+}
+
+/// `PUT /v1/projects/{id}/worktrees/label` : remplace les deux, `null` ou vide efface.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
+pub struct WorktreeLabel {
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+/// `PUT /v1/projects/{id}/color`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
+pub struct ProjectColor {
+    #[serde(default)]
+    pub color: Option<String>,
 }
 
 /// Copie de travail retirée : `DELETE /v1/projects/{id}/copies`.

@@ -19,11 +19,12 @@ use crate::accounts::{self, AccountRef, Logins};
 use crate::aiconfig::health::{self, Checks};
 use crate::assistants::Versions;
 use crate::auth::Devices;
-use crate::chat::{Chats, codex};
+use crate::chat::{Chats, codex, pasteable};
 use crate::config::Config;
 use crate::error::{ApiError, ApiResult};
 use crate::events::Events;
 use crate::jobs::Jobs;
+use crate::labels::Labels;
 use crate::live::Board;
 use crate::paths::Paths;
 use crate::phones::{self, Phones};
@@ -40,13 +41,13 @@ use crate::tmux::server::Tmux;
 use crate::tools::Latest;
 use crate::update::Updates;
 use crate::upkeep::{self, Busy};
-use crate::usage::UsageIndex;
+use crate::usage::{self, UsageIndex};
 use crate::util::{now_ms, path_id, sha256_hex};
 use crate::voice::Dictation;
-use crate::{aiconfig, git, github, handover, history, legacy, library, needs, team};
+use crate::{aiconfig, git, github, handover, history, legacy, library, needs, process, team};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CAPABILITIES: [&str; 40] = [
+const CAPABILITIES: [&str; 62] = [
     "sessions",
     "sessions.reopen",
     "sessions.account",
@@ -55,13 +56,32 @@ const CAPABILITIES: [&str; 40] = [
     "security",
     "sessions.chat",
     "sessions.images",
+    "sessions.files",
     "sessions.queue",
     "sessions.trust",
+    "sessions.prompt",
+    "sessions.permission_mode",
+    "sessions.model",
+    "sessions.agent",
+    "sessions.tool_left",
+    "sessions.waiting_kind",
+    "sessions.title",
+    "sessions.screen",
+    "sessions.input",
+    "sessions.size",
+    "chat.visitors",
+    "chat.assistants",
+    "chat.terminal",
+    "events.session",
     "team",
     "projects",
     "projects.graph",
     "projects.create",
     "projects.copies",
+    "projects.copies.base",
+    "projects.copies.guard",
+    "projects.worktrees",
+    "projects.labels",
     "projects.commit",
     "pulls",
     "tools",
@@ -69,7 +89,9 @@ const CAPABILITIES: [&str; 40] = [
     "auto_update",
     "mcp_health",
     "accounts",
+    "accounts.rename",
     "usage",
+    "usage.limits",
     "usage.projects",
     "config.mcp",
     "config.skills",
@@ -80,6 +102,7 @@ const CAPABILITIES: [&str; 40] = [
     "live",
     "push",
     "agent.update",
+    "agent.rollback",
     "voice",
     "routines",
     "prompts",
@@ -124,6 +147,8 @@ pub struct App {
     pub push: Push,
     pub phones: Arc<Phones>,
     pub dictation: Dictation,
+    /// Noms, notes et couleurs choisis.
+    pub labels: Labels,
     pub pulls: github::Store,
     pub issues: github::issues::Store,
     pub service: Service,
@@ -148,9 +173,15 @@ impl App {
         let events = Events::default();
         let service = Service::new(mode, paths.clone());
         let tmux = Tmux::locate(&paths).await;
-        let sessions =
-            Sessions::start(paths.clone(), tmux, service.clone(), events.clone()).await?;
         let config = Arc::new(Config::load(&paths)?);
+        let sessions = Sessions::start(
+            paths.clone(),
+            tmux,
+            service.clone(),
+            Arc::clone(&config),
+            events.clone(),
+        )
+        .await?;
         let chats =
             Chats::start(paths.clone(), Arc::clone(&config), Arc::clone(&sessions), events.clone());
         let app = Arc::new(Self {
@@ -174,6 +205,7 @@ impl App {
             push: Push::load(&paths)?,
             phones: Arc::default(),
             dictation: Dictation::load(&paths)?,
+            labels: Labels::new(&paths),
             pulls: github::Store::default(),
             issues: github::issues::Store::default(),
             queue: Lines::load(&paths, events.clone())?,
@@ -286,13 +318,36 @@ impl App {
         lead: Option<String>,
     ) -> ApiResult<(Session, Option<git::copies::Copy>)> {
         upkeep::ready(self, request.kind, request.assistant.as_deref())?;
+        // Refusée après l'ouverture, elle laisserait une session sans sa demande.
+        let prompt = request.prompt.take().filter(|text| !text.trim().is_empty());
+        let prompt = prompt.as_deref().map(pasteable).transpose()?;
+        if prompt.is_some() && request.kind == SessionKind::Shell {
+            return Err(ApiError::invalid("prompt_unavailable", "a terminal takes no request"));
+        }
+        let (session, copy) = self.open_in(request, lead).await?;
+        let Some(text) = prompt else { return Ok((session, copy)) };
+        self.queue.open(self, &session.id, text)?;
+        Ok((self.sessions.get(&session.id)?, copy))
+    }
+
+    async fn open_in(
+        &self,
+        mut request: CreateSession,
+        lead: Option<String>,
+    ) -> ApiResult<(Session, Option<git::copies::Copy>)> {
         let account = self.session_account(request.kind, request.account_id.as_deref())?;
         let Some(wanted) = request.copy.take() else {
             return Ok((self.sessions.create(&request, account, lead).await?, None));
         };
         let folder = self.sessions.folder(request.cwd.as_deref())?;
+        // Le réseau se lit avant le verrou : il ne doit retenir ni commit ni autre copie.
+        let home = &self.paths.home;
+        let start = git::copies::prepare(&folder, &wanted, home).await?;
         let _guard = self.copying.lock().await;
-        let copy = git::copies::add(&folder, wanted.name.as_deref(), &self.paths.home).await?;
+        let copy =
+            git::copies::create(&folder, wanted.name.as_deref(), start.as_ref(), home).await?;
+        // Un dossier repris ne garde pas le nom d'une copie disparue.
+        self.labels.forget(copy.top());
         request.cwd = Some(copy.folder.to_string_lossy().into_owned());
         // Le nom choisi dit déjà ce que la session fait.
         request.name = request.name.or(wanted.name);
@@ -319,10 +374,24 @@ impl App {
         if self.sessions.inside(&folder) {
             return Err(ApiError::conflict("copy_in_use", "a session is open in this copy"));
         }
-        let kept =
-            git::copies::remove(project, &folder, legacy::former(&self.paths).as_ref()).await?;
+        if git::copies::is_copy(project, &folder).await {
+            unoccupied(&folder).await?;
+        }
+        let former = legacy::former(&self.paths);
+        let kept = git::copies::remove(project, &folder, former.as_ref()).await?;
+        self.labels.forget(&folder);
         self.events.changed(Topic::Projects, None);
         Ok(kept)
+    }
+
+    /// Couleurs choisies, ajoutées à ces projets.
+    pub fn paint<'a>(&self, projects: impl IntoIterator<Item = &'a mut Project>) {
+        let colors = self.labels.colors();
+        for project in projects {
+            let path = Path::new(&project.path);
+            let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+            project.color = colors.get(&path).cloned();
+        }
     }
 
     /// Enregistre les fichiers relus d'un projet ou d'une de ses copies.
@@ -471,7 +540,8 @@ impl App {
     }
 
     pub async fn discover(&self) -> Vec<Project> {
-        let found = git::discover(&self.roots()).await;
+        let mut found = git::discover(&self.roots()).await;
+        self.paint(&mut found);
         let paths = found.iter().map(|project| (project.id.clone(), PathBuf::from(&project.path)));
         *self.projects.lock().unwrap_or_else(PoisonError::into_inner) = paths.collect();
         found
@@ -508,6 +578,27 @@ impl App {
         aiconfig::Sources { home: self.paths.home.clone(), accounts: self.accounts(), projects }
     }
 
+    /// Relève les limites des comptes Claude connectés, tous à la fois et sans les attendre.
+    pub fn read_limits(self: &Arc<Self>, reached: bool) {
+        for account in self.accounts() {
+            if account.tool != ToolId::Claude || !self.usage.begin_reading(&account, reached) {
+                continue;
+            }
+            let app = Arc::clone(self);
+            tokio::spawn(async move {
+                let home = &app.paths.home;
+                let readings = if app.logins.logged_out(&account, home).await {
+                    None
+                } else {
+                    usage::read_limits(&account, home, &app.paths.state()).await
+                };
+                if app.usage.end_reading(&account, readings) {
+                    app.events.changed(Topic::Usage, None);
+                }
+            });
+        }
+    }
+
     /// Relit les journaux si la dernière lecture date.
     pub async fn refresh_usage(&self) {
         let last = self.usage_read_at_ms.load(Ordering::Relaxed);
@@ -533,6 +624,7 @@ impl App {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 if let Some(app) = app.upgrade() {
                     app.usage_read_at_ms.store(0, Ordering::Relaxed);
+                    app.read_limits(true);
                 }
             }
         }
@@ -557,5 +649,27 @@ impl App {
             }
             previous = current;
         }
+    }
+}
+
+/// Refuse tant qu'un processus travaille dans ce dossier. Ceux d'une session qui vient de se fermer
+/// ont un court moment pour finir.
+async fn unoccupied(folder: &Path) -> ApiResult<()> {
+    const GRACE: Duration = Duration::from_secs(2);
+    let since = Instant::now();
+    loop {
+        let found = process::inside(folder);
+        if found.is_empty() {
+            return Ok(());
+        }
+        if since.elapsed() >= GRACE {
+            let shown = found.iter().take(5).map(|(pid, name)| format!("{name} ({pid})"));
+            let mut message = shown.collect::<Vec<_>>().join(", ");
+            if found.len() > 5 {
+                message = format!("{message} and {} more", found.len() - 5);
+            }
+            return Err(ApiError::conflict("copy_has_processes", message));
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
 }

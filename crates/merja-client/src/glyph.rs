@@ -72,13 +72,13 @@ fn outline(at: Point) -> f32 {
     cover((bubble(at) + LINE).abs() - LINE)
 }
 
-/// Le logo : deux gouttes qui fusionnent, la forme de `scripts/icons.mjs`, à moins d'un dixième de pixel.
+/// Le logo : deux gouttes qui fusionnent, dans la forme que `scripts/icons.mjs` garde aux petites tailles.
 fn logo() -> Vec<u8> {
     const SCALE: f32 = 0.23;
-    const NECK: f32 = 22.5;
+    const NECK: f32 = 33.0;
     draw(|(x, y)| {
-        let at = ((x - 22.0) / SCALE + 99.75, (y - 18.0) / SCALE + 103.25);
-        let (large, small) = (circle(at, (80.1, 111.9), 45.9), circle(at, (133.9, 80.0), 31.4));
+        let at = ((x - 22.0) / SCALE + 101.0, (y - 18.0) / SCALE + 102.0);
+        let (large, small) = (circle(at, (73.0, 121.0), 41.0), circle(at, (141.0, 71.0), 29.0));
         let near = (NECK - (large - small).abs()).max(0.0) / NECK;
         cover((large.min(small) - near * near * NECK / 4.0) * SCALE)
     })
@@ -179,5 +179,24 @@ mod tests {
         }
         first.dedup();
         assert_eq!(first.len(), MOODS.len());
+    }
+
+    /// Fondues l'une dans l'autre, elles se lisaient comme une pilule.
+    #[test]
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    fn the_two_drops_of_the_logo_stay_apart_but_touch() {
+        let logo = logo();
+        let ink = |x: f32, y: f32| logo[((y as u32 * WIDTH + x as u32) * 4 + 3) as usize];
+        // Largeur de la forme en travers de l'axe des deux gouttes, à cette part du chemin.
+        let across = |part: f32| {
+            let middle = (15.6 + 15.6 * part, 22.4 - 11.5 * part);
+            (-40_i16..=40)
+                .map(|step| f32::from(step) / 4.0)
+                .filter(|aside| ink(middle.0 + 0.59 * aside, middle.1 + 0.81 * aside) > 127)
+                .count()
+        };
+        let (large, neck, small) = (across(0.0), across(0.57), across(1.0));
+        assert!(neck > 4, "les gouttes ne se touchent plus : {neck}");
+        assert!(neck * 2 < small && small < large, "une pilule : {large}, {neck}, {small}");
     }
 }

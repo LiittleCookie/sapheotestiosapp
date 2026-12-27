@@ -53,7 +53,7 @@ const give = (page: Page, target: string, how: "paste" | "drop", count = 1) =>
 test("une image se joint au message, dans le chat comme au terminal", async ({ page, stage }) => {
   await setup(page, stage, "done");
   await start(page, "atelier-velo");
-  const tray = page.getByRole("list", { name: "Images à envoyer" });
+  const tray = page.getByRole("list", { name: "Pièces jointes" });
   await give(page, "textarea", "paste", 2);
   await expect(tray.getByRole("img")).toHaveCount(2);
   await tray.getByRole("button", { name: "Retirer l’image 1" }).click();

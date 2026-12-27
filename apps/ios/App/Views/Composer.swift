@@ -16,12 +16,13 @@ struct Composer: View {
 
   private var text: String { conversation.draft.trimmingCharacters(in: .whitespacesAndNewlines) }
   private var pictures: [Picture] { conversation.pictures }
-  private var isUploading: Bool { pictures.contains { $0.saved == nil } }
-  private var isEmpty: Bool { text.isEmpty && pictures.isEmpty }
+  private var isUploading: Bool { pictures.contains { $0.saved == nil } || conversation.files.contains { $0.saved == nil } }
+  private var isEmpty: Bool { text.isEmpty && pictures.isEmpty && conversation.files.isEmpty }
   private var isBusy: Bool { conversation.chat?.busy == true }
   /// Il y a de quoi attendre : un travail en cours, une suite déjà commencée ou un compte à sa limite.
   private var follows: Bool { conversation.queue.map { isBusy || !$0.items.isEmpty || session.limited } ?? false }
   private var isBlocked: Bool { conversation.chat?.requests.isEmpty == false }
+  private var blockedHint: String { conversation.chat?.requests.first?.terminal == true ? "Répondez d’abord dans le terminal" : "Répondez d’abord à la demande" }
 
   var body: some View {
     VStack(spacing: 8) {
@@ -36,6 +37,7 @@ struct Composer: View {
     .padding(.horizontal, 12).padding(.vertical, 8)
     .animation(.snappy(duration: 0.25), value: isEmpty)
     .animation(.snappy(duration: 0.25), value: pictures.map(\.id))
+    .animation(.snappy(duration: 0.25), value: conversation.files.map(\.id))
     .animation(.snappy(duration: 0.25), value: isBusy)
     .animation(.snappy(duration: 0.25), value: conversation.queue)
     .animation(.snappy(duration: 0.25), value: dictation.step)
@@ -59,12 +61,13 @@ struct Composer: View {
         .glassEffectID("join", in: glass)
       VStack(alignment: .leading, spacing: 0) {
         if !pictures.isEmpty { PictureRow(pictures: pictures) { conversation.detach($0) } }
+        if !conversation.files.isEmpty { FileRow(files: conversation.files) { conversation.drop($0) } }
         HStack(alignment: .bottom, spacing: 0) {
-          TextField("Message", text: $conversation.draft, prompt: .hint(isBlocked ? "Répondez d’abord à la demande" : "Écrire à \(session.kind.toolName)"), axis: .vertical)
+          TextField("Message", text: $conversation.draft, prompt: .hint(isBlocked ? blockedHint : "Écrire à \(session.toolName)"), axis: .vertical)
             .lineLimit(1...7).focused($isWriting).disabled(isBlocked)
             .padding(.leading, 18).padding(.vertical, 13)
             .frame(minHeight: 50)
-            .accessibilityLabel("Message à \(session.kind.toolName)")
+            .accessibilityLabel("Message à \(session.toolName)")
           // Un seul bouton dans le champ : la dictée quand il est vide, la suite quand il y a de quoi attendre.
           if follows, !isEmpty {
             Button { queue() } label: { Image(systemName: "text.append").font(.body.weight(.medium)).frame(width: 48, height: 50).contentShape(.rect) }

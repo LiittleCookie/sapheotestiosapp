@@ -1,11 +1,4 @@
-import {
-  ChatCircle,
-  GitDiff,
-  MagnifyingGlass,
-  Plus,
-  SidebarSimple,
-  TerminalWindow,
-} from "@phosphor-icons/react";
+import { GitDiff, MagnifyingGlass, Plus, SidebarSimple } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfigView } from "@/features/config/ConfigView";
 import { LibraryView } from "@/features/library/LibraryView";
@@ -34,11 +27,10 @@ import { isAppShortcut } from "@/lib/shortcuts";
 import { t } from "@/lib/text";
 import { transport } from "@/lib/transport";
 import { Button, Empty, Ends, FailureNotice, IconButton } from "@/ui";
-import { Drop } from "@/ui/Water";
 import { Banner } from "./Banner";
-import { useHealth, useProjects, useSessions } from "./data";
+import { Modes } from "./Modes";
+import { useCan, useHealth, useProjects, useSessions } from "./data";
 import {
-  chats,
   inChat,
   inMode,
   isActive,
@@ -48,6 +40,7 @@ import {
   setMode,
   show,
   stepTab,
+  talkOf,
   useLayout,
   type Mode,
   type View,
@@ -89,6 +82,7 @@ export function Shell({
   const agentUpdate = useAgentUpdate(server.id);
   const link = useLink(server.id);
   const narrow = useMedia("(max-width: 960px)");
+  const assistants = useCan(server.id)("chat.assistants");
   const list = useSessions(server.id);
   const projects = useProjects(server.id).data ?? [];
   const sessions = list.data ?? NO_SESSION;
@@ -116,7 +110,7 @@ export function Shell({
   const [waking, setWaking] = useState<string>();
   const launch = useLaunch(server.id, (session, mode) => {
     setWaking(session.id);
-    if (mode) change((now) => setMode(now, session.id, mode));
+    if (mode) change((now) => setMode(now, session, mode));
     opened(session);
     gather(overlay === "session");
   });
@@ -148,7 +142,7 @@ export function Shell({
       conversation_id,
       account_id,
     }).then((session) => {
-      if (chats(session.kind)) change((now) => setMode(now, session.id, "chat"));
+      if (talkOf(session, assistants)) change((now) => setMode(now, session, "chat"));
       opened(session);
     }),
   );
@@ -194,9 +188,9 @@ export function Shell({
     else if (id === "session") setOverlay("session");
     else if (id === "terminal") launch.mutate({ kind: "shell", cwd: project?.path });
     else if (id === "close" && session) change((now) => closeTab(now, session.id));
-    else if (id === "mode" && session && chats(session.kind)) {
+    else if (id === "mode" && session && talkOf(session, assistants) === "available") {
       change((now) =>
-        setMode(now, session.id, modeOf(now, session) === "chat" ? "terminal" : "chat"),
+        setMode(now, session, modeOf(now, session, assistants) === "chat" ? "terminal" : "chat"),
       );
     } else if (id === "sidebar") change((now) => ({ ...now, sidebar: !now.sidebar }));
     else if (id === "inspector") {
@@ -276,7 +270,8 @@ export function Shell({
   }, [announced, seen]);
   const whatsNew = announced ?? reread?.news;
 
-  const mode = session && modeOf(layout, session);
+  const mode = session && modeOf(layout, session, assistants);
+  const talk = session && talkOf(session, assistants);
   const awake = useCallback(() => undefined, []);
   const install = () => go({ kind: "settings" });
   const apps = useApps(server.id);
@@ -310,6 +305,8 @@ export function Shell({
           onReopen={reopen.mutate}
           onSwitch={({ id }) => setSwitching({ id })}
           onAddProject={() => setOverlay("project")}
+          others={layout.others}
+          onOthers={(others) => change((now) => ({ ...now, others }))}
           onHide={() => act("sidebar")}
         />
       )}
@@ -341,26 +338,12 @@ export function Shell({
               <MagnifyingGlass size={16} />
             </IconButton>
           </div>
-          {session && chats(session.kind) && (
-            <div
-              className={`glass ${css.tools} ${css.modes}`}
-              role="radiogroup"
-              aria-label={text.session.mode}
-            >
-              <Drop selector="[aria-checked=true]" />
-              {(["chat", "terminal"] as Mode[]).map((option) => (
-                <IconButton
-                  key={option}
-                  label={text.session.modes[option]}
-                  combo={option === mode ? undefined : "mod+j"}
-                  role="radio"
-                  aria-checked={option === mode}
-                  onClick={() => change((now) => setMode(now, session.id, option))}
-                >
-                  {option === "chat" ? <ChatCircle size={17} /> : <TerminalWindow size={17} />}
-                </IconButton>
-              ))}
-            </div>
+          {session && talk && (
+            <Modes
+              mode={mode ?? "terminal"}
+              talk={talk}
+              onMode={(next) => change((now) => setMode(now, session, next))}
+            />
           )}
           {session && project?.git && (
             <div className={`glass ${css.tools}`}>
@@ -402,12 +385,12 @@ export function Shell({
                   session={tab}
                   project={homeOf(tab, projects)?.name}
                   active={tab === session}
-                  mode={modeOf(layout, tab)}
+                  mode={modeOf(layout, tab, assistants)}
                   waking={tab.id === waking}
                   agent={reading[tab.id]}
                   onAgent={(agent) => read(tab.id, agent)}
                   onAwake={awake}
-                  onMode={(next) => change((now) => setMode(now, tab.id, next))}
+                  onMode={(next) => change((now) => setMode(now, tab, next))}
                   onReopen={() => reopen.mutate(tab)}
                   onClose={() => change((now) => closeTab(now, tab.id))}
                   onSettings={install}

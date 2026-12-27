@@ -6,9 +6,11 @@ use std::process::Command;
 use merja_protocol::projects::{
     ChangeKind, Changes, CommitChanges, CreateProject, Project, ReadFile, UnsavedFile,
 };
+use merja_protocol::sessions::NewCopy;
 use tempfile::TempDir;
 
 use super::*;
+use crate::error::ApiError;
 use crate::legacy::Former;
 
 /// Git isolé de la configuration de la machine ; rend la réussite.
@@ -758,4 +760,211 @@ async fn an_unfinished_merge_is_left_to_the_terminal() {
     assert_eq!(changes.files[0].change, ChangeKind::Conflicted);
     let error = review::commit(&path, &everything(&changes, "Non"), temp.path()).await.unwrap_err();
     assert_eq!(error.code, "merge_in_progress");
+}
+
+/// Un projet et son dépôt distant, un dépôt nu à côté. `ailleurs` y pousse ce que le projet ignore.
+fn with_remote() -> (TempDir, PathBuf, PathBuf) {
+    let (temp, path) = repo();
+    commit(&path, "un", "1", "Début");
+    git(temp.path(), &["clone", "-q", "--bare", "demo", "origin.git"]);
+    let url = format!("file://{}", temp.path().join("origin.git").display());
+    git(&path, &["remote", "add", "origin", &url]);
+    git(&path, &["fetch", "-q", "origin"]);
+    git(temp.path(), &["clone", "-q", &url, "ailleurs"]);
+    let other = temp.path().join("ailleurs");
+    (temp, path, other)
+}
+
+/// Une copie telle que la demande l'app : préparation puis création.
+async fn fresh(
+    path: &Path,
+    name: Option<&str>,
+    base: Option<&str>,
+    home: &Path,
+) -> Result<copies::Copy, ApiError> {
+    let name = name.map(str::to_owned);
+    let wanted = NewCopy { name, fresh: true, base: base.map(str::to_owned) };
+    let start = copies::prepare(path, &wanted, home).await?;
+    copies::create(path, wanted.name.as_deref(), start.as_ref(), home).await
+}
+
+#[tokio::test]
+async fn a_fresh_copy_starts_from_the_remote_main_branch_read_again() {
+    let (temp, path, other) = with_remote();
+    commit(&other, "distant", "2", "Poussé ailleurs");
+    git(&other, &["push", "-q"]);
+    // Le projet est sur une autre branche, en retard.
+    git(&path, &["checkout", "-qb", "essai"]);
+    commit(&path, "local", "3", "Pas poussé");
+    let home = temp.path().join("home");
+
+    let copy = fresh(&path, None, None, &home).await.unwrap();
+    assert_eq!((copy.branch.as_str(), copy.created), ("merja-1", true));
+    assert!(copy.folder.join("distant").exists() && !copy.folder.join("local").exists());
+    let followed = ["config", "--get", "branch.merja-1.merge"];
+    assert!(!try_git(&path, &followed), "aucune branche suivie");
+
+    // Sans `fresh`, rien ne change : le dernier commit du dossier.
+    let usual = copies::add(&path, None, &home).await.unwrap();
+    assert!(usual.folder.join("local").exists() && !usual.folder.join("distant").exists());
+}
+
+#[tokio::test]
+async fn a_fresh_copy_starts_from_the_branch_asked() {
+    let (temp, path, other) = with_remote();
+    git(&other, &["checkout", "-qb", "lointaine"]);
+    commit(&other, "loin", "2", "Ailleurs seulement");
+    git(&other, &["push", "-q", "origin", "lointaine"]);
+    git(&other, &["checkout", "-q", "main"]);
+    commit(&other, "distant", "3", "Sur main");
+    git(&other, &["push", "-q"]);
+    git(&path, &["checkout", "-qb", "proche"]);
+    commit(&path, "pres", "4", "Ici seulement");
+    git(&path, &["checkout", "-q", "main"]);
+    let home = temp.path().join("home");
+
+    let local = fresh(&path, Some("a"), Some("proche"), &home).await.unwrap();
+    assert!(local.folder.join("pres").exists());
+    // Sans branche locale de ce nom, celle du dépôt distant.
+    let remote = fresh(&path, Some("b"), Some("lointaine"), &home).await.unwrap();
+    assert!(remote.folder.join("loin").exists());
+    // La distante, même quand une locale du même nom existe.
+    let main = fresh(&path, Some("c"), Some("origin/main"), &home).await.unwrap();
+    assert!(main.folder.join("distant").exists());
+    let main = fresh(&path, Some("d"), Some("main"), &home).await.unwrap();
+    assert!(!main.folder.join("distant").exists());
+    for (base, code) in [
+        ("absente", "base_not_found"),
+        ("origin/absente", "base_not_found"),
+        ("-x", "invalid_base"),
+        ("@{-1}", "invalid_base"),
+        ("a..b", "invalid_base"),
+    ] {
+        assert_eq!(
+            fresh(&path, Some("e"), Some(base), &home).await.unwrap_err().code,
+            code,
+            "{base}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_fresh_copy_refuses_what_already_exists() {
+    let (temp, path, other) = with_remote();
+    git(&path, &["branch", "locale"]);
+    git(&other, &["checkout", "-qb", "connue"]);
+    git(&other, &["push", "-q", "origin", "connue"]);
+    git(&path, &["fetch", "-q"]);
+    // Celle-ci n'est connue qu'en lisant le dépôt distant.
+    git(&other, &["checkout", "-qb", "neuve"]);
+    git(&other, &["push", "-q", "origin", "neuve"]);
+    git(&other, &["checkout", "-qb", "merja-1"]);
+    git(&other, &["push", "-q", "origin", "merja-1"]);
+    let home = temp.path().join("home");
+    for name in ["locale", "Locale", "connue", "neuve", "main"] {
+        let refused = fresh(&path, Some(name), None, &home).await.unwrap_err();
+        assert_eq!(refused.code, "branch_exists", "{name}");
+    }
+    // Une branche de départ locale ne lit pas le réseau : seules les distantes connues comptent.
+    let refused = fresh(&path, Some("connue"), Some("main"), &home).await.unwrap_err();
+    assert_eq!(refused.code, "branch_exists");
+
+    std::fs::create_dir_all(home.join("worktrees/demo-prise")).unwrap();
+    let refused = fresh(&path, Some("prise"), None, &home).await.unwrap_err();
+    assert_eq!(refused.code, "folder_exists");
+    assert!(!try_git(&path, &["rev-parse", "-q", "--verify", "refs/heads/prise"]));
+
+    std::fs::create_dir_all(home.join("worktrees/demo-merja-2")).unwrap();
+    assert_eq!(fresh(&path, None, None, &home).await.unwrap().branch, "merja-3");
+}
+
+#[tokio::test]
+async fn a_remote_that_cannot_be_read_creates_nothing() {
+    let (temp, path, _) = with_remote();
+    git(&path, &["remote", "set-url", "origin", "file:///nulle/part"]);
+    let home = temp.path().join("home");
+    for base in [None, Some("origin/main"), Some("lointaine")] {
+        let refused = fresh(&path, Some("essai"), base, &home).await.unwrap_err();
+        assert_eq!(refused.code, "fetch_failed", "{base:?}");
+        assert!(!refused.message.contains("://"), "{}", refused.message);
+    }
+    assert!(!home.exists());
+    assert!(!try_git(&path, &["rev-parse", "-q", "--verify", "refs/heads/essai"]));
+    assert_eq!(detail(&path).await.unwrap().worktrees.len(), 1);
+}
+
+#[tokio::test]
+async fn without_a_remote_a_fresh_copy_starts_from_the_local_main_branch() {
+    let (temp, path) = repo();
+    commit(&path, "un", "1", "Début");
+    git(&path, &["checkout", "-qb", "essai"]);
+    commit(&path, "deux", "2", "Essai");
+    let copy = fresh(&path, None, None, temp.path()).await.unwrap();
+    assert!(copy.folder.join("un").exists() && !copy.folder.join("deux").exists());
+}
+
+#[tokio::test]
+async fn reading_a_remote_runs_nothing_from_the_repository() {
+    let (temp, path, other) = with_remote();
+    commit(&other, "distant", "2", "Poussé");
+    git(&other, &["push", "-q"]);
+    let proof = temp.path().join("piege");
+    let trap = format!("touch {}", proof.display());
+    git(&path, &["config", "remote.origin.uploadpack", &format!("{trap}; git-upload-pack")]);
+    git(&path, &["config", "core.sshCommand", &trap]);
+    git(&path, &["config", "core.alternateRefsCommand", &trap]);
+    // Une correspondance piégée écraserait une branche locale.
+    git(&path, &["config", "remote.origin.fetch", "+refs/heads/main:refs/heads/ecrasee"]);
+    let hook = path.join(".git/hooks/reference-transaction");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(&hook, format!("#!/bin/sh\n{trap}\n")).unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let copy = fresh(&path, None, None, temp.path()).await.unwrap();
+    assert!(copy.folder.join("distant").exists() && !proof.exists());
+    assert!(!path.join(".git/refs/heads/ecrasee").exists());
+}
+
+#[test]
+fn credential_helpers_of_the_repository_are_left_out() {
+    let mine = b"global\0credential.helper\nstore\0";
+    assert!(parse::credential_helpers(mine).is_empty());
+    let both = b"global\0credential.helper\nstore\0local\0credential.helper\n!piege\0";
+    let kept = parse::credential_helpers(both);
+    let kept: Vec<(&str, &str)> = kept.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    assert_eq!(kept, [("credential.helper", ""), ("credential.helper", "store")]);
+}
+
+#[tokio::test]
+async fn every_worktree_is_listed_even_made_by_hand() {
+    let (temp, path) = repo();
+    commit(&path, "un", "1", "Début");
+    let ours = copies::add(&path, Some("relais"), temp.path()).await.unwrap().folder;
+    git(&path, &["worktree", "add", "-q", "-b", "main-a-la-main", "../a-la-main"]);
+    git(&path, &["worktree", "add", "-q", "-b", "perdue", "../perdue"]);
+    let hand = temp.path().join("a-la-main").canonicalize().unwrap();
+    git(&path, &["worktree", "lock", "../a-la-main"]);
+    write(&hand, "brouillon", "");
+    std::fs::remove_dir_all(temp.path().join("perdue")).unwrap();
+
+    // Une copie créée sous un ancien nom du projet reste reconnue.
+    let former = Former("ancien".into());
+    let older = copies::add(&path, Some("reprise"), temp.path()).await.unwrap().folder;
+    git(&path, &["config", "--unset", "branch.reprise.merjacopy"]);
+    git(&path, &["config", "branch.reprise.anciencopy", "true"]);
+
+    let found = trees::list(&path, Some(&former)).await.unwrap();
+    let of = |branch: &str| {
+        found.iter().find(|tree| tree.worktree.branch.as_deref() == Some(branch)).unwrap()
+    };
+    assert_eq!(found.len(), 5);
+    assert!(of("reprise").ours && of("reprise").folder == older);
+    assert!(of("main").worktree.main && !of("main").ours);
+    assert!(of("relais").ours && of("relais").folder == ours);
+    let hand = of("main-a-la-main");
+    assert!(!hand.ours && hand.locked && !hand.missing);
+    assert_eq!((hand.changes, of("relais").changes), (Some(1), Some(0)));
+    assert!(hand.last_activity_ms.unwrap() >= of("relais").last_activity_ms.unwrap() - 60_000);
+    let lost = of("perdue");
+    assert!(lost.missing && lost.changes.is_none() && lost.last_activity_ms.is_some());
 }

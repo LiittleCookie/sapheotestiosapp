@@ -40,7 +40,8 @@ Ensuite :
    de passe ne sert qu'une fois, pour déposer une clé SSH propre à Merja.
 2. **Réseau** : Tailscale s'il est présent des deux côtés, sinon un tunnel SSH.
 3. **Agent** : chaque commande est affichée avant l'accord. S'il manque un réglage ou un programme au
-   serveur, l'app montre la commande `sudo` à lancer et ouvre un terminal pour la taper.
+   serveur, l'app montre la commande `sudo` à lancer et ouvre un terminal pour la taper. Si une autre version de
+   l'agent est déjà en place, l'app montre les deux et ne la remplace qu'avec votre accord.
 4. **Sécurité** : l'app montre ce qui protège déjà le serveur et propose de poser le reste. Voir
    [Protéger le serveur](#protéger-le-serveur). Étape facultative.
 5. **Outils IA** : Claude Code et Codex, installés et connectés dans un vrai terminal. Étape facultative.
@@ -122,8 +123,8 @@ sudo rm /etc/apt/apt.conf.d/60merja-upgrades
 
 ## Chat ou terminal
 
-Une session Claude Code ou Codex a deux affichages, à choisir au lancement puis à tout moment avec ⌘J.
-C'est la même session : ce qui part d'un côté se voit de l'autre.
+Une session Claude Code, Codex, Mistral Vibe ou Gemini CLI a deux affichages, à choisir au lancement puis à tout moment
+avec ⌘J. C'est la même session : ce qui part d'un côté se voit de l'autre. Le choix est retenu pour chaque session.
 
 - **Terminal** : l'outil tel quel.
 - **Chat** : messages, étapes, fichiers modifiés et sous-agents, dépliables. Les questions à choix, les
@@ -132,6 +133,18 @@ C'est la même session : ce qui part d'un côté se voit de l'autre.
 - **Images** : le trombone, ⌘V ou un fichier déposé sur la conversation, dix au plus par message. Merja les réduit à
   2 000 pixels et retire leurs renseignements cachés, dont le lieu. Dans le terminal, ⌘V suffit. Elles sont
   effacées du serveur quand vous terminez la session, au plus tard après sept jours.
+- **Fichiers** : PDF, archive, texte ou autre, par les mêmes gestes, dix pièces au plus par message et 100 Mo par fichier. Ils
+  partent tels quels et s'effacent comme les images.
+
+**Un agent lancé à la main**, ou par un autre programme, dans un terminal de Merja est reconnu : son nom, son compte et son
+état s'affichent, et le bouton Conversation apparaît. Le terminal reste affiché tant que vous n'avez pas choisi la
+conversation. Vous pouvez y lire tout l'historique, écrire, interrompre et répondre. Le changement de compte et le retour en
+arrière restent réservés aux sessions ouvertes par Merja.
+
+- Une demande que Merja ne sait pas régler d'ici s'affiche avec « Répondre dans le terminal ».
+- Le bouton Conversation est grisé, avec la raison, si l'outil ne garde pas de journal lisible, si rien n'a encore été écrit, ou si
+  plusieurs conversations peuvent être celle de ce terminal. Merja ne devine pas.
+- Un terminal sans agent reste un terminal.
 
 ### Dicter un message
 
@@ -194,9 +207,11 @@ L'[app iPhone](iphone.md#retrouver-programmer-revenir-en-arrière) les propose a
 Deux agents dans le même dossier écrivent dans les mêmes fichiers. Le menu « + » d'un projet propose « Dans une copie ou en
 équipe… » pour l'éviter. Il faut un projet Git avec au moins un commit.
 
-- **Dans une copie.** L'agent reçoit son propre dossier (`git worktree`) et sa propre branche, à partir du dernier commit.
-  Donnez-lui un nom, « Page de réservation » par exemple, et la branche s'appelle `page-de-reservation`. Le nom d'une
-  branche qui existe la reprend. Sans nom, Merja en choisit un.
+- **Dans une copie.** L'agent reçoit son propre dossier (`git worktree`) et sa propre branche, à partir de la branche principale
+  de GitHub, relue juste avant. Donnez-lui un nom, « Page de réservation » par exemple, et la branche s'appelle
+  `page-de-reservation`. Un nom déjà pris est refusé. Sans nom, Merja en choisit un. Si le
+  serveur ne peut pas lire GitHub, rien n'est créé et l'app propose de partir de la branche locale. Avec un agent plus ancien, la copie part du
+  dernier commit local et reprend une branche du même nom.
 - **En équipe.** L'agent qui dirige en lance d'autres, jusqu'à six, chacun dans sa copie. Il est prévenu quand l'un d'eux a
   fini, relit sa branche, demande des corrections, puis réunit le travail. Décrivez-lui le résultat voulu, il répartit.
   Ses agents se rangent sous lui dans la barre latérale : ouvrez leur conversation et écrivez-leur à tout moment. Un
@@ -209,7 +224,7 @@ Les copies sont dans `~/worktrees`, au nom du projet et de la branche. À savoir
 - chaque agent d'une équipe consomme sur votre compte, comme une session que vous auriez ouverte.
 
 **Retirer une copie** : en terminant sa session, ou depuis la page du projet. Merja refuse si elle contient du travail non
-enregistré ou si une session y est ouverte. Sa branche part avec elle seulement si Merja l'a créée et qu'elle est déjà
+enregistré, si une session y est ouverte ou si un autre programme y travaille. Sa branche part avec elle seulement si Merja l'a créée et qu'elle est déjà
 réunie ailleurs.
 
 Essayé avec des outils simulés ; une équipe de vrais agents reste à prouver.
@@ -394,11 +409,11 @@ Dans Réglages, « Outils IA » propose aussi des outils d'autres éditeurs.
 - Avec le compte de leur éditeur : Antigravity, Gemini CLI, Mistral Vibe, Kimi Code, MiniMax Code, Qwen Code, Grok Build, GitHub Copilot, Kiro, Junie, Devin, Amp, Droid et Auggie
 - Avec le modèle de votre choix : OpenCode, Goose, Cline, Kilo Code, Crush et Pi
 
-Chacun est installé par la méthode officielle de son éditeur et s'ouvre dans un terminal, où il vous guide pour vous connecter. Le chat et la consommation restent réservés à Claude Code et Codex. Merja ne lit ni leurs conversations ni leurs comptes.
+Chacun est installé par la méthode officielle de son éditeur et s'ouvre dans un terminal, où il vous guide pour vous connecter. Mistral Vibe et Gemini CLI ont aussi la [conversation](#chat-ou-terminal), lue dans leurs journaux. Les autres restent dans le terminal. La consommation est réservée à Claude Code et Codex. Merja ne lit pas la connexion de ces outils.
 
 Les outils distribués par npm reçoivent un Node.js à part, dans `~/.local/share/merja-tools`. Votre propre Node.js ne change pas. Ce dossier reste sur le serveur si vous retirez Merja.
 
-Seuls l'installation et le premier écran de ces outils ont été essayés. La connexion à un vrai compte n'est pas encore vérifiée.
+La conversation de Mistral Vibe a été essayée avec un vrai compte. Celle de Gemini CLI ne l'a été qu'avec un outil simulé : Google n'y accepte plus les comptes personnels. Pour les autres outils, seuls l'installation et le premier écran ont été essayés.
 
 ## Mettre à jour les outils
 
@@ -410,17 +425,19 @@ Certaines copies ne sont pas mises à jour par Merja, par exemple un outil npm q
 
 ## Plusieurs comptes
 
-Si vous avez plusieurs comptes Claude Code ou Codex, ajoutez-les dans Réglages, « Outils IA », « Ajouter un compte ». Chacun garde sa connexion, ses réglages, ses skills et ses serveurs MCP. Le compte d'origine s'appelle « Principal ».
+Si vous avez plusieurs comptes Claude Code ou Codex, ajoutez-les dans Réglages, « Outils IA », « Ajouter un compte ». Chacun garde sa connexion, ses réglages, ses skills et ses serveurs MCP. Le compte d'origine s'appelle « Principal ». Un compte trouvé dans `~/.claude-accounts` ou `~/.codex-accounts` s'ajoute avec « Ajouter ». Le menu d'un compte permet de le renommer ou de l'oublier : son dossier reste sur le serveur.
 
 **Sous chaque session**, une ligne montre le compte utilisé et ses limites : une barre pour les 5 heures, une pour les 7 jours. Le pourcentage s'écrit à partir de 80 %. Une barre vide en pointillé veut dire que l'outil n'a pas encore donné le chiffre. Avec un seul compte, seules les barres s'affichent.
 
-**À l'ouverture d'une session**, Merja présélectionne un compte et dit pourquoi :
+**À l'ouverture d'une session**, la liste montre pour chaque compte ce qu'il reste sur 5 heures et sur 7 jours, et l'heure de renouvellement. Merja présélectionne un compte et dit pourquoi :
 
 1. celui dont la limite se renouvelle bientôt, s'il lui reste au moins 30 % : ce reste serait perdu. « Bientôt » veut dire dans l'heure pour les 5 heures, dans un jour et demi environ pour les 7 jours ;
 2. sinon celui qui a le plus de marge ;
 3. si tous sont à leur limite, celui qui revient le premier.
 
-Vous pouvez toujours en choisir un autre.
+Un compte presque vide passe après les autres, même si son autre limite se renouvelle bientôt : moins de 15 % sur 5 heures, ou moins de 10 % sur 7 jours. Vous pouvez toujours en choisir un autre.
+
+Les limites des comptes Claude se lisent sans session ouverte. L'agent interroge Claude Code à l'ouverture de cet écran et après une limite atteinte, au plus une fois toutes les cinq minutes par compte. « Inconnu » veut dire que l'outil n'a rien donné.
 
 **Quand un compte atteint sa limite**, un bandeau propose de continuer avec un autre. L'outil se ferme, puis rouvre la même conversation sous l'autre compte. Le message « Continue » est prêt, vous l'envoyez quand vous voulez. Le même passage se fait à tout moment depuis le menu de la session, si elle ne travaille pas. Rien ne bascule tout seul.
 
@@ -598,7 +615,8 @@ Une app compilée sans clé de mise à jour ne contacte personne et le dit dans 
 Pour signer et publier une mise à jour, voir [publier une version](publier.md#mises-à-jour-de-lapp).
 
 L'agent du serveur se met à jour depuis l'app, avec retour automatique à l'ancienne version en cas
-d'échec. Les sessions restent ouvertes.
+d'échec. Les sessions restent ouvertes. « Revenir à la version … », dans les réglages, remet la version précédente si le
+serveur la garde encore.
 
 Les tâches programmées, le retour en arrière, la recherche, le résumé du jour, les demandes enregistrées et les tickets
 demandent un agent à jour.

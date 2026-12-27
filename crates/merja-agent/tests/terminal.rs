@@ -86,7 +86,15 @@ impl Drop for Bench {
 
 fn connect(tmux: &Tmux, tracked: Tracked) -> (Arc<Hub>, mpsc::UnboundedReceiver<(String, Notice)>) {
     let (sender, notices) = mpsc::unbounded_channel();
-    let start = Start { name: NAME.into(), epoch: "e".into(), cols: 80, rows: 24, tracked };
+    let start = Start {
+        name: NAME.into(),
+        epoch: "e".into(),
+        cols: 80,
+        rows: 24,
+        min: (2, 1),
+        base: (80, 24),
+        tracked,
+    };
     (Hub::start(tmux.clone(), start, sender), notices)
 }
 
@@ -260,12 +268,41 @@ async fn terminal_queries_get_one_answer_and_stay_hidden_from_clients() {
 #[tokio::test(flavor = "multi_thread")]
 async fn resizing_reaches_the_program() {
     let bench = Bench::run("while read -r _; do stty size; done").await;
-    bench.hub.resize(132, 43).await.unwrap();
+    let viewer = bench.hub.view();
+    viewer.resize(132, 43).await.unwrap();
     tokio::time::sleep(Duration::from_millis(400)).await;
     bench.hub.input(b"\r".to_vec()).await.unwrap();
     bench.until("43 132").await;
     let snapshot = bench.hub.snapshot().await.unwrap();
     assert_eq!((snapshot.cols, snapshot.rows), (132, 43));
+}
+
+/// tmux annonce la nouvelle taille un instant après la demande.
+async fn measures(hub: &Hub, size: (u16, u16)) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while hub.size() != size && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(hub.size(), size);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_small_screen_gives_the_size_back() {
+    let bench = Bench::run("cat").await;
+    let desk = bench.hub.view();
+    desk.resize(132, 43).await.unwrap();
+    measures(&bench.hub, (132, 43)).await;
+    // Un téléphone réduit le terminal le temps qu'il est là.
+    let phone = bench.hub.view();
+    phone.resize(48, 20).await.unwrap();
+    measures(&bench.hub, (48, 20)).await;
+    drop(phone);
+    measures(&bench.hub, (132, 43)).await;
+    // Une taille minimale vaut pour tous.
+    bench.hub.set_min((100, 30)).await;
+    let phone = bench.hub.view();
+    phone.resize(48, 20).await.unwrap();
+    measures(&bench.hub, (100, 30)).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

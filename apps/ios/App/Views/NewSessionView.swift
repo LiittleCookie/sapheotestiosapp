@@ -9,7 +9,8 @@ struct NewSessionView: View {
   @State var folder: String?
   @State var message: String
   @AppStorage("lastTool") private var tool = "claude"
-  @State private var account: String?
+  /// Le compte touché. Sans lui, le compte conseillé est retenu.
+  @State private var picked: String?
   @State private var wished = Place.here
   @State private var copy = ""
   @State private var isStarting = false
@@ -52,13 +53,9 @@ struct NewSessionView: View {
             ForEach(recent) { Text($0.name).tag(String?.some($0.path)) }
           }
           .pickerStyle(.navigationLink)
-          if let owner = ToolId(rawValue: tool), talks, accounts(owner).count > 1 {
-            Picker("Compte", selection: $account) {
-              ForEach(accounts(owner)) { Text($0.default ? "Principal" : $0.label).tag(String?.some($0.id)) }
-            }
-          }
-        } footer: { if let why { Note(why) } }
+        }
           .listRowBackground(Ink.card)
+        if talks, let owner = ToolId(rawValue: tool), accounts(owner).count > 1 { choice(owner) }
         if places.count > 1 {
           Section {
             Picker("Façon de travailler", selection: Binding { place } set: { wished = $0 }) {
@@ -70,7 +67,16 @@ struct NewSessionView: View {
           } footer: { Note(hint) }
             .listRowBackground(Ink.card)
         }
-        if let failure { Section { FailureView(failure: failure) }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+        if let failure {
+          Section {
+            FailureView(failure: failure)
+            // Dépôt distant illisible : l'utilisateur peut choisir de partir de ce que le serveur a déjà.
+            if failure.code == "fetch_failed", place == .copy, let branch = git?.branch {
+              Button("Partir de \(branch) en local") { start(from: branch) }.disabled(isStarting)
+            }
+          }
+          .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+        }
       }
       .page()
       .navigationTitle("Nouvelle session").toolbarTitleDisplayMode(.inline)
@@ -87,12 +93,13 @@ struct NewSessionView: View {
       async let projects: Void = store.read(.projects)
       async let assistants: Void = store.read(.assistants)
       async let tools: Void = store.read(.tools)
-      _ = await (projects, assistants, tools)
+      async let accounts: Void = store.read(.accounts)
+      async let usage: Void = store.read(.usage)
+      _ = await (projects, assistants, tools, accounts, usage)
       if !choices.contains(where: { $0.id == tool }), let first = choices.first { tool = first.id }
-      propose()
     }
+    .task(id: store.can("usage.limits")) { await store.askLimits() }
     .onAppear { isWriting = talks && message.isEmpty }
-    .onChange(of: tool) { propose() }
   }
 
   private func words(of place: Place) -> String {
@@ -101,10 +108,13 @@ struct NewSessionView: View {
   private var hint: String {
     switch place {
     case .here: "L’agent modifie directement les fichiers du projet."
-    case .copy: "L’agent a ses propres fichiers et sa branche, à partir du dernier commit.\((git?.changes ?? 0) > 0 ? " Vos modifications en cours n’y sont pas." : "")"
+    case .copy: "L’agent a ses propres fichiers et sa branche, à partir \(startFrom).\((git?.changes ?? 0) > 0 ? " Vos modifications en cours n’y sont pas." : "")"
     case .team: "L’agent peut en lancer d’autres, chacun dans sa copie, puis relire et réunir leur travail."
     }
   }
+
+  /// Un agent qui sait le faire relit d'abord GitHub.
+  private var startFrom: String { store.can("projects.copies.base") ? "de la branche principale de GitHub, relue juste avant" : "du dernier commit" }
 
   private var choices: [(id: String, name: String)] {
     let known = (store.tools ?? []).filter(\.installed).map { (id: $0.id.rawValue, name: $0.name) }
@@ -124,22 +134,43 @@ struct NewSessionView: View {
 
   private func accounts(_ tool: ToolId) -> [Account] { (store.accounts?.accounts ?? []).filter { $0.tool == tool && $0.login != .loggedOut } }
 
-  private func propose() {
-    guard let owner = ToolId(rawValue: tool) else { return account = nil }
-    account = store.advice(for: owner)?.accountId ?? accounts(owner).first { $0.default }?.id
+  private func account(_ owner: ToolId) -> String? {
+    Advisor.selection(picked: picked, advised: store.advice(for: owner)?.accountId, among: accounts(owner))
   }
 
-  private var why: String? {
-    guard talks, let owner = ToolId(rawValue: tool), accounts(owner).count > 1, let advice = store.advice(for: owner), advice.accountId == account else { return nil }
-    return "Compte conseillé. \(advice.words)."
+  /// Tous les comptes de l'outil, le mieux placé d'abord, avec ce qu'il leur reste.
+  private func choice(_ owner: ToolId) -> some View {
+    let advised = store.advice(for: owner)?.accountId
+    let chosen = account(owner)
+    return Section {
+      ForEach(store.ranked(owner), id: \.accountId) { advice in
+        if let account = store.accounts?.accounts.first(where: { $0.id == advice.accountId }) {
+          Button {
+            Haptics.tick()
+            picked = account.id
+          } label: {
+            HStack(spacing: 12) {
+              AccountRow(account: account, windows: store.windows(of: account), note: account.id == advised ? "Conseillé. \(advice.words())" : advice.words())
+              Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Ink.accent).opacity(account.id == chosen ? 1 : 0).accessibilityHidden(true)
+            }
+          }
+          .buttonStyle(.plain)
+          .accessibilityAddTraits(account.id == chosen ? .isSelected : [])
+        }
+      }
+    } header: { SectionTitle("Compte") }
+      .listRowBackground(Ink.card)
   }
 
-  private func start() {
+  /// `base` : branche locale d'où part la copie, au lieu de la branche principale du dépôt distant.
+  private func start(from base: String? = nil) {
     Task {
       (isStarting, failure) = (true, nil)
       defer { isStarting = false }
       do {
-        let request = CreateSession(accountId: talks ? account : nil, assistant: kind == .assistant ? tool : nil, copy: place == .copy ? NewCopy(name: copy) : nil, cwd: folder, kind: kind, team: place == .team)
+        let owner = talks ? ToolId(rawValue: tool) : nil
+        let apart = place == .copy ? NewCopy(base: base, fresh: base == nil && store.can("projects.copies.base"), name: copy) : nil
+        let request = CreateSession(accountId: owner.flatMap { account($0) }, assistant: kind == .assistant ? tool : nil, copy: apart, cwd: folder, kind: kind, team: place == .team)
         let session = try await store.create(request, message: talks ? message.trimmingCharacters(in: .whitespacesAndNewlines) : "")
         Haptics.drop()
         dismiss()

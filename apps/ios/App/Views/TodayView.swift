@@ -62,7 +62,7 @@ struct TodayView: View {
           Section {
             ForEach(digest.accounts, id: \.accountId) { spent in
               let account = store.accounts?.accounts.first { $0.id == spent.accountId }
-              LabeledContent(account.map { "\($0.tool.name), \($0.default ? "Principal" : $0.label)" } ?? "Compte retiré", value: "\(Format.count(spent.usage.input + spent.usage.output + spent.usage.cacheRead + spent.usage.cacheWrite)) jetons")
+              LabeledContent(account.map { "\($0.tool.name), \($0.shownName)" } ?? "Compte retiré", value: "\(Format.count(spent.usage.input + spent.usage.output + spent.usage.cacheRead + spent.usage.cacheWrite)) jetons")
                 .rowCard()
             }
           } header: { SectionTitle("Consommation") }

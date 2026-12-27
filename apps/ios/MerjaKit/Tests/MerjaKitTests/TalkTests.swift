@@ -325,6 +325,16 @@ private func chat(_ items: [ChatItem] = [], busy: Bool = false, requests: [ChatR
     talk.stop()
   }
 
+  @Test func neverAnswersByVoiceWhatBelongsToTheTerminal() async {
+    let request = ChatRequest(atMs: 0, content: .questions(.init(questions: [question()])), id: "r", terminal: true)
+    let (ear, mouth, desk) = (Ear(["la deuxième"]), Mouth(), Desk(chat(busy: true, requests: [request])))
+    let talk = make(ear, mouth, desk)
+    talk.start()
+    await until({ talk.phase == .screen(request) }, "renvoie à l’écran")
+    #expect(desk.replies.isEmpty && ear.listened == 0)
+    talk.stop()
+  }
+
   @Test func givesAnIncomprehensibleQuestionToTheScreen() async {
     let request = ChatRequest(atMs: 0, content: .questions(.init(questions: [question(free: false)])), id: "r")
     let (ear, desk) = (Ear([nil, "euh", "je ne sais pas"]), Desk(chat(busy: true, requests: [request])))

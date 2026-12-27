@@ -6,15 +6,15 @@ import { useAccounts } from "@/features/tools/signIn";
 import { useTools } from "@/features/tools/ToolList";
 import { KindIcon } from "@/features/tools/icons";
 import type { Advice, Reading } from "@/features/usage/advice";
-import { QuotaBars } from "@/features/usage/Quota";
+import { QuotaRest } from "@/features/usage/Quota";
 import { nameOf, useQuotas, why } from "@/features/usage/quotas";
 import type { Project, Session, SessionKind } from "@/lib/api";
 import { api, useAction, useLink } from "@/lib/server";
 import { t } from "@/lib/text";
 import { Button, Dialog, FailureNotice, Field, MenuItem, Notice, Segments, Select } from "@/ui";
 import { Drop } from "@/ui/Water";
-import { useHealth } from "./data";
-import { chats, type Mode } from "./layout";
+import { useCan, useHealth } from "./data";
+import { chats, readsAssistant, type Mode } from "./layout";
 import css from "./shell.module.css";
 
 const text = t.shell.session;
@@ -31,6 +31,8 @@ export interface Launch {
   place?: Place;
   /** Nom de la copie, qui donne celui de sa branche. */
   copy?: string;
+  /** Branche locale d'où part la copie, au lieu de la branche principale du dépôt distant. */
+  base?: string;
   account?: string;
   /** Affichage choisi au lancement ; sinon, le dernier utilisé. */
   mode?: Mode;
@@ -46,7 +48,7 @@ interface Choice {
   account: string | undefined;
   ready: boolean;
   /** Ce qui reste au compte, pour Claude Code et Codex. */
-  limits?: { account: string; reading: Reading };
+  limits?: { account: string; reading: Reading; refused: boolean };
   /** Présent sur le compte conseillé de son outil. */
   advice?: Advice;
 }
@@ -55,13 +57,16 @@ export function useLaunch(
   server: string,
   onOpen: (session: Session, mode: Mode | undefined) => void,
 ) {
+  // Partie de la branche principale à jour, si l'agent sait le faire.
+  const fresh = useCan(server)("projects.copies.base");
   return useAction(async (wanted: Launch) => {
-    const { kind, assistant, cwd, place, copy, account, mode, draft } = wanted;
+    const { kind, assistant, cwd, place, copy, base, account, mode, draft } = wanted;
     const session = await api<Session>(server, "POST", "/v1/sessions", {
       kind,
       assistant: assistant ?? null,
       cwd: cwd ?? null,
-      copy: place === "copy" ? { name: copy ?? null } : null,
+      copy:
+        place === "copy" ? { name: copy ?? null, ...(base ? { base } : fresh && { fresh }) } : null,
       team: place === "team",
       account_id: account ?? null,
     });
@@ -81,7 +86,11 @@ export function useChoices(server: string): Choice[] {
     const name = text.kinds[kind];
     const ready = tools?.find((tool) => tool.id === kind)?.installed ?? false;
     const own = accounts?.filter((account) => account.tool === kind) ?? [];
-    const limits = (id: string, label: string) => ({ account: label, reading: quotas.reading(id) });
+    const limits = (id: string, label: string) => ({
+      account: label,
+      reading: quotas.reading(id),
+      refused: quotas.refused(id),
+    });
     if (own.length < 2) {
       const [only] = own;
       return [
@@ -96,6 +105,7 @@ export function useChoices(server: string): Choice[] {
       ];
     }
     const advice = quotas.advice(kind);
+    const place = quotas.order(kind);
     return own
       .map((account) => ({
         key: account.id,
@@ -106,7 +116,7 @@ export function useChoices(server: string): Choice[] {
         limits: limits(account.id, nameOf(account)),
         advice: advice?.accountId === account.id ? advice : undefined,
       }))
-      .sort((a, b) => Number(Boolean(b.advice)) - Number(Boolean(a.advice)));
+      .sort((a, b) => place(a.account) - place(b.account));
   });
   const plain = { account: undefined, ready: true };
   return [
@@ -203,6 +213,8 @@ export function NewSessionDialog({
   onClose: () => void;
 }) {
   const choices = useChoices(server);
+  // Les barres et la phrase suivent la même heure que le classement.
+  const { now } = useQuotas(server, true);
   const [where, setWhere] = useState(project?.path ?? "");
   const [picked, setPicked] = useState<string>();
   const [shown, setShown] = useState(mode);
@@ -210,6 +222,8 @@ export function NewSessionDialog({
   const [copy, setCopy] = useState("");
   const places = usePlaces(server);
   const offline = useLink(server).state === "offline";
+  const assistants = useCan(server)("chat.assistants");
+  const fresh = useCan(server)("projects.copies.base");
   const chosen = choices.find((choice) => choice.key === picked) ?? choices[0];
   // Une copie part du dernier commit : sans commit, il n'y a rien à copier.
   const git = projects.find((item) => item.path === where)?.git;
@@ -218,9 +232,33 @@ export function NewSessionDialog({
       place === "here" || (git?.head && (place === "copy" || (chosen && chats(chosen.kind)))),
   );
   const place = possible.includes(wished) ? wished : "here";
+  const talks = chosen && (chats(chosen.kind) || (assistants && readsAssistant(chosen.assistant)));
   const changes = git ? git.modified + git.staged + git.untracked + git.conflicted : 0;
-  // Les barres et la phrase suivent la même heure que le classement.
-  const { now } = useQuotas(server, true);
+  const start = (base?: string) => {
+    if (!chosen || launch.isPending) return;
+    if (!chosen.ready) {
+      onInstall();
+      return;
+    }
+    launch.mutate(
+      {
+        kind: chosen.kind,
+        assistant: chosen.assistant,
+        cwd: where || undefined,
+        place,
+        copy,
+        base,
+        account: chosen.account,
+        mode: talks ? shown : undefined,
+      },
+      { onSuccess: onClose },
+    );
+  };
+  // Dépôt distant illisible : l'utilisateur peut choisir de partir de ce que le serveur a déjà.
+  const local =
+    launch.error?.code === "fetch_failed" && place === "copy"
+      ? (git?.branch ?? undefined)
+      : undefined;
   const move = (step: number) => {
     const at = choices.findIndex((choice) => choice.key === chosen?.key);
     const next = choices[(at + step + choices.length) % choices.length];
@@ -253,23 +291,7 @@ export function NewSessionDialog({
         className={css.form}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!chosen || launch.isPending) return;
-          if (!chosen.ready) {
-            onInstall();
-            return;
-          }
-          launch.mutate(
-            {
-              kind: chosen.kind,
-              assistant: chosen.assistant,
-              cwd: where || undefined,
-              place,
-              copy,
-              account: chosen.account,
-              mode: chats(chosen.kind) ? shown : undefined,
-            },
-            { onSuccess: onClose },
-          );
+          start();
         }}
       >
         <div
@@ -316,8 +338,8 @@ export function NewSessionDialog({
               <span>{choice.name}</span>
               {!choice.ready && <small>{text.toInstall}</small>}
               {choice.ready && choice.limits && (
-                <span id={`choice-${choice.key}-limits`} className={css.limits}>
-                  <QuotaBars {...choice.limits} now={now} full />
+                <span className={css.limits}>
+                  <QuotaRest id={`choice-${choice.key}-limits`} {...choice.limits} now={now} />
                 </span>
               )}
               {choice.advice && (
@@ -328,7 +350,7 @@ export function NewSessionDialog({
             </button>
           ))}
         </div>
-        {chosen && chats(chosen.kind) && (
+        {talks && (
           <Segments
             label={text.mode}
             value={shown}
@@ -355,7 +377,7 @@ export function NewSessionDialog({
               options={possible.map((value) => ({ value, label: text.places[value] }))}
               onChange={setWished}
             />
-            <p role="status">{text.placeHint[place](changes)}</p>
+            <p role="status">{text.placeHint[place](changes, fresh)}</p>
             {place === "copy" && (
               <Field
                 label={text.copyName}
@@ -371,7 +393,15 @@ export function NewSessionDialog({
             {t.shell.link.offlineNew}
           </Notice>
         ) : (
-          launch.error && <FailureNotice failure={launch.error} />
+          launch.error && (
+            <FailureNotice failure={launch.error}>
+              {local && (
+                <Button className={css.local} onClick={() => start(local)}>
+                  <span>{text.copyLocal(local)}</span>
+                </Button>
+              )}
+            </FailureNotice>
+          )
         )}
       </form>
     </Dialog>

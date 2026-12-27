@@ -53,6 +53,14 @@ export function percent(value: number): string {
   return `${Math.round(value)} %`;
 }
 
+/** Taille d'un fichier. */
+export function weight(bytes: number): string {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1_048_576) return `${Math.round(bytes / 1024)} Ko`;
+  const size = bytes / 1_048_576;
+  return `${size.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} Mo`;
+}
+
 /** Arrondit vers le bas pour ne jamais annoncer plus que ce qui reste. */
 export function gigabytes(bytes: number): string {
   const size = Math.floor((bytes / 1_073_741_824) * 10) / 10;

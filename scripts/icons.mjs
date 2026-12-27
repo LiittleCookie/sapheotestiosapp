@@ -1,7 +1,7 @@
 // Dessine le logo et les icônes du Mac, de l'iPhone et de la montre à partir d'une seule forme.
 // Usage : . scripts/env.sh && node scripts/icons.mjs (demande npm ci dans apps/desktop et le Chromium de Playwright)
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,13 +19,46 @@ const DROPS =
 /** Le milieu à l'œil, entre le centre de gravité et celui du cercle qui entoure la forme. */
 const MIDDLE = [99, 101.5];
 
+/** Jusqu'à 32 pixels, la forme se lit comme une pilule : les gouttes s'écartent et le col s'affine. Même formule que `glyph.rs`. */
+const LARGE = { x: 73, y: 121, radius: 41 };
+const SMALL = { x: 141, y: 71, radius: 29 };
+const NECK = 33;
+const SMALL_MIDDLE = [101, 102];
+
+/** Contour de cette forme : pour chaque point de l'axe qui relie les gouttes, sa largeur de part et d'autre. */
+function apart() {
+  const length = Math.hypot(SMALL.x - LARGE.x, SMALL.y - LARGE.y);
+  const [ux, uy] = [(SMALL.x - LARGE.x) / length, (SMALL.y - LARGE.y) / length];
+  const distance = (along, aside) => {
+    const large = Math.hypot(along, aside) - LARGE.radius;
+    const small = Math.hypot(along - length, aside) - SMALL.radius;
+    const near = Math.max(NECK - Math.abs(large - small), 0) / NECK;
+    return Math.min(large, small) - (near * near * NECK) / 4;
+  };
+  const width = (along) => {
+    let [inside, outside] = [0, 100];
+    for (let step = 0; step < 30; step += 1) {
+      const middle = (inside + outside) / 2;
+      if (distance(along, middle) < 0) inside = middle;
+      else outside = middle;
+    }
+    return inside;
+  };
+  const [from, to] = [-LARGE.radius, length + SMALL.radius];
+  const steps = Array.from({ length: 181 }, (_, step) => from + ((to - from) * (1 - Math.cos((step / 180) * Math.PI))) / 2);
+  const side = (sign) => steps.map((along) => [LARGE.x + ux * along - uy * sign * width(along), LARGE.y + uy * along + ux * sign * width(along)]);
+  const points = [...side(1), ...side(-1).reverse()];
+  return `M${points.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L")}Z`;
+}
+
 const stops = (colors) => colors.map((color, index) => `<stop offset="${index}" stop-color="${color}" />`).join("");
 
 const inks = ([from, to], shine) => `<linearGradient id="eau" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="200">${stops([from, to])}</linearGradient>
     <radialGradient id="reflet" gradientUnits="userSpaceOnUse" cx="70" cy="60" r="100"><stop offset="0" stop-color="#fff" stop-opacity="${shine}" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></radialGradient>`;
 
-const drops = `<path fill="url(#eau)" d="${DROPS}" />
-  <path fill="url(#reflet)" d="${DROPS}" />`;
+const paint = (shape) => `<path fill="url(#eau)" d="${shape}" />
+  <path fill="url(#reflet)" d="${shape}" />`;
+const drops = paint(DROPS);
 
 const BLUE = ["#7DD3FC", "#2563EB"];
 const SHINE = 0.55;
@@ -40,21 +73,21 @@ const logo = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" v
 `;
 
 /** La forme au milieu d'une icône de 1024, `scale` fois plus grande. */
-const centered = (scale) =>
-  `<g transform="translate(${512 - MIDDLE[0] * scale} ${512 - MIDDLE[1] * scale}) scale(${scale})">
-  ${drops}
+const centered = (scale, [x, y] = MIDDLE, shape = drops) =>
+  `<g transform="translate(${512 - x * scale} ${512 - y * scale}) scale(${scale})">
+  ${shape}
   </g>`;
 
 /** Le Mac affiche l'icône telle quelle : le carré arrondi, sa marge et son ombre en font partie. */
-const tile = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+const tile = (shape, shine = SHINE) => `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    ${inks(BLUE, SHINE)}
+    ${inks(BLUE, shine)}
     <filter id="ombre" x="-10%" y="-10%" width="120%" height="125%">
       <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#0b131b" flood-opacity="0.32" />
     </filter>
   </defs>
   <rect x="100" y="100" width="824" height="824" rx="186" fill="#fff" filter="url(#ombre)" />
-  ${centered(4)}
+  ${shape}
 </svg>
 `;
 
@@ -69,12 +102,41 @@ const full = (paper, ink = BLUE, shine = SHINE) => `<svg xmlns="http://www.w3.or
 </svg>`;
 
 writeFileSync(join(root, "docs/images/logo.svg"), logo);
-writeFileSync(join(mac, "icon.svg"), tile);
+writeFileSync(join(mac, "icon.svg"), tile(centered(4)));
+
+/** Images d'un `.icns` : un nom de quatre lettres, une longueur en-tête compris, puis les données. */
+function images(file) {
+  const data = readFileSync(file);
+  const found = new Map();
+  for (let at = 8; at < data.length; at += data.readUInt32BE(at + 4))
+    found.set(data.toString("latin1", at, at + 4), data.subarray(at, at + data.readUInt32BE(at + 4)));
+  return found;
+}
+
+/** 16 points à un et deux pixels par point, puis 32 points, avec les masques des anciens formats. */
+const LITTLE = ["is32", "s8mk", "ic11", "il32", "l8mk"];
 
 const folder = mkdtempSync(join(tmpdir(), "icones-"));
 try {
-  execFileSync(join(desktop, "node_modules/.bin/tauri"), ["icon", join(mac, "icon.svg"), "--output", folder], { cwd: desktop, stdio: "ignore" });
-  for (const name of ["32x32.png", "128x128.png", "128x128@2x.png", "icon.icns"]) copyFileSync(join(folder, name), join(mac, name));
+  const make = (source, output) =>
+    execFileSync(join(desktop, "node_modules/.bin/tauri"), ["icon", source, "--output", output], { cwd: desktop, stdio: "ignore" });
+  const [big, little] = [join(folder, "grande"), join(folder, "petite")];
+  make(join(mac, "icon.svg"), big);
+  writeFileSync(join(folder, "petite.svg"), tile(centered(4.6, SMALL_MIDDLE, paint(apart())), 0.2));
+  make(join(folder, "petite.svg"), little);
+  for (const name of ["128x128.png", "128x128@2x.png"]) copyFileSync(join(big, name), join(mac, name));
+  copyFileSync(join(little, "32x32.png"), join(mac, "32x32.png"));
+
+  const all = images(join(big, "icon.icns"));
+  const small = images(join(little, "icon.icns"));
+  for (const name of LITTLE) {
+    if (!all.has(name) || !small.has(name)) throw new Error(`${name} manque dans l'icône du Mac`);
+    all.set(name, small.get(name));
+  }
+  const body = Buffer.concat([...all.values()]);
+  const head = Buffer.from("icns\0\0\0\0", "latin1");
+  head.writeUInt32BE(body.length + head.length, 4);
+  writeFileSync(join(mac, "icon.icns"), Buffer.concat([head, body]));
 } finally {
   rmSync(folder, { recursive: true });
 }

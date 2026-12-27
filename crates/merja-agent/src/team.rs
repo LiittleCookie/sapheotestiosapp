@@ -350,15 +350,13 @@ impl<'a> Team<'a> {
             return Err(refuse(format!("Un agent « {name} » existe déjà dans l'équipe.")));
         }
         let request = CreateSession {
-            kind,
-            assistant: None,
-            copy: Some(NewCopy { name: Some(name.clone()) }),
+            copy: Some(NewCopy { name: Some(name.clone()), ..NewCopy::default() }),
             name: Some(name.clone()),
             cwd: Some(self.lead.cwd.clone()),
-            team: false,
             account_id: self.lead.account_id.clone().filter(|_| kind == self.lead.kind),
             cols: Some(self.lead.cols),
             rows: Some(self.lead.rows),
+            ..CreateSession::new(kind)
         };
         let left = match git::top(Path::new(&self.lead.cwd)) {
             Some(top) => git::copies::unsaved(top).await.unwrap_or(0),
@@ -386,7 +384,7 @@ impl<'a> Team<'a> {
 
     /// Met un message dans la file de l'agent, et note que sa réponse est attendue.
     fn write(&self, member: &Session, text: String) -> Result<(), Refusal> {
-        let message = AddToQueue { text, images: Vec::new(), resume: false };
+        let message = AddToQueue { text, images: Vec::new(), files: Vec::new(), resume: false };
         self.app.queue.add(self.app, &member.id, message)?;
         self.app.sessions.set_owes(&member.id, true);
         Ok(())
@@ -460,6 +458,7 @@ impl<'a> Team<'a> {
                     "copy_has_changes" => "elle contient du travail non enregistré",
                     "copy_in_use" => "une autre session y est ouverte",
                     "copy_has_commits" => "ses commits ne sont sur aucune branche",
+                    "copy_has_processes" => "des programmes y tournent encore",
                     _ => "Git a refusé de la retirer",
                 };
                 let copy = copy.display();

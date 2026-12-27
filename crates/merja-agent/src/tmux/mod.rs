@@ -4,5 +4,6 @@ pub mod control;
 pub mod filter;
 pub mod hub;
 pub mod ring;
+pub mod screen;
 pub mod server;
 pub mod snapshot;

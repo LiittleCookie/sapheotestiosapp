@@ -13,11 +13,12 @@ mod moves;
 mod projects;
 mod scan;
 mod statusline;
+mod survey;
 #[cfg(test)]
 mod tests;
 
 use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -25,8 +26,8 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use merja_protocol::tools::ToolId;
 use merja_protocol::usage::{
-    AccountUsage, DailyUsage, Habits, RateLimit, RateLimits, SessionUsage, TokenUsage, Usage,
-    UsageSource,
+    AccountUsage, DailyUsage, Habits, ModelRateLimit, RateLimit, RateLimits, SessionUsage,
+    TokenUsage, Usage, UsageSource,
 };
 use serde::{Deserialize, Serialize};
 
@@ -41,6 +42,7 @@ pub use statusline::{
     SESSION_VARIABLE, current_session, forget_link, linked_conversation, record_statusline,
     run_statusline,
 };
+pub use survey::read as read_limits;
 
 const INDEX_VERSION: u32 = 3;
 const INDEX_FILE: &str = "usage-index.json";
@@ -124,6 +126,17 @@ struct Limits {
     observed_at_ms: i64,
 }
 
+/// Chiffre d'une fenêtre, tel qu'une source l'a donné à une heure donnée.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reading {
+    window_minutes: u32,
+    /// Fenêtre propre à un modèle.
+    model: Option<String>,
+    used_percent: f64,
+    resets_at_ms: Option<i64>,
+    observed_at_ms: i64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct FileState {
     tool: ToolId,
@@ -145,6 +158,8 @@ struct State {
     statusline: statusline::Snapshot,
     /// Du plus ancien au plus récent.
     moves: Vec<Move>,
+    /// Relevés par `/usage`, par dossier de compte.
+    surveys: HashMap<PathBuf, survey::Survey>,
 }
 
 struct Inner {
@@ -479,8 +494,7 @@ fn limits_of(
 ) -> (Option<RateLimits>, Vec<u32>, Option<String>) {
     match account.tool {
         ToolId::Claude => {
-            let (limits, renewed) =
-                statusline::account_limits(&state.statusline, &account.config_dir, now);
+            let (limits, renewed) = claude_limits(state, &account.config_dir, now);
             (limits, renewed, None)
         }
         ToolId::Codex => {
@@ -495,6 +509,52 @@ fn limits_of(
     }
 }
 
+/// Fenêtres d'un compte Claude : entre la ligne d'état et le relevé par `/usage`, le chiffre le
+/// plus récent gagne, fenêtre par fenêtre.
+fn claude_limits(state: &State, config_dir: &Path, now: i64) -> (Option<RateLimits>, Vec<u32>) {
+    let surveyed = state.surveys.get(config_dir).map(|survey| survey.readings.clone());
+    let mut latest: BTreeMap<(u32, Option<String>), Reading> = BTreeMap::new();
+    let readings = statusline::readings(&state.statusline, config_dir);
+    for reading in readings.into_iter().chain(surveyed.unwrap_or_default()) {
+        let key = (reading.window_minutes, reading.model.clone());
+        if latest.get(&key).is_none_or(|known| reading.observed_at_ms > known.observed_at_ms) {
+            latest.insert(key, reading);
+        }
+    }
+    let (open, renewed): (Vec<Reading>, Vec<Reading>) =
+        latest.into_values().partition(|reading| reading.resets_at_ms.is_none_or(|at| at > now));
+    let renewed = renewed
+        .into_iter()
+        .filter(|reading| reading.model.is_none())
+        .map(|reading| reading.window_minutes)
+        .collect();
+    // L'heure annoncée est celle du plus vieux chiffre affiché.
+    let observed_at_ms = open.iter().map(|reading| reading.observed_at_ms).min();
+    let mut limits = Vec::new();
+    let mut model_limits = Vec::new();
+    for reading in open {
+        let Reading { window_minutes, model, used_percent, resets_at_ms, .. } = reading;
+        match model {
+            Some(model) => model_limits.push(ModelRateLimit {
+                model,
+                window_minutes,
+                used_percent,
+                resets_at_ms,
+            }),
+            None => limits.push(RateLimit { window_minutes, used_percent, resets_at_ms }),
+        }
+    }
+    // Sans fenêtre générale, les apps n'auraient rien à montrer.
+    let observed_at_ms = observed_at_ms.filter(|_| !limits.is_empty());
+    let limits = observed_at_ms.map(|observed_at_ms| RateLimits {
+        limits,
+        model_limits,
+        source: UsageSource::Statusline,
+        observed_at_ms,
+    });
+    (limits, renewed)
+}
+
 /// Sépare les fenêtres en cours de celles déjà réinitialisées.
 fn current(limits: &Limits, source: UsageSource, now: i64) -> (Option<RateLimits>, Vec<u32>) {
     let (open, renewed): (Vec<RateLimit>, Vec<RateLimit>) = limits
@@ -504,6 +564,7 @@ fn current(limits: &Limits, source: UsageSource, now: i64) -> (Option<RateLimits
         .partition(|limit| limit.resets_at_ms.is_none_or(|reset| reset > now));
     let open = (!open.is_empty()).then_some(RateLimits {
         limits: open,
+        model_limits: Vec::new(),
         source,
         observed_at_ms: limits.observed_at_ms,
     });

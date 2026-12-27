@@ -296,7 +296,7 @@ import Testing
 
   @Test func answersEveryScreen() async throws {
     let sessions = try await api.sessions()
-    #expect(sessions.count == 7 && sessions.contains { $0.state == .interrupted })
+    #expect(sessions.count == 8 && sessions.contains { $0.state == .interrupted })
     for session in sessions where session.kind.talks { #expect(try await api.chat(session.id).items.isEmpty == false) }
     for project in try await api.projects() {
       #expect(try await api.project(project.id).name == project.name)
@@ -414,7 +414,7 @@ import Testing
     }
     let order = try await api.sessions().byTeam
     let at = try #require(order.firstIndex { $0.id == lead.id })
-    #expect(order.dropFirst(at + 1).prefix(2).allSatisfy { $0.lead == lead.id } && order.count == 10)
+    #expect(order.dropFirst(at + 1).prefix(2).allSatisfy { $0.lead == lead.id } && order.count == 11)
     // Sa tête fermée, un agent reste dans la liste.
     try await api.close(lead.id)
     #expect(try await api.sessions().byTeam.count { $0.lead == lead.id } == 2)

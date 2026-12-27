@@ -16,7 +16,7 @@ L'essentiel est codé et testé sous Linux. Ce qui manque presque partout est l'
 | 4. Projets et Git | codée | on part d'un VPS vide et on ouvre Claude dans un dépôt cloné depuis l'app |
 | 5. Consommation, MCP, skills et consignes | codée | chaque chiffre affiché se retrouve à la main dans sa source, et le reste indique « indisponible » |
 | 6. Mises à jour | agent : testé de bout en bout ; app : passée de la 0.1.0 à la 0.2.1 sur un Mac | le Mac passe d'une version à la suivante en un clic, sessions intactes |
-| 7. Publication | 0.5.0 dans les Releases, sans certificat Apple | le .dmg des Releases s'installe et s'ouvre sur un Mac |
+| 7. Publication | 0.6.0 dans les Releases, sans certificat Apple | le .dmg des Releases s'installe et s'ouvre sur un Mac |
 | 8. Mode chat | codée, face à un faux Claude Code dans l'app | une vraie tâche est menée dans le chat, avec une question et une autorisation, puis retrouvée au terminal |
 | 9. Accompagner un débutant | codée | on installe une skill, on corrige un réglage signalé et on suit le parcours « Je ne sais pas » |
 | 10. Autres outils, comptes et serveurs MCP | codée | on installe un outil du catalogue, on met Claude Code à jour avec une session ouverte et on reconnecte un serveur MCP |
@@ -43,6 +43,9 @@ L'essentiel est codé et testé sous Linux. Ce qui manque presque partout est l'
 | 31. Annotation du site | codée, essayée dans un simulateur | sur un vrai iPhone, l'agent reçoit une capture annotée au doigt |
 | 32. Écrans 0.5 sur l'iPhone | codés | on programme, retrouve, défait et confie un ticket depuis un vrai iPhone |
 | 33. CarPlay | codé, inactif, aucun écran exécuté | Apple accorde le droit et une conversation se mène dans une voiture |
+| 34. Agents lancés hors de Merja | codé, essayé avec les vrais Claude Code, Codex et Mistral Vibe | une session Gemini connectée se lit et se pilote en mode chat |
+| 35. Piloter l'agent depuis un autre programme | codé, essayé par la socket locale | un autre outil ouvre, suit et ferme ses sessions pendant une semaine sans passer par tmux |
+| 36. Limites et choix du compte | codé, relevé essayé sur de vrais comptes, équipe comprise | sur un vrai choix, le compte conseillé est celui dont le reste allait être perdu |
 
 ## Comment c'est testé
 
@@ -57,12 +60,15 @@ L'essentiel est codé et testé sous Linux. Ce qui manque presque partout est l'
 - **Protection du serveur** : le script est appliqué à de vrais Debian 12 et 13, Ubuntu 22.04 et 24.04 jetables, avec
   leurs vrais SSH, `ufw` et `fail2ban` : réglages gardés, retour arrière, terminal fermé en route, serveur coupé net
   pendant l'attente, deux passages à la fois.
+- **Changement de version** : un vrai agent 0.5.0, sans systemd, n'est pas remplacé sans accord ; mis à jour en 0.6.0, ramené
+  à la 0.5.0, puis remis à jour, il garde son terminal ouvert.
 - **App livrée** : sur un Mac de GitHub, elle démarre et reste ouverte 15 secondes.
 - **App iPhone** : modèles Swift et vraies réponses de l'agent comparés sous Linux ; sur un Mac de GitHub, liaison
   épinglée face à un faux agent, parcours et captures dans un simulateur, île comprise.
 
 ## Pas encore testé
 
+- Gemini connecté à un vrai compte. Une limite atteinte suivie d'un nouveau relevé.
 - Tâches programmées, retour en arrière et tickets avec de vrais agents et un vrai dépôt GitHub.
 - Panneau de la barre de menus utilisé à la main sur un Mac.
 - Mains libres et Siri sur un vrai iPhone.

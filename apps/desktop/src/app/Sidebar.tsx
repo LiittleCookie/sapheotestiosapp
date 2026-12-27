@@ -1,5 +1,6 @@
 import {
   CalendarBlank,
+  CaretRight,
   ChartBar,
   Clock,
   DotsThree,
@@ -13,7 +14,7 @@ import {
   Plus,
   SidebarSimple,
 } from "@phosphor-icons/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { PortRows } from "@/features/ports/PortButton";
 import { appsOf, type Apps } from "@/features/ports/ports";
 import { group, usePulls } from "@/features/pulls/pulls";
@@ -29,14 +30,15 @@ import { Shore } from "@/ui/Water";
 import { AccountLine } from "./AccountLine";
 import { Agents } from "./Agents";
 import { useCan } from "./data";
-import { families, homeOf, isActive, labelOf, type View } from "./layout";
+import { type View, families, homeOf, isActive, isVisitor, labelOf, shelve } from "./layout";
 import { NewSessionItems, type Launch } from "./NewSession";
 import { ServerSwitch } from "./Servers";
 import { SessionMenu } from "./SessionMenu";
 import css from "./shell.module.css";
 
 const text = t.shell;
-const RECENT = 8;
+/** En dessous, les autres projets restent visibles tant que rien n'a été choisi. */
+const FEW = 6;
 
 export function Sidebar({
   server,
@@ -54,6 +56,8 @@ export function Sidebar({
   onReopen,
   onSwitch,
   onAddProject,
+  others: opened,
+  onOthers,
   onHide,
   onServer,
   onAddServer,
@@ -75,6 +79,9 @@ export function Sidebar({
   onReopen: (session: Session) => void;
   onSwitch: (session: Session) => void;
   onAddProject: () => void;
+  /** Autres projets dépliés, si cela a été choisi. */
+  others: boolean | undefined;
+  onOthers: (open: boolean) => void;
   onHide: () => void;
   onServer: (id: string) => void;
   onAddServer: () => void;
@@ -90,7 +97,6 @@ export function Sidebar({
   useEffect(() => {
     list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
   }, [place, sessions.length]);
-  const [all, setAll] = useState(false);
   const can = useCan(server.id);
   const inside = new Map<string, Session[]>();
   const outside: Session[] = [];
@@ -99,17 +105,13 @@ export function Sidebar({
     if (project) inside.set(project.id, [...(inside.get(project.id) ?? []), session]);
     else outside.push(session);
   }
-  // Les plus récents d'abord, plus ceux qui servent en ce moment. Affichés par ordre alphabétique :
-  // une ligne ne change pas de place quand on y ouvre une session.
   const selected = view.kind === "project" ? view.id : undefined;
   const serving = new Set(apps.list.map((port) => port.project_id));
-  const shown = projects
-    .filter(
-      ({ id }, index) =>
-        all || index < RECENT || inside.has(id) || id === selected || serving.has(id),
-    )
-    .sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
-  const rest = projects.length - shown.length;
+  const { active, others } = shelve(projects, (id) => inside.has(id) || serving.has(id));
+  // Sans projet actif, il n'y a rien d'autre à montrer.
+  const open = active.length === 0 || (opened ?? projects.length <= FEW);
+  // Repliée, la liste garde le projet affiché.
+  const listed = open ? others : others.filter(({ id }) => id === selected);
   const row = (session: Session, team: Session[] = [], lead?: Session) => (
     <SessionRow
       key={session.id}
@@ -134,6 +136,42 @@ export function Sidebar({
     </SessionRow>
   );
   const rows = (list: Session[]) => families(list).map(({ session, team }) => row(session, team));
+  const line = (project: Project) => (
+    <li key={project.id}>
+      <div className={css.row}>
+        <button
+          type="button"
+          aria-current={project.id === selected ? "page" : undefined}
+          onClick={() => onShow({ kind: "project", id: project.id })}
+        >
+          <Folder size={16} aria-hidden="true" />
+          <span className={css.name}>{project.name}</span>
+          <Changes project={project} />
+        </button>
+        <span className={css.more}>
+          <Menu
+            trigger={
+              <Button variant="plain" size="square" aria-label={text.session.newIn(project.name)}>
+                <Plus size={15} />
+              </Button>
+            }
+          >
+            <NewSessionItems
+              server={server.id}
+              cwd={project.path}
+              launch={onLaunch}
+              onInstall={onInstall}
+              onApart={project.git?.head ? () => onApart(project) : undefined}
+            />
+          </Menu>
+        </span>
+      </div>
+      <PortRows className={css.apps} apps={apps} list={appsOf(apps.list, project)} />
+      {inside.has(project.id) && (
+        <ul className={css.sessions}>{rows(inside.get(project.id) ?? [])}</ul>
+      )}
+    </li>
+  );
 
   return (
     <nav className={css.sidebar} aria-label={text.nav.label}>
@@ -146,58 +184,25 @@ export function Sidebar({
       <ServerSwitch server={server} servers={servers} onServer={onServer} onAdd={onAddServer} />
       <div ref={list} className={css.scroll} data-shore-list>
         <div className={css.group}>
-          <h2>{text.nav.projects}</h2>
+          <h2>{active.length > 0 ? text.nav.activeProjects : text.nav.projects}</h2>
           <IconButton label={text.nav.addProject} onClick={onAddProject}>
             <FolderSimplePlus size={16} />
           </IconButton>
         </div>
-        <ul>
-          {shown.map((project) => (
-            <li key={project.id}>
-              <div className={css.row}>
-                <button
-                  type="button"
-                  aria-current={project.id === selected ? "page" : undefined}
-                  onClick={() => onShow({ kind: "project", id: project.id })}
-                >
-                  <Folder size={16} aria-hidden="true" />
-                  <span className={css.name}>{project.name}</span>
-                  <Changes project={project} />
-                </button>
-                <span className={css.more}>
-                  <Menu
-                    trigger={
-                      <Button
-                        variant="plain"
-                        size="square"
-                        aria-label={text.session.newIn(project.name)}
-                      >
-                        <Plus size={15} />
-                      </Button>
-                    }
-                  >
-                    <NewSessionItems
-                      server={server.id}
-                      cwd={project.path}
-                      launch={onLaunch}
-                      onInstall={onInstall}
-                      onApart={project.git?.head ? () => onApart(project) : undefined}
-                    />
-                  </Menu>
-                </span>
-              </div>
-              <PortRows className={css.apps} apps={apps} list={appsOf(apps.list, project)} />
-              {inside.has(project.id) && (
-                <ul className={css.sessions}>{rows(inside.get(project.id) ?? [])}</ul>
-              )}
-            </li>
-          ))}
-        </ul>
-        {(rest > 0 || (all && projects.length > RECENT)) && (
-          <Button variant="plain" onClick={() => setAll(!all)}>
-            {all ? text.nav.fewer : text.nav.allProjects(rest)}
-          </Button>
+        {active.length > 0 && <ul>{active.map(line)}</ul>}
+        {active.length > 0 && others.length > 0 && (
+          <button
+            type="button"
+            className={css.others}
+            aria-expanded={open}
+            onClick={() => onOthers(!open)}
+          >
+            <CaretRight size={12} weight="bold" aria-hidden="true" />
+            <span className={css.name}>{text.nav.otherProjects}</span>
+            <span className={css.meta}>{others.length}</span>
+          </button>
         )}
+        {listed.length > 0 && <ul>{listed.map(line)}</ul>}
         {outside.length > 0 && (
           <>
             <div className={css.group}>
@@ -335,6 +340,7 @@ function SessionRow({
     : session.last_activity_ms != null
       ? ago(session.last_activity_ms)
       : "";
+  const agent = isVisitor(session) ? session.agent?.name : undefined;
   const meta = interrupted
     ? text.session.interrupted
     : session.waiting
@@ -345,14 +351,24 @@ function SessionRow({
   return (
     <li>
       <div className={css.row}>
-        <button type="button" aria-current={current ? "page" : undefined} onClick={onShow}>
+        <button
+          type="button"
+          aria-current={current ? "page" : undefined}
+          title={agent}
+          onClick={onShow}
+        >
           <KindIcon of={session} />
           <span className={css.name}>{labelOf(session)}</span>
+          {agent && agent !== labelOf(session) && (
+            <span className="visually-hidden">, {agent}</span>
+          )}
           <span
             className={css.meta}
             title={
               session.waiting
-                ? text.session.waitingHint
+                ? session.waiting_kind
+                  ? text.session.waitingFor[session.waiting_kind]
+                  : text.session.waitingHint
                 : queued > 0
                   ? text.session.queued(queued)
                   : undefined

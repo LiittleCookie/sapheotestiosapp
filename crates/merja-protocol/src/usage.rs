@@ -26,14 +26,29 @@ pub struct RateLimit {
 pub enum UsageSource {
     /// Journaux de conversation écrits par la CLI.
     Transcript,
-    /// Données transmises par Claude Code à sa ligne d'état.
+    /// Chiffres donnés par Claude Code : à sa ligne d'état, ou relevés par `/usage`.
     Statusline,
+}
+
+/// Limite hebdomadaire propre à un modèle.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct ModelRateLimit {
+    /// Nom du modèle, tel que l'outil l'écrit.
+    pub model: String,
+    pub window_minutes: u32,
+    pub used_percent: f64,
+    pub resets_at_ms: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct RateLimits {
+    /// Limites générales : au plus une par durée.
     pub limits: Vec<RateLimit>,
+    /// Rangées à part : les apps reconnaissent les limites générales à leur durée.
+    #[serde(default)]
+    pub model_limits: Vec<ModelRateLimit>,
     pub source: UsageSource,
+    /// Heure du plus ancien chiffre présent ici.
     pub observed_at_ms: i64,
 }
 

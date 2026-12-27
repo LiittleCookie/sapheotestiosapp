@@ -84,6 +84,46 @@
             "token": []
           }
         ]
+      },
+      "patch": {
+        "summary": "Change le nom affiché d'un compte.",
+        "operationId": "patch_accounts_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accounts"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
       }
     },
     "/v1/accounts/{id}/login": {
@@ -164,6 +204,28 @@
         ]
       }
     },
+    "/v1/agent/rollback": {
+      "post": {
+        "summary": "Revient à la version précédente. Même surveillance qu'une mise à jour, dont il partage le suivi.",
+        "operationId": "post_agent_rollback",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/agent/update": {
       "get": {
         "summary": "Dernière mise à jour de l'agent.",
@@ -220,6 +282,28 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/agent/versions": {
+      "get": {
+        "summary": "Version en service, et version précédente à laquelle on peut revenir.",
+        "operationId": "get_agent_versions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentVersions"
                 }
               }
             }
@@ -1400,6 +1484,40 @@
         ]
       }
     },
+    "/v1/projects/{id}/color": {
+      "put": {
+        "summary": "Couleur d'un projet, la même sur tous les appareils. `null` l'efface.",
+        "operationId": "put_projects_id_color",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectColor"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/projects/{id}/commit": {
       "post": {
         "summary": "Enregistre dans un commit les fichiers relus. Refusé si l'un d'eux a changé depuis. Les hooks du\ndépôt s'appliquent : la réponse peut prendre plusieurs minutes.",
@@ -1806,6 +1924,81 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReviewPull"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/projects/{id}/worktrees": {
+      "get": {
+        "summary": "Tous les dossiers de travail du dépôt, même créés hors de Merja.",
+        "operationId": "get_projects_id_worktrees",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Worktrees"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/projects/{id}/worktrees/label": {
+      "put": {
+        "summary": "Donne un nom et une note à un dossier de travail. Les deux sont remplacés.",
+        "operationId": "put_projects_id_worktrees_label",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "description": "Dossier de la copie, ou un dossier qu'elle contient.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorktreeLabel"
               }
             }
           },
@@ -2868,6 +3061,62 @@
         ]
       }
     },
+    "/v1/sessions/{id}/files": {
+      "post": {
+        "summary": "Dépose un fichier de tout type (100 Mo au plus) pour un prochain message de la session.",
+        "operationId": "post_sessions_id_files",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Nom d'origine du fichier. L'agent le nettoie avant de s'en servir.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedFile"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/sessions/{id}/images": {
       "post": {
         "summary": "Dépose une image (PNG, JPEG, GIF ou WebP, 5 Mo au plus) pour un prochain message de la session.",
@@ -2907,6 +3156,40 @@
               }
             }
           }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{id}/input": {
+      "post": {
+        "summary": "Saisit du texte et des touches dans le terminal, dans l'ordre. Capacité `sessions.input`.",
+        "operationId": "post_sessions_id_input",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
         },
         "security": [
           {
@@ -3211,6 +3494,100 @@
         ]
       }
     },
+    "/v1/sessions/{id}/screen": {
+      "get": {
+        "summary": "Écran du terminal, en texte. Capacité `sessions.screen`.",
+        "operationId": "get_sessions_id_screen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "colors",
+            "in": "query",
+            "description": "Garder les couleurs et les styles.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "history",
+            "in": "query",
+            "description": "Lignes passées à placer avant l'écran, 10 000 au plus.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenText"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{id}/size": {
+      "put": {
+        "summary": "Fixe la taille sous laquelle aucun client ne peut réduire le terminal. Capacité `sessions.size`.",
+        "operationId": "put_sessions_id_size",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSize"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/sessions/{id}/stream": {
       "get": {
         "summary": "Terminal en direct, sur WebSocket.",
@@ -3465,6 +3842,20 @@
               }
             }
           }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/usage/limits": {
+      "post": {
+        "summary": "Demande à chaque compte Claude ses limites. La réponse part aussitôt ; un événement d'usage\nannonce l'arrivée des chiffres.",
+        "operationId": "post_usage_limits",
+        "responses": {
+          "202": {}
         },
         "security": [
           {
@@ -3749,6 +4140,12 @@
           "text"
         ],
         "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "images": {
             "type": "array",
             "items": {
@@ -3761,7 +4158,7 @@
           },
           "text": {
             "type": "string",
-            "description": "Peut être vide si une image est jointe."
+            "description": "Peut être vide si une image ou un fichier est joint."
           }
         }
       },
@@ -3776,6 +4173,53 @@
             "items": {
               "$ref": "#/components/schemas/Finding"
             }
+          }
+        }
+      },
+      "AgentBuild": {
+        "type": "object",
+        "required": [
+          "version",
+          "build_id"
+        ],
+        "properties": {
+          "build_id": {
+            "type": "string",
+            "description": "Empreinte courte du binaire."
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentVersions": {
+        "type": "object",
+        "description": "Versions de l'agent sur ce serveur.",
+        "required": [
+          "current"
+        ],
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/AgentBuild"
+          },
+          "installed_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Mise en service de la version actuelle. `null` si elle n'a pas été notée."
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentBuild",
+                "description": "Version à laquelle `POST /v1/agent/rollback` reviendrait. `null` : aucune n'est utilisable."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -4158,6 +4602,16 @@
           }
         }
       },
+      "ChatAccess": {
+        "type": "string",
+        "description": "Peut-on lire la conversation de cet agent ?",
+        "enum": [
+          "available",
+          "pending",
+          "ambiguous",
+          "unsupported"
+        ]
+      },
       "ChatAgent": {
         "type": "object",
         "required": [
@@ -4537,6 +4991,10 @@
           },
           "id": {
             "type": "string"
+          },
+          "terminal": {
+            "type": "boolean",
+            "description": "Se règle seulement dans le terminal : à montrer avec un moyen d'y aller, sans bouton de\nréponse."
           }
         }
       },
@@ -4878,8 +5336,38 @@
             ],
             "description": "Dossier de départ. Par défaut, le home."
           },
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "kind": {
             "$ref": "#/components/schemas/SessionKind"
+          },
+          "min_cols": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Taille en dessous de laquelle aucun client ne peut réduire le terminal. Capacité\n`sessions.size`.",
+            "minimum": 0
+          },
+          "min_rows": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Modèle, dans les mots de l'outil. Capacité `sessions.model`, comme `effort`."
           },
           "name": {
             "type": [
@@ -4887,6 +5375,24 @@
               "null"
             ],
             "description": "Nom affiché. Par défaut, celui de l'outil, numéroté s'il est déjà pris dans ce dossier."
+          },
+          "permission_mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PermissionMode",
+                "description": "Mode de permission, gardé à la réouverture. Absent : celui que l'outil prend de lui-même.\nCapacité `sessions.permission_mode`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Première demande, envoyée dès que l'outil est prêt. Refusée pour un terminal. Capacité\n`sessions.prompt` : un agent plus ancien l'ignorerait."
           },
           "rows": {
             "type": [
@@ -5266,10 +5772,25 @@
               "type"
             ],
             "properties": {
+              "gone": {
+                "type": "boolean",
+                "description": "Cette session n'existe plus."
+              },
               "id": {
                 "type": [
                   "string",
                   "null"
+                ]
+              },
+              "session": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Session",
+                    "description": "Pour le sujet `sessions`, la session telle qu'elle est maintenant (capacité\n`events.session`). Absente pour les autres sujets, et quand elle vient d'être fermée."
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "topic": {
@@ -5852,6 +6373,48 @@
           }
         }
       },
+      "InputStep": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Texte tapé tel quel. Sur plusieurs lignes, il arrive en collage encadré si le programme sait\nle recevoir : il n'est donc pas validé ligne à ligne.",
+            "required": [
+              "text",
+              "type"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "`Enter`, `Escape`, `Tab`, `Shift-Tab`, `Up`, `Down`, `Left`, `Right`, `Backspace`, `Delete`,\n`Home`, `End`, `PageUp`, `PageDown`, `Space`, ou `Ctrl-` suivi d'une lettre.",
+            "required": [
+              "key",
+              "type"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "InstallMethod": {
         "type": "string",
         "enum": [
@@ -6407,6 +6970,48 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "LiveAgent": {
+        "type": "object",
+        "description": "Agent IA qui tient le terminal en ce moment, quelle que soit la façon dont il a été lancé : par\nMerja, par un autre programme ou à la main dans un shell.",
+        "required": [
+          "tool",
+          "name",
+          "chat"
+        ],
+        "properties": {
+          "account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Compte déclaré dans Merja. Absent s'il ne l'est pas, ou si l'outil n'en a pas."
+          },
+          "chat": {
+            "$ref": "#/components/schemas/ChatAccess"
+          },
+          "config_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Dossier du compte, même s'il n'est pas déclaré dans Merja."
+          },
+          "conversation_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Nom à afficher."
+          },
+          "tool": {
+            "type": "string",
+            "description": "`claude`, `codex`, ou l'identifiant de l'outil dans le catalogue (`vibe`, `gemini`…)."
           }
         }
       },
@@ -6998,6 +7603,37 @@
           }
         }
       },
+      "ModelRateLimit": {
+        "type": "object",
+        "description": "Limite hebdomadaire propre à un modèle.",
+        "required": [
+          "model",
+          "window_minutes",
+          "used_percent"
+        ],
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Nom du modèle, tel que l'outil l'écrit."
+          },
+          "resets_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "used_percent": {
+            "type": "number",
+            "format": "double"
+          },
+          "window_minutes": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Need": {
         "type": "string",
         "description": "Ce qui manque au serveur et que seul un administrateur peut ajouter.",
@@ -7035,8 +7671,19 @@
       },
       "NewCopy": {
         "type": "object",
-        "description": "Copie de travail : un worktree Git, sur sa propre branche, à partir du dernier commit.",
+        "description": "Copie de travail : un worktree Git, sur sa propre branche. Sans `fresh` ni `base`, elle part du\ndernier commit du dossier.",
         "properties": {
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Branche de départ, locale ou `origin/…`. Implique `fresh`."
+          },
+          "fresh": {
+            "type": "boolean",
+            "description": "Branche neuve, partie de `base` ou de la branche principale du dépôt distant, relue juste\navant. Ce qui porte déjà ce nom est refusé au lieu d'être repris. Capacité\n`projects.copies.base`."
+          },
           "name": {
             "type": [
               "string",
@@ -7102,6 +7749,17 @@
             "format": "int64"
           }
         }
+      },
+      "PermissionMode": {
+        "type": "string",
+        "description": "Ce qu'un outil peut faire sans demander. Chaque outil a ses mots, l'agent les traduit.",
+        "enum": [
+          "default",
+          "accept_edits",
+          "auto",
+          "plan",
+          "bypass"
+        ]
       },
       "PhoneOffer": {
         "type": "object",
@@ -7331,6 +7989,13 @@
           "path"
         ],
         "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Couleur choisie, `#rrggbb`. Capacité `projects.labels`."
+          },
           "git": {
             "oneOf": [
               {
@@ -7351,6 +8016,18 @@
           },
           "path": {
             "type": "string"
+          }
+        }
+      },
+      "ProjectColor": {
+        "type": "object",
+        "description": "`PUT /v1/projects/{id}/color`.",
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -8255,6 +8932,13 @@
             "type": "integer",
             "format": "int64"
           },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Fichiers déposés par `POST /v1/sessions/{id}/files`."
+          },
           "id": {
             "type": "string"
           },
@@ -8313,11 +8997,20 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RateLimit"
-            }
+            },
+            "description": "Limites générales : au plus une par durée."
+          },
+          "model_limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelRateLimit"
+            },
+            "description": "Rangées à part : les apps reconnaissent les limites générales à leur durée."
           },
           "observed_at_ms": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Heure du plus ancien chiffre présent ici."
           },
           "source": {
             "$ref": "#/components/schemas/UsageSource"
@@ -8352,6 +9045,18 @@
           }
         }
       },
+      "RenameAccount": {
+        "type": "object",
+        "description": "`PATCH /v1/accounts/{id}` : nom affiché d'un compte, celui d'origine compris (capacité `accounts.rename`).",
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          }
+        }
+      },
       "RenameSession": {
         "type": "object",
         "required": [
@@ -8359,7 +9064,11 @@
         ],
         "properties": {
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` rend à la session son nom et son titre automatiques (capacité `sessions.title`)."
           }
         }
       },
@@ -8761,6 +9470,30 @@
           }
         }
       },
+      "SavedFile": {
+        "type": "object",
+        "description": "Fichier déposé pour une session, gardé quelques jours.",
+        "required": [
+          "id",
+          "name",
+          "size"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nom d'origine, nettoyé : celui que l'outil voit."
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "En octets.",
+            "minimum": 0
+          }
+        }
+      },
       "SavedImage": {
         "type": "object",
         "description": "Image déposée pour une session, gardée quelques jours.",
@@ -8810,6 +9543,67 @@
           "local",
           "plugin"
         ]
+      },
+      "ScreenText": {
+        "type": "object",
+        "description": "Écran d'un terminal : `GET /v1/sessions/{id}/screen`.",
+        "required": [
+          "text",
+          "history",
+          "cols",
+          "rows",
+          "cursor_x",
+          "cursor_y",
+          "cursor_visible",
+          "alternate",
+          "position"
+        ],
+        "properties": {
+          "alternate": {
+            "type": "boolean",
+            "description": "Application plein écran."
+          },
+          "cols": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "cursor_visible": {
+            "type": "boolean"
+          },
+          "cursor_x": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Compté depuis zéro, à partir de la première ligne de l'écran, historique exclu.",
+            "minimum": 0
+          },
+          "cursor_y": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "history": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lignes d'historique placées avant l'écran, au plus celles demandées par `history`.",
+            "minimum": 0
+          },
+          "position": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Avance à chaque sortie du terminal : le même nombre veut dire que rien n'a bougé.",
+            "minimum": 0
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string",
+            "description": "Lignes séparées par `\\n`, sans les espaces de fin. Avec `colors=true`, elles contiennent les\nséquences de couleur et de style ANSI, et aucune autre."
+          }
+        }
       },
       "SearchHit": {
         "type": "object",
@@ -8993,6 +9787,13 @@
           "text"
         ],
         "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Fichiers déposés par `POST /v1/sessions/{id}/files` : leurs chemins suivent le texte."
+          },
           "images": {
             "type": "array",
             "items": {
@@ -9002,7 +9803,7 @@
           },
           "text": {
             "type": "string",
-            "description": "Peut être vide si une image est jointe."
+            "description": "Peut être vide si une image ou un fichier est joint."
           }
         }
       },
@@ -9167,6 +9968,17 @@
               "null"
             ]
           },
+          "agent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LiveAgent",
+                "description": "Agent au premier plan, y compris dans une session `shell`. Absent quand il n'y en a pas, ou\nplus. `kind` dit comment la session a été ouverte, et ne change pas."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "agents": {
             "type": "array",
             "items": {
@@ -9191,7 +10003,7 @@
               "string",
               "null"
             ],
-            "description": "Identifiant de conversation Claude ou Codex, quand il est connu avec certitude."
+            "description": "Identifiant de la conversation, quand il est connu avec certitude."
           },
           "created_at_ms": {
             "type": "integer",
@@ -9199,6 +10011,13 @@
           },
           "cwd": {
             "type": "string"
+          },
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Effort de raisonnement, lu de la même façon."
           },
           "foreground": {
             "type": [
@@ -9231,8 +10050,26 @@
             "type": "boolean",
             "description": "Le compte a refusé la dernière demande : sa limite d'utilisation est atteinte."
           },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Modèle de la dernière réponse d'après l'outil, sinon celui demandé à l'ouverture."
+          },
           "name": {
             "type": "string"
+          },
+          "permission_mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PermissionMode",
+                "description": "Mode en cours d'après l'outil, sinon celui demandé à l'ouverture. Absent si rien ne le dit."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "project_path": {
             "type": [
@@ -9275,7 +10112,11 @@
               "string",
               "null"
             ],
-            "description": "Tâche en cours, annoncée par Claude Code ou Codex dans le titre du terminal.\nAbsent si l'utilisateur a choisi le nom de la session."
+            "description": "Tâche en cours, annoncée dans le titre du terminal. Absent si l'utilisateur a choisi le nom\nde la session, ou si le titre ne dit rien d'utile (nom de la machine, dossier)."
+          },
+          "tool_left": {
+            "type": "boolean",
+            "description": "L'outil de cette session a rendu la main : il ne reste que le shell. Toujours faux pour une\nsession `shell`."
           },
           "viewers": {
             "type": "integer",
@@ -9286,6 +10127,25 @@
           "waiting": {
             "type": "boolean",
             "description": "Une question ou une autorisation attend l'utilisateur."
+          },
+          "waiting_kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WaitingKind",
+                "description": "Ce qui est attendu. Absent si rien ne l'est, ou si l'outil ne le dit pas."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting_since_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Depuis quand."
           },
           "working": {
             "type": [
@@ -9433,6 +10293,28 @@
         "properties": {
           "paused": {
             "type": "boolean"
+          }
+        }
+      },
+      "SetSize": {
+        "type": "object",
+        "description": "`PUT /v1/sessions/{id}/size` : taille en dessous de laquelle aucun client ne peut réduire le\nterminal. Absente : aucune limite. Sans client, un terminal réduit par un petit écran retrouve de\nlui-même la taille qu'il avait avant.",
+        "properties": {
+          "min_cols": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "min_rows": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -9684,6 +10566,21 @@
           "active",
           "done"
         ]
+      },
+      "TerminalInput": {
+        "type": "object",
+        "description": "Saisie dans un terminal : `POST /v1/sessions/{id}/input`. Tout part dans l'ordre, sans qu'une\nautre saisie de l'agent puisse s'y glisser.",
+        "required": [
+          "steps"
+        ],
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InputStep"
+            }
+          }
+        }
       },
       "TmuxInfo": {
         "type": "object",
@@ -10096,6 +10993,15 @@
           }
         }
       },
+      "WaitingKind": {
+        "type": "string",
+        "description": "Ce que l'outil attend de l'utilisateur.",
+        "enum": [
+          "question",
+          "permission",
+          "startup"
+        ]
+      },
       "Weekday": {
         "type": "string",
         "enum": [
@@ -10107,6 +11013,23 @@
           "saturday",
           "sunday"
         ]
+      },
+      "WorkingProcess": {
+        "type": "object",
+        "required": [
+          "pid",
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
       },
       "Worktree": {
         "type": "object",
@@ -10132,6 +11055,153 @@
           },
           "path": {
             "type": "string"
+          }
+        }
+      },
+      "WorktreeDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Worktree"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "changes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "description": "Fichiers pas encore enregistrés. `null` si Git n'a pas pu le dire.",
+                "minimum": 0
+              },
+              "last_activity_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              },
+              "locked": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "boolean",
+                "description": "Son dossier a disparu."
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ours": {
+                "type": "boolean",
+                "description": "Sa branche a été créée par Merja."
+              },
+              "processes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WorkingProcess"
+                },
+                "description": "Processus dont le dossier courant est dans ce worktree."
+              },
+              "pull": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/WorktreePull"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sessions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Sessions dont le dossier est dans ce worktree."
+              }
+            }
+          }
+        ]
+      },
+      "WorktreeLabel": {
+        "type": "object",
+        "description": "`PUT /v1/projects/{id}/worktrees/label` : remplace les deux, `null` ou vide efface.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "WorktreePull": {
+        "type": "object",
+        "description": "La pull request la plus récente de la branche, même fusionnée ou fermée.",
+        "required": [
+          "number",
+          "title",
+          "url",
+          "state"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "state": {
+            "$ref": "#/components/schemas/WorktreePullState"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "WorktreePullState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "draft",
+          "merged",
+          "closed"
+        ]
+      },
+      "Worktrees": {
+        "type": "object",
+        "description": "`GET /v1/projects/{id}/worktrees` : capacité `projects.worktrees`.",
+        "required": [
+          "worktrees"
+        ],
+        "properties": {
+          "pulls_known": {
+            "type": "boolean",
+            "description": "Faux si GitHub n'a pas pu être interrogé : un `pull` absent ne prouve alors rien."
+          },
+          "worktrees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorktreeDetail"
+            }
           }
         }
       }

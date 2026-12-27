@@ -120,6 +120,8 @@ Ce qui la distingue de ses références, pour ne pas refaire Linear :
 - **Le logo.** Deux gouttes qui fusionnent, du bleu ciel `#7dd3fc` au bleu `#2563eb`, avec un reflet blanc en haut à
   gauche. Sur fond blanc pour les icônes, seul ailleurs. Les icônes sombre et teintée de l'iPhone gardent un fond foncé.
   La forme n'est écrite que dans `scripts/icons.mjs`, qui dessine tout sauf l'icône de la barre de menus (`glyph.rs`).
+  Jusqu'à 32 pixels et dans la barre de menus, elle se lisait comme une pilule : les gouttes y sont plus écartées, reliées par
+  un col fin, avec un reflet plus léger.
 - **Un état factuel sous chaque projet** : « actif », « 12 min », « interrompue », tiré de la dernière
   sortie réelle du terminal. Pas de statut deviné comme « l'agent réfléchit ».
 - **Le nom de la session est la tâche en cours**, telle que Claude Code ou Codex l'annonce.

@@ -4,14 +4,18 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use merja_protocol::chat::{
-    ApprovalChoice, ChatQuestion, ChatReply, ChoiceEffect, QuestionOption, RequestContent,
+    ApprovalChoice, ChatQuestion, ChatReply, ChatRequest, ChoiceEffect, QuestionOption,
+    RequestContent,
 };
 use serde_json::{Value, json};
 
+use super::super::dialog::Dialog;
+use super::super::outside::{self, Shown};
 use super::tools;
 use crate::error::{ApiError, ApiResult};
+use crate::present::Tool;
 
-const QUESTION: &str = "AskUserQuestion";
+pub const QUESTION: &str = "AskUserQuestion";
 const PLAN: &str = "ExitPlanMode";
 const REFUSED: &str = "The user declined this action.";
 const DISMISSED: &str = "The user dismissed the questions without answering.";
@@ -31,6 +35,42 @@ impl Asked {
             input: hook["tool_input"].clone(),
             suggestions: hook["permission_suggestions"].as_array().cloned().unwrap_or_default(),
         })
+    }
+
+    /// Appel lu dans le journal d'un outil sans hook.
+    pub fn noted(tool: &str, input: &Value) -> Self {
+        Self { tool: tool.to_owned(), input: input.clone(), suggestions: Vec::new() }
+    }
+
+    /// Ce dialogue est-il celui de cet appel ?
+    pub fn cited(&self, dialog: &Dialog) -> bool {
+        let text = |key: &str| self.input[key].as_str().filter(|text| !text.is_empty());
+        let path = text("file_path").or_else(|| text("notebook_path")).or_else(|| text("path"));
+        let name = path.and_then(|path| Path::new(path).file_name()?.to_str());
+        if let Some(command) = text("command") {
+            return dialog.runs(command);
+        }
+        let clue = name.or_else(|| text("url")).or_else(|| text("query"));
+        clue.is_some_and(|clue| dialog.cites(clue))
+    }
+
+    /// Demande à montrer avec les seuls choix que l'écran propose.
+    pub fn shown(&self, id: String, at_ms: i64, cwd: &Path, dialog: Option<Dialog>) -> Shown {
+        let choices = dialog.as_ref().map(Dialog::approvals).unwrap_or_default();
+        let mut content = self.content(cwd);
+        let terminal = match &mut content {
+            RequestContent::Questions { questions } => !dialog
+                .as_ref()
+                .is_some_and(|dialog| outside::answerable(Tool::Claude, questions, dialog)),
+            RequestContent::Approval { choices: offered, .. }
+            | RequestContent::Plan { choices: offered, .. }
+            | RequestContent::Folder { choices: offered, .. } => {
+                *offered = choices;
+                offered.is_empty()
+            }
+        };
+        let request = ChatRequest { id, at_ms, agent_id: None, content, terminal };
+        Shown { request, dialog, partial: false }
     }
 
     pub fn content(&self, cwd: &Path) -> RequestContent {
@@ -140,7 +180,7 @@ fn suggested((index, suggestion): (usize, &Value)) -> Option<ApprovalChoice> {
     (!empty).then(|| choice(&format!("s{index}"), effect, scope))
 }
 
-fn questions(input: &Value) -> Vec<ChatQuestion> {
+pub fn questions(input: &Value) -> Vec<ChatQuestion> {
     let text = |value: &Value| value.as_str().map(str::to_owned);
     let option = |option: &Value| {
         Some(QuestionOption {

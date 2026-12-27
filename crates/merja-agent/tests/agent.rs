@@ -754,6 +754,93 @@ async fn logins_and_mcp_servers_say_when_to_sign_in_again() {
     terminal.until("mcp login --no-browser -- agenda").await;
 }
 
+/// Les limites se relèvent sans session : la demande n'attend pas la CLI, et un seul relevé court à
+/// la fois par compte.
+#[tokio::test(flavor = "multi_thread")]
+async fn limits_are_read_without_a_session_and_without_waiting() {
+    let mut home = Home::new();
+    home.script(
+        "claude",
+        r#"case "$1 $2" in
+"--version ") echo "2.1.0 (Claude Code)" ;;
+"auth status") echo '{"loggedIn":true}' ;;
+"-p /usage")
+  echo "$*|${CLAUDE_CONFIG_DIR##*/}|${PWD##*/}|$(ls -A | wc -l)" >> "$HOME/releves"
+  while [ ! -e "$HOME/pret" ]; do sleep 0.05; done
+  echo '{"is_error":false,"result":"Current session: 12% used\\nCurrent week (Opus): 4% used\\nCurrent week (all models): 34% used"}' ;;
+esac"#,
+    );
+    for name in [".claude/projects", ".claude-pro/projects"] {
+        std::fs::create_dir_all(home.root().join(name)).unwrap();
+    }
+    let client = home.start().await;
+    let health = client.get("/v1/health").await;
+    let capabilities = health["capabilities"].as_array().unwrap();
+    for wanted in ["usage.limits", "accounts.rename"] {
+        assert!(capabilities.contains(&json!(wanted)), "{wanted}");
+    }
+
+    // La détection suffit à l'ajout.
+    let detected = client.get("/v1/accounts").await["detected"][0].clone();
+    let (status, known) = client.call(Method::POST, "/v1/accounts", Some(detected)).await;
+    assert_eq!((status, &known["detected"]), (StatusCode::CREATED, &json!([])), "{known}");
+    let added = known["accounts"].as_array().unwrap().iter().find(|a| a["default"] == false);
+    let added = added.unwrap()["id"].as_str().unwrap().to_owned();
+
+    // Renommer, le compte d'origine compris.
+    for id in ["claude", &added] {
+        let path = format!("/v1/accounts/{id}");
+        let (status, known) =
+            client.call(Method::PATCH, &path, Some(json!({ "label": " Maison " }))).await;
+        assert_eq!(status, StatusCode::OK, "{known}");
+        let mut accounts = known["accounts"].as_array().unwrap().iter();
+        assert_eq!(accounts.find(|a| a["id"] == id).unwrap()["label"], "Maison");
+        let (status, body) = client.call(Method::PATCH, &path, Some(json!({ "label": " " }))).await;
+        assert_eq!(
+            (status, &body["error"]["code"]),
+            (StatusCode::UNPROCESSABLE_ENTITY, &json!("invalid_label"))
+        );
+    }
+
+    let asked = Instant::now();
+    for _ in 0..3 {
+        let (status, _) = client.call(Method::POST, "/v1/usage/limits", None).await;
+        assert_eq!(status, StatusCode::ACCEPTED);
+    }
+    let usage = client.get("/v1/usage").await;
+    assert!(asked.elapsed() < Duration::from_secs(10), "{:?}", asked.elapsed());
+    assert_eq!(usage["accounts"][0]["rate_limits"], Value::Null);
+    let started = || std::fs::read_to_string(home.root().join("releves")).unwrap_or_default();
+    let both = async {
+        while started().lines().count() < 2 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    // Les deux comptes sont lus en même temps : aucun n'a encore répondu.
+    tokio::time::timeout(Duration::from_secs(20), both).await.expect("relevés");
+    client.call(Method::POST, "/v1/usage/limits", None).await;
+
+    std::fs::write(home.root().join("pret"), "").unwrap();
+    let read = |usage: &Value| {
+        usage["accounts"].as_array().unwrap().iter().all(|a| !a["rate_limits"].is_null())
+    };
+    let usage = eventually(&client, "/v1/usage", read).await;
+    let limits = &usage["accounts"][0]["rate_limits"];
+    assert_eq!(limits["limits"][0]["used_percent"], 12.0);
+    assert_eq!(limits["limits"][1]["used_percent"], 34.0);
+    assert_eq!(limits["model_limits"][0]["model"], "Opus");
+    // Un relevé récent n'est pas refait.
+    client.call(Method::POST, "/v1/usage/limits", None).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let mut calls: Vec<String> = started().lines().map(str::to_owned).collect();
+    calls.sort();
+    let arguments = "-p /usage --output-format json --no-session-persistence";
+    let mut expected =
+        [format!("{arguments}||usage-cwd|0"), format!("{arguments}|.claude-pro|usage-cwd|0")];
+    expected.sort();
+    assert_eq!(calls, expected);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn projects_tools_and_configuration_are_served() {
     let mut home = Home::new();
@@ -892,6 +979,93 @@ esac"#,
     let merge = json!({ "method": "squash", "head": head });
     let (status, merged) = client.call(Method::POST, &format!("{path}/merge"), Some(merge)).await;
     assert_eq!((status, &merged["state"]), (StatusCode::OK, &json!("merged")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn worktrees_are_shown_named_and_kept_while_a_program_works_there() {
+    let mut home = Home::new();
+    home.script("gh", "exit 4");
+    let project = home.root().join("repos/atelier");
+    std::fs::create_dir_all(&project).unwrap();
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &[
+            "-c",
+            "user.name=E",
+            "-c",
+            "user.email=e@example.com",
+            "commit",
+            "-qm",
+            "Début",
+            "--allow-empty",
+        ],
+        &["remote", "add", "origin", "git@github.com:exemple/atelier.git"],
+        // Créé à la main, hors de Merja.
+        &["worktree", "add", "-q", "-b", "essai", "../../essai"],
+    ] {
+        let mut git = home.command("git");
+        assert!(git.args(args).current_dir(&project).status().unwrap().success(), "{args:?}");
+    }
+    let copy = home.root().join("essai");
+    let client = home.start().await;
+    let id = client.get("/v1/projects").await[0]["id"].as_str().unwrap().to_owned();
+    let worktrees = format!("/v1/projects/{id}/worktrees");
+
+    let request = json!({ "kind": "shell", "cwd": copy, "cols": 80, "rows": 24 });
+    let (status, session) = client.call(Method::POST, "/v1/sessions", Some(request)).await;
+    assert_eq!(status, StatusCode::CREATED, "{session}");
+    let mut sleeping = home.command("sleep").arg("60").current_dir(&copy).spawn().unwrap();
+
+    let shown = client.get(&worktrees).await;
+    assert_eq!(shown["pulls_known"], false, "gh n'est pas connecté");
+    assert_eq!(shown["worktrees"][0]["main"], true);
+    assert_eq!(shown["worktrees"][0]["sessions"], json!([]));
+    let tree = &shown["worktrees"][1];
+    assert_eq!(
+        (&tree["branch"], &tree["ours"], &tree["changes"]),
+        (&json!("essai"), &json!(false), &json!(0))
+    );
+    assert_eq!(tree["sessions"], json!([session["id"]]));
+    let ran = json!({ "pid": sleeping.id(), "name": "sleep" });
+    assert!(tree["processes"].as_array().unwrap().contains(&ran), "{tree}");
+
+    let label = format!("{worktrees}/label?path={}", copy.display());
+    let wanted = json!({ "name": "Essai tarifs", "note": "À revoir" });
+    assert_eq!(client.call(Method::PUT, &label, Some(wanted)).await.0, StatusCode::NO_CONTENT);
+    let elsewhere = format!("{worktrees}/label?path={}", home.root().display());
+    let (status, _) = client.call(Method::PUT, &elsewhere, Some(json!({}))).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let color = format!("/v1/projects/{id}/color");
+    let wrong = json!({ "color": "bleu" });
+    let (status, refused) = client.call(Method::PUT, &color, Some(wrong)).await;
+    assert_eq!(
+        (status, &refused["error"]["code"]),
+        (StatusCode::UNPROCESSABLE_ENTITY, &json!("invalid_color"))
+    );
+    let blue = json!({ "color": "#336699" });
+    assert_eq!(client.call(Method::PUT, &color, Some(blue)).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(client.get("/v1/projects").await[0]["color"], "#336699");
+    assert_eq!(client.get(&format!("/v1/projects/{id}")).await["color"], "#336699");
+    assert_eq!(client.get(&worktrees).await["worktrees"][1]["name"], "Essai tarifs");
+
+    // La session fermée, le programme lancé à côté retient encore la copie.
+    let path = format!("/v1/sessions/{}", session["id"].as_str().unwrap());
+    client.call(Method::DELETE, &path, None).await;
+    let removal = format!("/v1/projects/{id}/copies?path={}", copy.display());
+    let (status, refused) = client.call(Method::DELETE, &removal, None).await;
+    assert_eq!(
+        (status, &refused["error"]["code"]),
+        (StatusCode::CONFLICT, &json!("copy_has_processes"))
+    );
+    let named = format!("sleep ({})", sleeping.id());
+    assert!(refused["error"]["message"].as_str().unwrap().contains(&named), "{refused}");
+    assert!(copy.is_dir());
+    sleeping.kill().unwrap();
+    sleeping.wait().unwrap();
+    let (status, removed) = client.call(Method::DELETE, &removal, None).await;
+    assert_eq!((status, copy.exists()), (StatusCode::OK, false), "{removed}");
+    let saved = std::fs::read_to_string(home.paths.config().join("projects.json")).unwrap();
+    assert!(!saved.contains("Essai tarifs") && saved.contains("#336699"), "{saved}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1360,4 +1534,165 @@ async fn install_update_roll_back_and_uninstall() {
     let crontab = std::fs::read_to_string(home.root().join("crontab.txt")).unwrap();
     assert_eq!(crontab, "0 3 * * * sauvegarde\n");
     assert!(admin_state(&home.paths).await.is_none());
+}
+
+/// Installe l'agent comme le ferait l'app, et rend de quoi le joindre.
+fn run_install(home: &Home, flags: &[&str]) -> std::process::Output {
+    let mut command = home.command(BINARY);
+    command.args(["install", "--no-systemd", "--device", "Mac"]).args(flags);
+    command.output().unwrap()
+}
+
+fn installed_client(output: &std::process::Output) -> Client {
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let installed: Value = serde_json::from_slice(&output.stdout).unwrap();
+    Client {
+        address: installed["listening"][0].as_str().unwrap().to_owned(),
+        fingerprint: installed["fingerprint"].as_str().unwrap().to_owned(),
+        token: installed["token"].as_str().unwrap().to_owned(),
+    }
+}
+
+/// Attend la fin d'une bascule, et rend de quoi joindre l'agent revenu.
+async fn settled(home: &Home, client: &Client) -> (Client, Value) {
+    let start = Instant::now();
+    while Updates::new(&home.paths).status().phase == UpdatePhase::Restarting {
+        assert!(start.elapsed() < Duration::from_secs(80), "bascule jamais terminée");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let state = home.state().await;
+    let client = Client { address: state.listening[0].clone(), ..client.clone() };
+    let status = client.get("/v1/agent/update").await;
+    (client, status)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_previous_version_can_be_brought_back_and_left_again() {
+    let home = Home::new();
+    let client = installed_client(&run_install(&home, &[]));
+    let first = sha256_hex(&std::fs::read(BINARY).unwrap())[..12].to_owned();
+    let versions = client.get("/v1/agent/versions").await;
+    assert_eq!(versions["current"]["build_id"], *first);
+    assert_eq!(versions["previous"], Value::Null);
+    assert!(versions["installed_at_ms"].as_i64().unwrap() > 0, "{versions}");
+    let (status, body) = client.call(Method::POST, "/v1/agent/rollback", None).await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (StatusCode::CONFLICT, &json!("no_previous_version"))
+    );
+
+    let mut newer = std::fs::read(BINARY).unwrap();
+    newer.extend_from_slice(b"autre compilation");
+    let second = sha256_hex(&newer)[..12].to_owned();
+    let token = format!("Bearer {}", client.token);
+    let headers = [("authorization", &*token)];
+    let (status, body) = client.raw(Method::POST, &post_update(&newer), &headers, newer).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    let (mut client, status) = settled(&home, &client).await;
+    assert_eq!(status["phase"], "succeeded", "{status}");
+
+    // Aller, puis retour : la version quittée devient la précédente.
+    for (from, to) in [(&second, &first), (&first, &second)] {
+        let versions = client.get("/v1/agent/versions").await;
+        assert_eq!(versions["current"]["build_id"], **from);
+        assert_eq!(versions["previous"]["build_id"], **to, "{versions}");
+        assert_eq!(versions["previous"]["version"], env!("CARGO_PKG_VERSION"));
+        let (status, body) = client.call(Method::POST, "/v1/agent/rollback", None).await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+        let (back, status) = settled(&home, &client).await;
+        assert_eq!(status["phase"], "succeeded", "{status}");
+        assert_eq!(home.state().await.build_id, *to);
+        client = back;
+    }
+
+    // Une version rappelée qui ne démarre plus : l'agent revient seul, et ne la propose plus.
+    let broken = b"#!/bin/sh\n[ \"$1\" = self-check ] && echo '{\"version\":\"0.0.1\",\"api\":\"v1\"}' && exit 0\nexit 1\n";
+    let digest = sha256_hex(broken);
+    merja_agent::update::store(&home.paths, broken, &digest).unwrap();
+    let record = home.paths.state().join("versions.json");
+    let mut known: Value = serde_json::from_slice(&std::fs::read(&record).unwrap()).unwrap();
+    known["previous"] = json!(&digest[..12]);
+    std::fs::write(&record, known.to_string()).unwrap();
+    assert_eq!(client.get("/v1/agent/versions").await["previous"]["version"], "0.0.1");
+    let (status, body) = client.call(Method::POST, "/v1/agent/rollback", None).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    let (client, status) = settled(&home, &client).await;
+    assert_eq!(status["phase"], "rolled_back", "{status}");
+    assert_eq!(home.state().await.build_id, second);
+    assert_eq!(client.get("/v1/agent/versions").await["previous"], Value::Null);
+
+    // Un binaire abîmé n'est pas une version à laquelle revenir.
+    let kept = home.paths.versions().join(&first);
+    std::fs::create_dir_all(&kept).unwrap();
+    // Il répond encore à l'essai à blanc : seule son empreinte dit qu'il a changé.
+    std::fs::write(kept.join("merja-agent"), broken).unwrap();
+    let executable = std::fs::Permissions::from_mode(0o700);
+    std::fs::set_permissions(kept.join("merja-agent"), executable).unwrap();
+    known["previous"] = json!(&first);
+    std::fs::write(&record, known.to_string()).unwrap();
+    assert_eq!(client.get("/v1/agent/versions").await["previous"], Value::Null);
+    let (status, body) = client.call(Method::POST, "/v1/agent/rollback", None).await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (StatusCode::CONFLICT, &json!("no_previous_version"))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn installing_over_another_version_asks_first() {
+    let home = Home::new();
+    let other =
+        b"#!/bin/sh\n[ \"$1\" = self-check ] && echo '{\"version\":\"9.9.9\",\"api\":\"v1\"}'\n";
+    let folder = merja_agent::update::store(&home.paths, other, &sha256_hex(other)).unwrap();
+    merja_agent::update::activate(&home.paths, &folder).unwrap();
+    let before = home.files();
+
+    let refused = run_install(&home, &[]);
+    assert!(!refused.status.success());
+    let said: Value = serde_json::from_slice(&refused.stdout).unwrap();
+    let expected = json!({
+        "code": "agent_version_differs", "installed": "9.9.9", "proposed": env!("CARGO_PKG_VERSION"),
+    });
+    assert_eq!(said, expected);
+    assert_eq!(home.files(), before, "un refus n'écrit rien");
+    assert_eq!(std::fs::read(home.paths.binary()).unwrap(), other);
+
+    let client = installed_client(&run_install(&home, &["--replace"]));
+    let versions = client.get("/v1/agent/versions").await;
+    assert_eq!(versions["previous"]["version"], "9.9.9", "{versions}");
+    // La même version se réinstalle sans rien demander, et la précédente reste.
+    let client = installed_client(&run_install(&home, &[]));
+    assert_eq!(client.get("/v1/agent/versions").await["previous"]["version"], "9.9.9");
+}
+
+/// Un agent d'avant le changement de nom compte comme les autres : on demande, et on peut y revenir.
+#[tokio::test(flavor = "multi_thread")]
+async fn installing_over_an_agent_of_the_former_name_asks_first() {
+    let home = Home::new();
+    let at = |path: &str| home.paths.home.join(path);
+    let other =
+        b"#!/bin/sh\n[ \"$1\" = self-check ] && echo '{\"version\":\"0.5.0\",\"api\":\"v1\"}'\n";
+    let binary =
+        at(&format!(".local/share/ancien/versions/{}/ancien-agent", &sha256_hex(other)[..12]));
+    for (path, content) in [(&binary, &other[..]), (&at(".config/ancien/devices.json"), b"[]")] {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
+    std::fs::create_dir_all(at(".local/bin")).unwrap();
+    std::os::unix::fs::symlink(&binary, at(".local/bin/ancien-agent")).unwrap();
+    let before = home.files();
+
+    let refused = run_install(&home, &[]);
+    assert!(!refused.status.success());
+    let said: Value = serde_json::from_slice(&refused.stdout).unwrap();
+    assert_eq!(
+        (&said["code"], &said["installed"]),
+        (&json!("agent_version_differs"), &json!("0.5.0"))
+    );
+    assert_eq!(home.files(), before, "un refus n'écrit rien");
+
+    let client = installed_client(&run_install(&home, &["--replace"]));
+    let versions = client.get("/v1/agent/versions").await;
+    assert_eq!(versions["previous"]["version"], "0.5.0", "{versions}");
 }

@@ -1,6 +1,23 @@
 import { describe, expect, it } from "vitest";
 import type { Project, Session } from "@/lib/api";
-import { closeTab, families, homeOf, projectOf, show, stepTab, type Layout } from "./layout";
+import {
+  closeTab,
+  families,
+  homeOf,
+  inMode,
+  isVisitor,
+  KEPT_MODES,
+  labelOf,
+  modeOf,
+  setMode,
+  talkOf,
+  projectOf,
+  shelve,
+  show,
+  stepTab,
+  type Layout,
+  type Talk,
+} from "./layout";
 
 const layout = (tabs: string[], id?: string): Layout => ({
   tabs,
@@ -51,6 +68,17 @@ describe("projet d'une session", () => {
   });
 });
 
+describe("rangement des projets", () => {
+  const project = (name: string): Project => ({ id: name, name, path: `/h/${name}`, git: null });
+
+  it("sépare ceux qui servent, chaque liste par ordre alphabétique", () => {
+    const projects = ["site 10", "écran", "site 2", "atelier"].map(project);
+    const { active, others } = shelve(projects, (id) => id.startsWith("site"));
+    expect(active.map(({ name }) => name)).toEqual(["site 2", "site 10"]);
+    expect(others.map(({ name }) => name)).toEqual(["atelier", "écran"]);
+  });
+});
+
 describe("équipe d'une session", () => {
   const session = (id: string, lead: string | null = null) => ({ id, lead }) as Session;
   const read = (sessions: Session[]) =>
@@ -67,5 +95,73 @@ describe("équipe d'une session", () => {
 
   it("montre seul un agent dont la tête est fermée", () => {
     expect(read([session("a", "partie")])).toEqual([["a", []]]);
+  });
+});
+
+describe("conversation ou terminal", () => {
+  const session = (kind: Session["kind"], more: Partial<Session> = {}) =>
+    ({ id: "a", name: "Terminal", kind, ...more }) as Session;
+  const live = (tool: string, chat: Talk = "available") => ({
+    agent: { tool, chat, name: tool === "claude" ? "Claude Code" : tool },
+  });
+
+  it("se décide sur ce qui tient le terminal, quelle que soit son ouverture", () => {
+    expect(talkOf(session("shell"), true)).toBeNull();
+    expect(talkOf(session("shell", live("claude")), true)).toBe("available");
+    for (const chat of ["pending", "ambiguous", "unsupported"] as const) {
+      expect(talkOf(session("shell", live("codex", chat)), true)).toBe(chat);
+    }
+  });
+
+  it("garde la conversation des sessions de Claude Code et Codex sans agent reconnu", () => {
+    expect(talkOf(session("claude"), false)).toBe("available");
+    expect(talkOf(session("codex", { state: "interrupted" }), false)).toBe("available");
+  });
+
+  it("la donne à Vibe et Gemini si l'agent sait les lire, jamais aux autres", () => {
+    for (const assistant of ["vibe", "gemini"]) {
+      expect(talkOf(session("assistant", { assistant }), true)).toBe("available");
+      expect(talkOf(session("assistant", { assistant }), false)).toBeNull();
+    }
+    expect(talkOf(session("assistant", { assistant: "opencode" }), true)).toBeNull();
+  });
+
+  it("suit l'agent quand il reconnaît qui tient le terminal", () => {
+    expect(talkOf(session("codex", live("codex", "pending")), true)).toBe("pending");
+    expect(talkOf(session("codex", live("codex", "ambiguous")), true)).toBe("ambiguous");
+  });
+
+  it("ouvre un terminal simple en terminal jusqu'au choix, et l'y ramène quand l'agent part", () => {
+    const running = session("shell", live("claude"));
+    const start = layout(["a"], "a");
+    expect(modeOf(start, running, true)).toBe("terminal");
+    const chosen = setMode(start, running, "chat");
+    expect(modeOf(chosen, running, true)).toBe("chat");
+    expect(modeOf(chosen, session("shell"), true)).toBe("terminal");
+    // Ce choix ne change pas celui des prochaines sessions.
+    expect(setMode({ ...start, mode: "chat" }, running, "terminal").mode).toBe("chat");
+    expect(setMode(start, session("claude"), "terminal").mode).toBe("terminal");
+  });
+
+  it("retient le choix d'une session sans onglet, dans une limite", () => {
+    let kept = setMode(layout([]), session("claude"), "terminal");
+    kept = setMode(kept, { id: "b", kind: "claude" }, "chat");
+    expect(modeOf(kept, session("claude"), true)).toBe("terminal");
+    for (let n = 0; n < KEPT_MODES; n++) kept = inMode(kept, `s${n}`, "chat");
+    expect(Object.keys(kept.modes)).toHaveLength(KEPT_MODES);
+    expect(kept.modes.a).toBeUndefined();
+  });
+
+  it("nomme un terminal d'après l'agent reconnu, sauf s'il a son propre nom", () => {
+    const visitor = session("shell", live("claude"));
+    expect(isVisitor(visitor)).toBe(true);
+    expect(isVisitor(session("claude", live("claude")))).toBe(false);
+    // L'outil quitté, le même relancé à la main n'est plus celui que Merja a ouvert.
+    expect(isVisitor(session("claude", { ...live("claude"), tool_left: true }))).toBe(true);
+    expect(isVisitor(session("claude", { tool_left: true }))).toBe(false);
+    expect(isVisitor(session("shell", live("claude")))).toBe(true);
+    expect(labelOf(visitor)).toBe("Claude Code");
+    expect(labelOf({ ...visitor, name: "Serveur" })).toBe("Serveur");
+    expect(labelOf({ ...visitor, title: "Tarifs" })).toBe("Tarifs");
   });
 });

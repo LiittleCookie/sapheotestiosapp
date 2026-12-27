@@ -64,7 +64,8 @@ if [ -x "$agent" ]; then
 fi
 
 # Une session Claude ouverte depuis Merja écrit son journal et sa ligne d'état, comme la vraie.
-mv "$HOME/.local/bin/claude" "$HOME/.local/bin/claude-faux"
+# Il garde son nom, dans un autre dossier : l'agent reconnaît un outil au nom de son programme.
+mkdir -p "$HOME/.faux" && mv "$HOME/.local/bin/claude" "$HOME/.faux/claude"
 {
   echo '#!/bin/bash'
   sed -n '/^status() {/,/^}/p' "$0"
@@ -80,7 +81,7 @@ if [ -n "$id" ]; then
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PWD" "$id" "$id" >> "$dir/$id.jsonl"
   status "$id" 84 1.27 | "$HOME/.local/bin/merja-agent" statusline >/dev/null 2>&1
 fi
-exec "$HOME/.local/bin/claude-faux" "$@"
+exec "$HOME/.faux/claude" "$@"
 FAUX
 } > "$HOME/.local/bin/claude"
 chmod +x "$HOME/.local/bin/claude"

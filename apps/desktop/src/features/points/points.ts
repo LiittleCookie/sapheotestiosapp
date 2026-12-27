@@ -1,3 +1,4 @@
+import { isVisitor } from "@/app/layout";
 import { useQuery } from "@tanstack/react-query";
 import type { ChatItem, Schemas, Session } from "@/lib/api";
 import { api, client, useLink } from "@/lib/server";
@@ -37,7 +38,7 @@ export const reread = (server: string) =>
   client.invalidateQueries({ queryKey: [server, "points"] });
 
 export const keepsPoints = (session: Session) =>
-  session.kind === "claude" || session.kind === "codex";
+  (session.kind === "claude" || session.kind === "codex") && !isVisitor(session);
 
 /** Comme l'agent : ni repères d'images, ni blancs en trop. */
 const said = (text: string) =>

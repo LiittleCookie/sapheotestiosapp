@@ -27,6 +27,9 @@ pub struct QueuedMessage {
     /// Images déposées par `POST /v1/sessions/{id}/images`, dans l'ordre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<String>,
+    /// Fichiers déposés par `POST /v1/sessions/{id}/files`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
     /// Reprend le travail arrêté par la limite du compte. Il n'y en a qu'une, en tête.
     #[serde(default)]
     pub resume: bool,
@@ -43,10 +46,12 @@ pub struct Queue {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct AddToQueue {
-    /// Peut être vide si une image est jointe.
+    /// Peut être vide si une image ou un fichier est joint.
     pub text: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
     /// Voir `QueuedMessage::resume`.
     #[serde(default)]
     pub resume: bool,

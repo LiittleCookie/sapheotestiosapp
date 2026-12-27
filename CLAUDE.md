@@ -39,11 +39,13 @@ une machine partagée. Les autres tests lisent un faux système par `MERJA_SYSTE
 - `crates/merja-agent` : `http/` routes, `tmux/` terminaux, `sessions.rs` cycle de vie, `git/`, `usage/`,
   `aiconfig/`, `tools.rs` et `accounts.rs`, `install.rs`, `service.rs`, `update.rs`. `chat/` : le mode
   chat, lu dans les journaux et les hooks de Claude Code, et dans le service de Codex ; `folder.rs` lit à
-  l'écran la demande d'approbation d'un dossier. `advice/` :
+  l'écran la demande d'approbation d'un dossier. Agent lancé hors de Merja : `present.rs` le reconnaît par ses processus,
+  `chat/outside.rs`, `reader.rs` et `dialog.rs` le suivent sans hook. `options.rs` : mode, modèle, effort. `advice/` :
   réglages coûteux. `library/` : skills lues dans des dépôts GitHub nus, `catalog.json` les conseille.
-  `assistants/` : outils des autres éditeurs, un `catalog.json` et un logo chacun, terminal seulement.
+  `assistants/` : outils des autres éditeurs, un `catalog.json` et un logo chacun, terminal seulement sauf Vibe et Gemini (chat).
   `legacy.rs` : reprise d'un agent installé sous l'ancien nom du projet, lu dans l'installation et jamais écrit dans le code.
   `handover.rs` et `usage/moves.rs` : conversation continuée sous un autre compte, usage réparti entre eux.
+  `usage/survey.rs` : limites Claude sans session. `files.rs` : fichiers joints. `labels.rs` : noms, notes, couleurs.
   `sockets.rs` : ports ouverts, lus dans `/proc` ; `ports.rs` : apps en développement. `security.rs` : protection du serveur, et `security/apply.sh` que l'utilisateur lance avec `sudo`. `github/` : pull requests par `gh`, dont le jeton n'est jamais lu (`gh.js` le remplace dans la démo : jamais le vrai dans un test). `upkeep.rs` : installation et mise à jour des outils, automatique ou non. `aiconfig/health.rs` : état MCP.
 - `crates/merja-client` : cœur de l'app sans Tauri. `core.rs` commandes, `ssh.rs`, `install.rs`,
   `link.rs` liaison, `forward.rs` app du serveur ouverte dans le navigateur du Mac, `terminal.rs` reprise, `offers/` offres de VPS (catalogue daté), `services/` état des fournisseurs (pages de statut), `web.rs` lecture de ces pages publiques,
@@ -83,6 +85,8 @@ compté sur 25 heures par mois. Une étiquette `v…` publie une version.
   compilation y échoue, pas ici. `src/names.test.ts` le vérifie.
 - Merja conseille un compte, l'utilisateur décide : jamais de bascule automatique.
 - Un outil en cours de mise à jour n'ouvre aucune session : passer par `upkeep::ready`.
+- Un ajout à `/v1` s'annonce par une entrée de `CAPABILITIES` (`app.rs`), décrite dans `docs/fr/piloter.md` et `docs/en/driving.md`.
+- Une version de l'agent n'est jamais remplacée sans accord.
 - Une route ajoutée à l'agent s'ouvre à l'interface dans `core.rs::open_to_interface` (un test le rappelle).
 - Contenu d'une skill : lu, jamais exécuté. Prix et stock d'une offre : lus et datés, jamais supposés.
 - iPhone : dans `Shared`, tout est `nonisolated` (l'app est isolée sur le fil principal, pas ses extensions). Une demande

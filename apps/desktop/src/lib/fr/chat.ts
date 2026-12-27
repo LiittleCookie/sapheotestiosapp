@@ -100,6 +100,11 @@ export const chat = {
     images: "Images à envoyer",
     image: (index: number) => `Image ${index}`,
     removeImage: (index: number) => `Retirer l’image ${index}`,
+    attachFile: "Joindre un fichier",
+    files: "Pièces jointes",
+    file: "Fichier",
+    sending: "Envoi en cours",
+    removeFile: (name: string) => `Retirer ${name}`,
   },
 
   queue: {
@@ -121,12 +126,17 @@ export const chat = {
     sendNow: "Envoyer maintenant",
     remove: "Retirer de la suite",
     images: (count: number) => plural(count, "image", "images"),
+    files: (count: number) => plural(count, "fichier", "fichiers"),
+    attachments: (count: number) => plural(count, "pièce jointe", "pièces jointes"),
     reached: "Limite du compte atteinte",
     comeBack: "Reprendre au retour du compte",
     comeBackAt: (at: string) => `Reprendre ${at}`,
   },
 
   request: {
+    elsewhere: "À régler dans le terminal",
+    elsewhereBody: "Merja ne sait pas répondre à cette demande d’ici.",
+    inTerminal: "Répondre dans le terminal",
     position: (at: number, total: number) => `${at} sur ${total}`,
     approve: {
       command: "Lancer cette commande ?",

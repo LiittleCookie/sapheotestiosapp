@@ -714,6 +714,7 @@ impl Conversation {
             at_ms: params.get("startedAtMs").and_then(Value::as_i64).unwrap_or_else(now_ms),
             agent_id: (thread_id != self.id).then(|| thread_id.to_owned()),
             content,
+            terminal: false,
         };
         self.pending.retain(|pending| pending.rpc != *rpc);
         let (rpc, thread_id, turn) = (rpc.clone(), thread_id.to_owned(), turn.to_owned());

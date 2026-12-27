@@ -4,8 +4,8 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use merja_protocol::ports::Port;
 use merja_protocol::projects::{
-    Branch, Changes, Commit, CommitChanges, CreateProject, Graph, Project, ProjectDetail,
-    RemovedCopy, Roots,
+    Branch, Changes, Commit, CommitChanges, CreateProject, Graph, Project, ProjectColor,
+    ProjectDetail, RemovedCopy, Roots, WorktreeLabel, Worktrees,
 };
 use merja_protocol::system::{Job, Topic};
 use serde::Deserialize;
@@ -142,6 +142,7 @@ pub async fn get(
     let mut detail = git::detail(&folder).await?;
     // Une copie n'est pas un projet de plus : son identifiant ne mènerait nulle part.
     detail.project.id = id;
+    app.paint([&mut detail.project]);
     Ok(axum::Json(detail))
 }
 
@@ -165,6 +166,42 @@ pub async fn remove_copy(
         tokio::spawn(async move { app.remove_copy(&project, FilePath::new(&query.path)).await });
     let kept = removing.await.map_err(|error| ApiError::internal("the copy was kept", error))??;
     Ok(axum::Json(RemovedCopy { kept_branch: kept }))
+}
+
+/// Tous les dossiers de travail du dépôt, même créés hors de Merja.
+#[utoipa::path(get, path = "/v1/projects/{id}/worktrees", params(("id" = String, Path)), responses((status = 200, body = Worktrees)), security(("token" = [])))]
+pub async fn worktrees(
+    State(app): Shared,
+    Path(id): Path<String>,
+) -> ApiResult<axum::Json<Worktrees>> {
+    let project = app.project_path(&id).await?;
+    crate::worktrees::list(&app, &project).await.map(axum::Json)
+}
+
+/// Donne un nom et une note à un dossier de travail. Les deux sont remplacés.
+#[utoipa::path(put, path = "/v1/projects/{id}/worktrees/label", params(("id" = String, Path), CopyQuery), request_body = WorktreeLabel, responses((status = 204)), security(("token" = [])))]
+pub async fn label(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Query(query): Query<CopyQuery>,
+    Json(label): Json<WorktreeLabel>,
+) -> ApiResult<StatusCode> {
+    let project = app.project_path(&id).await?;
+    crate::worktrees::label(&app, &project, FilePath::new(&query.path), label).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Couleur d'un projet, la même sur tous les appareils. `null` l'efface.
+#[utoipa::path(put, path = "/v1/projects/{id}/color", params(("id" = String, Path)), request_body = ProjectColor, responses((status = 204)), security(("token" = [])))]
+pub async fn color(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Json(wanted): Json<ProjectColor>,
+) -> ApiResult<StatusCode> {
+    let project = app.project_path(&id).await?;
+    app.labels.set_color(&project, wanted.color.as_deref())?;
+    app.events.changed(Topic::Projects, None);
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Fichiers pas encore enregistrés et leur contenu, pour les relire.

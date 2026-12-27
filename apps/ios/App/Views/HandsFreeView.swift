@@ -14,7 +14,7 @@ struct HandsFreeView: View {
 
   private var talk: Talk { hands.talk }
   private var session: Session? { store.session(hands.session) }
-  private var tool: String { session?.kind.toolName ?? "L’agent" }
+  private var tool: String { session?.toolName ?? "L’agent" }
   private var ask: Ask? {
     guard case .screen(let request) = talk.phase, let session else { return nil }
     return Ask(session: session, request: request)

@@ -9,7 +9,7 @@ use merja_protocol::chat::{
 use merja_protocol::live::{
     Live, LiveAsk, LiveAskContent, LiveLine, LiveMood, LiveStep, LiveTasks,
 };
-use merja_protocol::sessions::{Session, SessionState};
+use merja_protocol::sessions::{Session, SessionKind, SessionState};
 
 use crate::app::App;
 use crate::chat::Position;
@@ -204,12 +204,19 @@ fn assemble(
             .rsplit('/')
             .find(|part| !part.is_empty());
         let running = session.agents.iter().filter(|agent| agent.state == ToolState::Running);
+        // Lancé à la main dans un terminal, un agent se montre comme les autres.
+        let (kind, assistant) = match session.agent.as_ref().map(|agent| agent.tool.as_str()) {
+            Some("claude") => (SessionKind::Claude, None),
+            Some("codex") => (SessionKind::Codex, None),
+            Some(tool) => (SessionKind::Assistant, Some(tool.to_owned())),
+            None => (session.kind, session.assistant.clone()),
+        };
         lines.push(LiveLine {
             session: session.id.clone(),
             name: cut(session.title.as_deref().unwrap_or(&session.name), NAME_LIMIT).0,
             folder: folder.map(|folder| cut(folder, NAME_LIMIT).0),
-            kind: session.kind,
-            assistant: session.assistant.clone(),
+            kind,
+            assistant,
             mood,
             since_ms: memo.since_ms,
             step: memo.step.as_ref().filter(|_| active).map(|(_, step)| step.clone()),
@@ -267,7 +274,7 @@ fn ask(session: &Session, request: &ChatRequest) -> LiveAsk {
                     .and_then(first_line)
                     .map(|line| cut(line, STEP_LIMIT).0),
                 // Sans objet affichable, rien ne dit ce qui serait accepté.
-                partial: subject.as_ref().is_none_or(|(_, cut)| *cut),
+                partial: request.terminal || subject.as_ref().is_none_or(|(_, cut)| *cut),
                 subject: subject.map(|(text, _)| text),
                 added: sum(|file| file.added),
                 removed: sum(|file| file.removed),
@@ -284,7 +291,8 @@ fn ask(session: &Session, request: &ChatRequest) -> LiveAsk {
             LiveAskContent::Question {
                 id: first.map(|one| one.id.clone()).unwrap_or_default(),
                 text,
-                partial: long
+                partial: request.terminal
+                    || long
                     || !simple
                     || questions.len() != 1
                     || options.is_empty()
@@ -316,7 +324,7 @@ mod tests {
     use super::*;
     use merja_protocol::chat::{ChatItem, ChatState, ChatTask, ChatTool, ToolAction};
     use merja_protocol::chat::{ChatQuestion, QuestionOption};
-    use merja_protocol::sessions::SessionKind;
+    use merja_protocol::sessions::{ChatAccess, LiveAgent};
 
     fn session(id: &str, working: bool, waiting: bool) -> Session {
         Session {
@@ -324,6 +332,13 @@ mod tests {
             name: "Claude Code".into(),
             kind: SessionKind::Claude,
             assistant: None,
+            agent: None,
+            tool_left: false,
+            permission_mode: None,
+            model: None,
+            effort: None,
+            waiting_kind: None,
+            waiting_since_ms: None,
             state: SessionState::Running,
             cwd: "/home/x/worktrees/boutique-tarifs".into(),
             project_path: Some("/home/x/projets/boutique".into()),
@@ -401,6 +416,20 @@ mod tests {
         assert_eq!(live.lines[0].since_ms, 70_000);
         let later = 70_000 + DONE_SHOWN_MS + 1;
         assert!(read(&[session("a", false, false)], &mut memos, later).lines.is_empty());
+
+        // Lancé à la main dans un terminal, Vibe se montre comme Vibe.
+        let mut shell = session("c", true, false);
+        shell.kind = SessionKind::Shell;
+        shell.agent = Some(LiveAgent {
+            tool: "vibe".into(),
+            name: "Mistral Vibe".into(),
+            account_id: None,
+            config_dir: None,
+            conversation_id: None,
+            chat: ChatAccess::Available,
+        });
+        let line = read(&[shell], &mut HashMap::new(), 1_000).lines.remove(0);
+        assert_eq!((line.kind, line.assistant.as_deref()), (SessionKind::Assistant, Some("vibe")));
     }
 
     #[test]
@@ -437,7 +466,8 @@ mod tests {
     }
 
     fn asked(content: RequestContent) -> LiveAskContent {
-        let request = ChatRequest { id: "r".into(), at_ms: 0, agent_id: None, content };
+        let request =
+            ChatRequest { id: "r".into(), at_ms: 0, agent_id: None, content, terminal: false };
         ask(&session("a", true, true), &request).content
     }
 
@@ -476,5 +506,11 @@ mod tests {
         assert!(!partial(&question("Bleu", false)));
         assert!(partial(&question("Bleu", true)));
         assert!(partial(&question(&"b".repeat(OPTION_LIMIT + 1), false)));
+        // Une demande qui ne se règle qu'au terminal n'a pas de bouton hors de l'app.
+        let tool = Box::new(tool(Some("npm test"), Vec::new()));
+        let content = RequestContent::Approval { tool, reason: None, choices: Vec::new() };
+        let request =
+            ChatRequest { id: "r".into(), at_ms: 0, agent_id: None, content, terminal: true };
+        assert!(partial(&ask(&session("a", true, true), &request).content));
     }
 }

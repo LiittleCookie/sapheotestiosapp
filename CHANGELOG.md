@@ -1,6 +1,41 @@
 # Changelog
 
-## Unreleased
+## 0.6.0, 27/12/2026
+
+### Ajouté / Added
+
+- Agent : ouvrir une session avec sa première demande, son mode d'autorisation, son modèle et son effort, pour Claude Code, Codex,
+  Gemini et Mistral Vibe. La demande n'apparaît ni dans les journaux ni dans la liste des processus.
+  / Agent: open a session with its first request, permission mode, model and effort, for Claude Code, Codex, Gemini and Mistral
+  Vibe. The request appears neither in the logs nor in the process list.
+- Agent, Mac et iPhone : un agent lancé à la main ou par un autre programme est reconnu dans son terminal, avec son compte, son état
+  et sa conversation. Lisez-la, écrivez, interrompez et répondez comme dans une session ouverte par Merja.
+  / Agent, Mac and iPhone: an agent started by hand or by another program is recognized in its terminal, with its account, state
+  and conversation. Read it, write, interrupt and answer as in a session opened by Merja.
+- Mode chat pour Mistral Vibe et Gemini. Gemini reste à prouver avec un vrai compte.
+  / Chat mode for Mistral Vibe and Gemini. Gemini is not yet proven with a real account.
+- Agent : lire l'écran d'un terminal, y écrire du texte et des touches, et fixer sa taille minimale, sans WebSocket.
+  / Agent: read a terminal's screen, type text and keys into it, and set its minimum size, without a WebSocket.
+- Agent : une session dit ce qu'elle attend (question, autorisation, démarrage) et depuis quand, si son outil est quitté, et les
+  événements portent la session modifiée.
+  / Agent: a session says what it is waiting for (question, permission, startup) and since when, whether its tool has exited, and
+  events carry the changed session.
+- Agent : tous les worktrees Git d'un projet, avec pull request, dernière activité et sessions ; un nom et une note pour chacun, une
+  couleur par projet.
+  / Agent: every Git worktree of a project, with pull request, last activity and sessions; a name and a note for each, a color
+  per project.
+- Mac et iPhone : les limites de chaque compte Claude se lisent sans session ouverte. À l'ouverture d'une session ou au changement
+  de compte, la liste montre ce qu'il reste à chacun, et conseille celui dont le reste serait perdu bientôt.
+  / Mac and iPhone: the limits of each Claude account are read without an open session. When opening a session or changing
+  account, the list shows what each one has left, and suggests the one whose remainder would soon be lost.
+- iPhone : ajouter un compte détecté, renommer un compte, l'oublier. Sur le Mac, renommer un compte.
+  / iPhone: add a detected account, rename an account, forget it. On the Mac, rename an account.
+- Joindre tout type de fichier à un message, jusqu'à 100 Mo.
+  / Attach any type of file to a message, up to 100 MB.
+- Mac : revenir à la version précédente de l'agent.
+  / Mac: go back to the previous version of the agent.
+- Documentation : [piloter l'agent depuis un autre programme](docs/fr/piloter.md).
+  / Documentation: [drive the agent from another program](docs/en/driving.md).
 
 ### Changé / Changed
 
@@ -14,8 +49,28 @@
   protection files keep their former name.
 - Mac : les serveurs, les réglages et les secrets de l'app précédente sont repris à la première ouverture. À prouver sur un vrai Mac.
   / Mac: the servers, settings and secrets of the former app are taken over at the first launch. Still to be proven on a real Mac.
-- Nouveau logo, deux gouttes qui fusionnent : icônes du Mac, de l'iPhone et de l'Apple Watch, et barre de menus.
-  / New logo, two merging drops: icons on Mac, iPhone and Apple Watch, and in the menu bar.
+- Mac : les projets où une session est ouverte ou une app tourne sont en haut de la barre latérale. Les autres se rangent derrière
+  un bouton.
+  / Mac: projects with an open session or a running app are at the top of the sidebar. The others are kept behind a button.
+- Une copie créée depuis l'app part de la branche principale du dépôt distant, relue juste avant, et refuse un nom déjà pris.
+  Si ce dépôt ne répond pas, l'app propose la branche locale.
+  / A copy created from the app starts from the main branch of the remote repository, fetched just before, and refuses a name
+  already in use. If that repository does not answer, the app offers the local branch.
+- Une copie où un programme travaille ne peut plus être supprimée, même s'il a été lancé hors de Merja.
+  / A copy where a program is working can no longer be removed, even if it was started outside Merja.
+- L'agent installé sur un serveur n'est plus jamais remplacé sans accord, installation comprise.
+  / The agent installed on a server is never replaced without consent anymore, setup included.
+- Nouveau logo, deux gouttes qui fusionnent : icônes du Mac, de l'iPhone et de l'Apple Watch, et barre de menus. Aux petites
+  tailles, les gouttes s'écartent pour rester distinctes.
+  / New logo, two merging drops: icons on Mac, iPhone and Apple Watch, and in the menu bar. At small sizes, the drops move apart
+  so both stay visible.
+
+### Corrigé / Fixed
+
+- Un téléphone qui ouvrait une session la rétrécissait pour tout le monde : la taille d'avant revient quand il part.
+  / A phone opening a session shrank it for everyone: the earlier size comes back when it leaves.
+- La question d'approbation d'un dossier des versions récentes de Claude Code est reconnue.
+  / The folder approval question of recent Claude Code versions is recognized.
 
 ### Rupture / Breaking
 

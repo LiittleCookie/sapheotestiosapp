@@ -1042,6 +1042,12 @@ button.step {
   overflow: auto;
 }
 
+/* Une commande à accorder se lit sans défiler de côté. */
+.asked pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .asked[data-preview] {
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   gap: 14px;
@@ -1231,4 +1237,61 @@ button.step {
   .asked[data-preview] {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Un fichier : son nom, sa taille, ce qui lui arrive. */
+.tray li.file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  max-width: 220px;
+  height: auto;
+  min-height: 46px;
+  padding: 6px 36px 6px 12px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.tray li.file > span {
+  display: grid;
+  min-width: 0;
+}
+
+.tray li.file strong {
+  overflow: hidden;
+  font-weight: 500;
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tray li.file small {
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
+
+.tray li.file[data-failed] small {
+  color: var(--danger);
+}
+
+.tray li.file button {
+  top: calc(50% - 11px);
+  right: 8px;
+}
+
+.files {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.files li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-s);
 }

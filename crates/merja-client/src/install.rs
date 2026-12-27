@@ -36,6 +36,25 @@ pub struct Plan {
     pub size: u64,
     /// Points à signaler avant de commencer. Aucun n'empêche l'installation.
     pub notes: Vec<&'static str>,
+    /// Une autre version de l'agent est en place : `install_run` demandera `replace`.
+    pub replaces: Option<Replaces>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Replaces {
+    /// `null` : l'agent en place ne sait plus dire sa version.
+    pub installed: Option<String>,
+    pub proposed: String,
+}
+
+/// Compare l'agent en place à la version proposée. À n'appeler que s'il y en a un.
+pub async fn replaces(ssh: &Ssh, proposed: &str) -> Outcome<Option<Replaces>> {
+    let output = ssh.run(&on_agent("self-check"), &[], COMMAND_LIMIT).await?;
+    let installed = serde_json::from_slice::<serde_json::Value>(&output.stdout)
+        .ok()
+        .and_then(|check| check["version"].as_str().map(str::to_owned));
+    Ok((installed.as_deref() != Some(proposed))
+        .then(|| Replaces { installed, proposed: proposed.to_owned() }))
 }
 
 /// Compte rendu de `merja-agent install`.
@@ -127,6 +146,7 @@ pub fn plan(facts: &Facts, device: &str, size: u64) -> Plan {
         ],
         size,
         notes,
+        replaces: None,
     }
 }
 
@@ -142,8 +162,15 @@ pub async fn send(ssh: &Ssh, binary: &[u8]) -> Outcome<()> {
     }
 }
 
-pub async fn install(ssh: &Ssh, device: &str) -> Outcome<Installed> {
-    let output = ssh.run(&install_command(device), &[], COMMAND_LIMIT).await?;
+pub async fn install(ssh: &Ssh, device: &str, replace: bool) -> Outcome<Installed> {
+    let flag = if replace { " --replace" } else { "" };
+    let command = format!("{}{flag}", install_command(device));
+    let output = ssh.run(&command, &[], COMMAND_LIMIT).await?;
+    if !output.success
+        && let Some(refusal) = refusal(&output.stdout)
+    {
+        return Err(refusal);
+    }
     let text = checked(output, "install_failed")?;
     serde_json::from_str(&text).map_err(|error| Failure::with("install_failed", error))
 }
@@ -151,6 +178,16 @@ pub async fn install(ssh: &Ssh, device: &str) -> Outcome<Installed> {
 pub async fn clean(ssh: &Ssh) -> Outcome<()> {
     checked(ssh.run(&format!("rm -r {INCOMING}"), &[], COMMAND_LIMIT).await?, "clean_failed")
         .map(drop)
+}
+
+/// L'installateur a refusé de remplacer une autre version : les deux sont données en détail.
+fn refusal(stdout: &[u8]) -> Option<Failure> {
+    let said: serde_json::Value = serde_json::from_slice(stdout).ok()?;
+    (said["code"] == "agent_version_differs").then(|| {
+        let installed = said["installed"].as_str().unwrap_or("?");
+        let proposed = said["proposed"].as_str().unwrap_or("?");
+        Failure::with("agent_version_differs", format!("{installed} → {proposed}"))
+    })
 }
 
 /// Défait une première installation qui a échoué. La clé dédiée reste, pour pouvoir réessayer.
@@ -161,19 +198,25 @@ pub async fn undo(ssh: &Ssh) -> Outcome<()> {
 
 /// Un agent jamais mis à jour depuis le changement de nom n'a que l'ancien. Il se reconnaît à ses
 /// dossiers : aucun autre programme ne doit recevoir cette commande.
-const UNINSTALL: &str = r#"
-[ -x "$HOME/.local/bin/merja-agent" ] && exec "$HOME/.local/bin/merja-agent" uninstall --force
+const RUN_AGENT: &str = r#"
+[ -x "$HOME/.local/bin/merja-agent" ] && exec "$HOME/.local/bin/merja-agent" "$@"
 for agent in "$HOME"/.local/bin/*-agent; do
   name=${agent##*/}; name=${name%-agent}
   [ -x "$agent" ] && [ -d "$HOME/.local/share/$name/versions" ] && [ -f "$HOME/.config/$name/devices.json" ] &&
-    exec "$agent" uninstall --force
+    exec "$agent" "$@"
 done
 echo "no agent here" >&2; exit 127
 "#;
 
+/// Lance une commande de l'agent en place, quel que soit son nom.
+fn on_agent(arguments: &str) -> String {
+    format!("set -- {arguments}\n{RUN_AGENT}")
+}
+
 /// Retire l'agent et la clé dédiée. Les projets et les CLI restent.
 pub async fn uninstall(ssh: &Ssh) -> Outcome<()> {
-    checked(ssh.run(UNINSTALL, &[], COMMAND_LIMIT).await?, "uninstall_failed").map(drop)
+    checked(ssh.run(&on_agent("uninstall --force"), &[], COMMAND_LIMIT).await?, "uninstall_failed")
+        .map(drop)
 }
 
 const AUTHORIZE: &str = "set -e; umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys; \

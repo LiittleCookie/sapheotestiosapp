@@ -283,7 +283,8 @@
       "scope": null
      }
     ]
-   }
+   },
+   "terminal": false
   }
  ],
  "agents": [

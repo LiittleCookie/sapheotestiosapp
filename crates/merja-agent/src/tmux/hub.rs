@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin};
@@ -85,14 +86,88 @@ pub struct Hub {
     changed: watch::Sender<()>,
     commands: mpsc::Sender<Command>,
     viewers: AtomicU32,
+    sizes: Mutex<Sizes>,
 }
 
+/// Tailles demandées par les clients d'un terminal.
+#[derive(Debug, Default)]
+struct Sizes {
+    /// Aucun client ne descend en dessous.
+    min: (u16, u16),
+    /// Taille d'avant le premier client, à retrouver quand le dernier s'en va.
+    base: (u16, u16),
+    /// Clients présents, le dernier à s'être exprimé à la fin : c'est lui qui décide.
+    wishes: Vec<(u64, (u16, u16))>,
+    next: u64,
+}
+
+impl Sizes {
+    fn wanted(&self, size: (u16, u16)) -> (u16, u16) {
+        (size.0.max(self.min.0).clamp(2, 1000), size.1.max(self.min.1).clamp(1, 500))
+    }
+
+    fn wish(&mut self, viewer: u64, size: (u16, u16)) -> (u16, u16) {
+        self.wishes.retain(|(id, _)| *id != viewer);
+        self.wishes.push((viewer, size));
+        self.wanted(size)
+    }
+
+    /// Un client s'en va. `Some` : la taille que celui d'avant avait choisie.
+    fn leave(&mut self, viewer: u64) -> Option<(u16, u16)> {
+        let decided = self.wishes.last().is_some_and(|(id, _)| *id == viewer);
+        self.wishes.retain(|(id, _)| *id != viewer);
+        self.wishes.last().filter(|_| decided).map(|(_, size)| self.wanted(*size))
+    }
+
+    /// Taille à retrouver une fois seul : jamais pour rétrécir, seulement pour défaire ce qu'un petit
+    /// écran a réduit.
+    fn home(&self, now: (u16, u16)) -> Option<(u16, u16)> {
+        let base = self.wanted(self.base);
+        let reduced = now.0 < base.0 || now.1 < base.1;
+        (self.wishes.is_empty() && reduced).then_some(base)
+    }
+}
+
+/// Une coupure de réseau ne doit pas faire redessiner le terminal deux fois.
+const COMING_BACK: Duration = Duration::from_secs(10);
+
 /// Présence d'un client. Elle prend fin quand la valeur est détruite.
-pub struct Viewer(Arc<Hub>);
+pub struct Viewer(Arc<Hub>, u64);
+
+impl Viewer {
+    /// Ce client affiche le terminal à cette taille.
+    pub async fn resize(&self, cols: u16, rows: u16) -> Result<(), Gone> {
+        let (cols, rows) = {
+            let now = self.0.size();
+            let mut sizes = self.0.sizes();
+            // Le premier arrivé note ce que le terminal mesurait sans personne, sauf si le précédent
+            // vient de partir en le laissant réduit.
+            if sizes.wishes.is_empty() && sizes.home(now).is_none() {
+                sizes.base = now;
+            }
+            sizes.wish(self.1, (cols, rows))
+        };
+        self.0.resize(cols, rows).await
+    }
+}
 
 impl Drop for Viewer {
     fn drop(&mut self) {
         self.0.viewers.fetch_sub(1, Ordering::Relaxed);
+        let back = self.0.sizes().leave(self.1);
+        let hub = Arc::downgrade(&self.0);
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
+        runtime.spawn(async move {
+            if back.is_none() {
+                tokio::time::sleep(COMING_BACK).await;
+            }
+            let Some(hub) = hub.upgrade() else { return };
+            let now = hub.size();
+            let back = back.or_else(|| hub.sizes().home(now));
+            if let Some((cols, rows)) = back.filter(|back| *back != now) {
+                let _ = hub.resize(cols, rows).await;
+            }
+        });
     }
 }
 
@@ -101,6 +176,8 @@ pub struct Start {
     pub epoch: String,
     pub cols: u16,
     pub rows: u16,
+    pub min: (u16, u16),
+    pub base: (u16, u16),
     /// Suivi conservé par une exécution précédente de l'agent.
     pub tracked: Tracked,
 }
@@ -128,6 +205,7 @@ impl Hub {
             changed: watch::Sender::new(()),
             commands,
             viewers: AtomicU32::new(0),
+            sizes: Mutex::new(Sizes { min: start.min, base: start.base, ..Sizes::default() }),
         });
         let actor = Actor {
             tmux,
@@ -149,7 +227,32 @@ impl Hub {
 
     pub fn view(self: &Arc<Self>) -> Viewer {
         self.viewers.fetch_add(1, Ordering::Relaxed);
-        Viewer(Arc::clone(self))
+        let mut sizes = self.sizes();
+        sizes.next += 1;
+        Viewer(Arc::clone(self), sizes.next)
+    }
+
+    fn sizes(&self) -> MutexGuard<'_, Sizes> {
+        self.sizes.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Taille retrouvée quand plus aucun client ne regarde.
+    pub fn base(&self) -> (u16, u16) {
+        self.sizes().base
+    }
+
+    /// Change la taille minimale, et agrandit aussitôt un terminal plus petit.
+    pub async fn set_min(&self, min: (u16, u16)) {
+        let now = self.size();
+        let wanted = {
+            let mut sizes = self.sizes();
+            sizes.min = min;
+            let last = sizes.wishes.last().map_or(now, |(_, size)| *size);
+            sizes.wanted(last)
+        };
+        if wanted != now {
+            let _ = self.resize(wanted.0, wanted.1).await;
+        }
     }
 
     pub fn viewers(&self) -> u32 {
@@ -203,8 +306,7 @@ impl Hub {
         self.send(Command::Input(data)).await
     }
 
-    pub async fn resize(&self, cols: u16, rows: u16) -> Result<(), Gone> {
-        let (cols, rows) = (cols.clamp(2, 1000), rows.clamp(1, 500));
+    async fn resize(&self, cols: u16, rows: u16) -> Result<(), Gone> {
         self.send(Command::Resize { cols, rows }).await
     }
 

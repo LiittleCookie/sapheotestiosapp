@@ -40,7 +40,8 @@ nonisolated enum Notice {
   }
 
   static func category(_ ask: LiveAsk) -> Category {
-    if ask.content.isPartial || (ask.content.isApproval && Choice.asksFace) { return .open }
+    // Sans réponse à choisir, la demande se règle au terminal : aucun bouton.
+    if ask.content.isPartial || ask.content.hasNothingToPick || (ask.content.isApproval && Choice.asksFace) { return .open }
     return switch ask.content {
     case .approval: .approval
     case .plan: .plan

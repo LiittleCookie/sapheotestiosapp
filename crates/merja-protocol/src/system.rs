@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::sessions::Session;
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct Health {
     pub version: String,
@@ -167,6 +169,23 @@ pub struct UpdateStatus {
     pub updated_at_ms: Option<i64>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct AgentBuild {
+    pub version: String,
+    /// Empreinte courte du binaire.
+    pub build_id: String,
+}
+
+/// Versions de l'agent sur ce serveur.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct AgentVersions {
+    pub current: AgentBuild,
+    /// Mise en service de la version actuelle. `null` si elle n'a pas été notée.
+    pub installed_at_ms: Option<i64>,
+    /// Version à laquelle `POST /v1/agent/rollback` reviendrait. `null` : aucune n'est utilisable.
+    pub previous: Option<AgentBuild>,
+}
+
 /// Sujet dont l'état a changé : le client recharge la ressource correspondante.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -194,6 +213,13 @@ pub enum Event {
     Changed {
         topic: Topic,
         id: Option<String>,
+        /// Pour le sujet `sessions`, la session telle qu'elle est maintenant (capacité
+        /// `events.session`). Absente pour les autres sujets, et quand elle vient d'être fermée.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        session: Option<Box<Session>>,
+        /// Cette session n'existe plus.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        gone: bool,
     },
     Job {
         job: Job,

@@ -54,6 +54,7 @@ struct SettingsView: View {
           Section {
             NavigationLink("État du serveur") { ServerView() }
             NavigationLink("Outils IA") { ToolsView() }
+            if store.can("accounts") { NavigationLink("Comptes") { AccountsView() } }
             NavigationLink("Dictée") { VoiceView() }
             if store.can("prompts") { NavigationLink("Demandes enregistrées") { PromptSettingsView() } }
             NavigationLink("Appareils autorisés") { DevicesView() }

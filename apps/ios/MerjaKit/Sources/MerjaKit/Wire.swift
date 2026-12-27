@@ -92,8 +92,18 @@ public struct MerjaAPI: Sendable {
   public func create(_ session: CreateSession) async throws -> Session {
     try Self.decode(from: await call("POST", "/v1/sessions", session, timeout: 30))
   }
-  public func rename(_ id: String, to name: String) async throws -> Session {
-    try Self.decode(from: await call("PATCH", "/v1/sessions/\(id)", RenameSession(name: name)))
+  /// `nil` rend à la session son titre automatique (capacité `sessions.title`).
+  public func rename(_ id: String, to name: String?) async throws -> Session {
+    try Self.decode(from: await call("PATCH", "/v1/sessions/\(id)", Renaming(name: name)))
+  }
+  /// `RenameSession` omettrait un nom absent, que l'agent refuse : ici `null` s'écrit.
+  private struct Renaming: Encodable, Sendable {
+    var name: String?
+    enum Key: String, CodingKey { case name }
+    func encode(to encoder: any Encoder) throws {
+      var box = encoder.container(keyedBy: Key.self)
+      if let name { try box.encode(name, forKey: .name) } else { try box.encodeNil(forKey: .name) }
+    }
   }
   public func close(_ id: String) async throws { _ = try await call("DELETE", "/v1/sessions/\(id)") }
   public func reopen(_ id: String) async throws -> Session {
@@ -120,8 +130,12 @@ public struct MerjaAPI: Sendable {
     try await get("/v1/sessions/\(id)/chat/agents/\(Self.segment(agent))")
   }
   public func commands(_ id: String) async throws -> [ChatCommand] { try await get("/v1/sessions/\(id)/chat/commands") }
-  public func say(_ id: String, _ text: String, images: [String] = []) async throws {
-    _ = try await call("POST", "/v1/sessions/\(id)/chat/messages", SendMessage(images: images, text: text), timeout: 30)
+  public func say(_ id: String, _ text: String, images: [String] = [], files: [String] = []) async throws {
+    _ = try await call("POST", "/v1/sessions/\(id)/chat/messages", SendMessage(files: files, images: images, text: text), timeout: 30)
+  }
+  /// Dépose un fichier pour le prochain message (capacité `sessions.files`) : ses octets bruts, son nom à part.
+  public func add(file: Data, named name: String, to id: String) async throws -> SavedFile {
+    try Self.decode(from: await wire.send(WireRequest("POST", "/v1/sessions/\(id)/files", query: ["name": name], body: file, type: "application/octet-stream", timeout: 600)))
   }
   /// Demandes à la suite. Un agent plus ancien répond `route_not_found`.
   public func queue(_ id: String) async throws -> Queue { try await get("/v1/sessions/\(id)/queue") }
@@ -241,6 +255,14 @@ public struct MerjaAPI: Sendable {
 
   public func usage(days: Int = 30) async throws -> Usage { try await get("/v1/usage", ["days": String(days)]) }
   public func accounts() async throws -> Accounts { try await get("/v1/accounts") }
+  public func add(account: AddAccount) async throws { _ = try await call("POST", "/v1/accounts", account, timeout: 30) }
+  public func rename(account id: String, to label: String) async throws {
+    _ = try await call("PATCH", "/v1/accounts/\(Self.segment(id))", RenameAccount(label: label))
+  }
+  /// Le dossier du compte et sa connexion restent sur le serveur.
+  public func forget(account id: String) async throws { _ = try await call("DELETE", "/v1/accounts/\(Self.segment(id))") }
+  /// Demande à chaque compte Claude ses limites : la réponse part aussitôt, un événement annonce les chiffres.
+  public func askLimits() async throws { _ = try await call("POST", "/v1/usage/limits") }
   public func tools() async throws -> [Tool] { try await get("/v1/tools") }
   public func assistants() async throws -> [Assistant] { try await get("/v1/assistants") }
   public func update(tool: ToolId) async throws -> Job {

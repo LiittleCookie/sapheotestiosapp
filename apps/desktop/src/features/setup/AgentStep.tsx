@@ -21,7 +21,15 @@ export function AgentStep({ server, onNext }: { server: Server; onNext: () => Pr
   const install = useMutation<string[], Failure>({
     mutationFn: () => {
       clear();
-      return call<string[]>("install_run", { server: server.id });
+      // Le clic sur « Remplacer » est l'accord : rien n'est remplacé autrement.
+      return call<string[]>("install_run", {
+        server: server.id,
+        ...(plan.data?.replaces && { replace: true }),
+      });
+    },
+    // Une autre version est apparue entre-temps : le plan le dira.
+    onError: (failure) => {
+      if (failure.code === "agent_version_differs") void plan.refetch();
     },
   });
 
@@ -44,15 +52,17 @@ export function AgentStep({ server, onNext }: { server: Server; onNext: () => Pr
     );
   }
 
-  const { steps, notes, size } = plan.data;
+  const { steps, notes, size, replaces } = plan.data;
   const check = states(STEPS, progress, install.isPending, install.isError);
   const typed = steps.flatMap((step) => step.commands).join("\n\n");
   const then = steps.flatMap((step) => step.details).join("\n");
   // Déjà signalé avant de commencer : inutile de le répéter après.
   const warnings = (install.data ?? []).filter((note) => note !== "no_systemd");
+  // L'avis sur l'autre version dit déjà qu'un agent est là.
+  const before = notes.filter((note) => !(replaces && note === "already_installed"));
   return (
     <Step title={install.isSuccess ? text.done : text.title} intro={text.intro}>
-      {[...(install.isSuccess ? [] : notes), ...warnings].map((id) => {
+      {[...(install.isSuccess ? [] : before), ...warnings].map((id) => {
         const note = text.notes[id];
         return (
           note && (
@@ -62,6 +72,11 @@ export function AgentStep({ server, onNext }: { server: Server; onNext: () => Pr
           )
         );
       })}
+      {replaces && !install.isSuccess && (
+        <Notice tone="warn" title={text.replaceTitle}>
+          {text.replaceBody(replaces.installed, replaces.proposed)}
+        </Notice>
+      )}
       {install.isSuccess && <NeedsNotice server={server.id} />}
       <Checks
         items={STEPS.map((id) => ({
@@ -97,7 +112,11 @@ export function AgentStep({ server, onNext }: { server: Server; onNext: () => Pr
             busy={install.isPending}
             onClick={() => install.mutate()}
           >
-            {install.isError ? text.again : text.submit}
+            {replaces
+              ? text.replace(replaces.proposed)
+              : install.isError
+                ? text.again
+                : text.submit}
           </Button>
         )}
       </div>

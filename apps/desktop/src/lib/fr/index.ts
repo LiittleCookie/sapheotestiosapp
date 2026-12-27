@@ -238,6 +238,18 @@ const failures: Record<string, { what: string; fix: string }> = {
     what: "Une question attend votre réponse",
     fix: "Répondez-y avant d’envoyer un nouveau message.",
   },
+  terminal_only: {
+    what: "Cette demande se règle dans le terminal",
+    fix: "Ouvrez le terminal de la session.",
+  },
+  conversation_ambiguous: {
+    what: "Plusieurs conversations peuvent être celle de ce terminal",
+    fix: "Merja ne devine pas. Continuez dans le terminal.",
+  },
+  message_left: {
+    what: "Une demande est apparue pendant la saisie",
+    fix: "Votre message est resté dans le terminal, sans être envoyé. Ouvrez le terminal pour l’envoyer ou l’effacer.",
+  },
   route_not_found: {
     what: "L’agent de ce serveur ne sait pas encore faire cela",
     fix: "Mettez-le à jour dans les réglages, puis réessayez.",
@@ -285,6 +297,42 @@ const failures: Record<string, { what: string; fix: string }> = {
   copy_has_commits: {
     what: "Cette copie contient des commits qui ne sont sur aucune branche",
     fix: "Créez une branche à cet endroit, puis réessayez.",
+  },
+  copy_has_processes: {
+    what: "Des programmes tournent encore dans cette copie",
+    fix: "Arrêtez-les, puis réessayez.",
+  },
+  branch_exists: {
+    what: "Une branche porte déjà ce nom",
+    fix: "Choisissez un autre nom pour la copie.",
+  },
+  folder_exists: {
+    what: "Un dossier porte déjà ce nom",
+    fix: "Choisissez un autre nom pour la copie.",
+  },
+  base_not_found: {
+    what: "La branche de départ est introuvable",
+    fix: "Vérifiez son nom ou choisissez-en une autre.",
+  },
+  invalid_base: {
+    what: "Ce nom de branche de départ ne convient pas",
+    fix: "Indiquez une branche, par exemple main ou origin/main.",
+  },
+  fetch_failed: {
+    what: "Le dépôt distant n’a pas pu être lu",
+    fix: "Rien n’a été créé. Vérifiez la connexion et vos identifiants Git sur le serveur.",
+  },
+  invalid_color: {
+    what: "Cette couleur ne convient pas",
+    fix: "Elle s’écrit #rrggbb.",
+  },
+  invalid_label: {
+    what: "Ce nom ou cette note est trop long",
+    fix: "80 caractères au plus pour le nom, 2 000 pour la note.",
+  },
+  labels_unreadable: {
+    what: "Les noms et les couleurs ne peuvent pas être enregistrés",
+    fix: "Le fichier projects.json du serveur est illisible. Réparez-le, puis réessayez.",
   },
   changes_moved: {
     what: "Les fichiers ont changé depuis votre lecture",
@@ -586,6 +634,38 @@ const failures: Record<string, { what: string; fix: string }> = {
     what: "La mise à jour n’a pas pu être installée",
     fix: "Votre version actuelle reste en place. Réessayez plus tard.",
   },
+  agent_version_differs: {
+    what: "Une autre version de l’agent est installée sur ce serveur",
+    fix: "Elle n’a pas été touchée. Confirmez le remplacement pour la changer.",
+  },
+  agent_newer: {
+    what: "L’agent de ce serveur est plus récent que cette app",
+    fix: "Mettez Merja à jour sur ce Mac.",
+  },
+  no_previous_version: {
+    what: "Il n’y a pas de version précédente à laquelle revenir",
+    fix: "La version en service reste en place.",
+  },
+  file_too_large: {
+    what: "Ce fichier dépasse 100 Mo",
+    fix: "Joignez un fichier plus petit.",
+  },
+  session_files_full: {
+    what: "Cette session a atteint la limite de fichiers joints",
+    fix: "Ouvrez une nouvelle session pour en envoyer d’autres.",
+  },
+  too_many_files: {
+    what: "Trop de fichiers pour un message",
+    fix: "Joignez-en dix au plus.",
+  },
+  file_not_found: {
+    what: "Ce fichier n’est plus sur le serveur",
+    fix: "Joignez-le de nouveau.",
+  },
+  upload_interrupted: {
+    what: "Le fichier n’est pas arrivé en entier",
+    fix: "Vérifiez la connexion, puis renvoyez-le.",
+  },
   ...routines.failures,
   ...prompts.failures,
   ...today.failures,
@@ -826,6 +906,10 @@ export const fr = {
       typed: "Commandes exécutées par Merja",
       then: "Ce que fait l’installateur",
       submit: "Installer l’agent",
+      replaceTitle: "Une autre version de l’agent est déjà installée",
+      replaceBody: (installed: string | null, proposed: string) =>
+        `${installed ? `En place : version ${installed}.` : "Version en place inconnue."} Proposée par ce Mac : version ${proposed}. Rien n’est remplacé sans votre accord, et vos sessions sont conservées.`,
+      replace: (version: string) => `Remplacer par la version ${version}`,
       again: "Relancer l’installation",
       undone: "Le serveur a été remis dans son état d’origine.",
       done: "L’agent est installé",
@@ -961,6 +1045,11 @@ export const fr = {
     accountMissing: "Donnez un nom, par exemple Travail",
     accountActions: (label: string) => `Actions du compte ${label}`,
     removeAccount: "Retirer le compte de Merja",
+    rename: "Renommer",
+    renameTitle: "Renommer le compte",
+    found: (folder: string) => `trouvé dans ${folder}`,
+    addFound: "Ajouter",
+    adopt: (label: string) => `Ajouter le compte ${label}`,
     loginTitle: (label: string) => `Connexion du compte ${label}`,
     loginHelp: "Suivez les instructions du terminal. Les liens s’ouvrent sur ce Mac.",
     loginDone: "Compte connecté",

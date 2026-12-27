@@ -14,7 +14,8 @@ extension MerjaUITests {
     settle(1.2)
     shoot("21 île étendue")
     let approve = home.buttons["Autoriser"].firstMatch
-    XCTAssertTrue(approve.waitForExistence(timeout: 3 * Self.patience), "l'île propose d'autoriser")
+    // Au premier lancement de l'extension, sur un Mac débordé, l'île reste noire une trentaine de secondes : vu en vidéo.
+    XCTAssertTrue(approve.waitForExistence(timeout: 12 * Self.patience), "l'île propose d'autoriser")
     approve.tap()
     settle(2.5)
     shoot("22 île après réponse")

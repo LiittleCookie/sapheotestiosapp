@@ -4,11 +4,13 @@
 pub mod issues;
 mod read;
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use futures_util::future::join_all;
+use merja_protocol::projects::WorktreePull;
 use merja_protocol::pulls::{
     MergeMethod, MergePull, Merged, PullAccess, PullDetail, PullRepository, PullVerdict, Pulls,
     ReviewPull,
@@ -31,6 +33,9 @@ const HOST: &str = "github.com";
 const LIMIT: Duration = Duration::from_secs(90);
 /// Une liste lue depuis moins longtemps est rendue telle quelle.
 const FRESH: Duration = Duration::from_secs(60);
+/// Délai laissé à la liste des worktrees, qui s'affiche aussi sans GitHub.
+const QUICK: Duration = Duration::from_secs(5);
+const MAX_BRANCHES: usize = 100;
 /// Dépôts lus par requête : GitHub abandonne celles qui durent plus de dix secondes.
 const BATCH: usize = 5;
 const PARALLEL: usize = 3;
@@ -87,11 +92,50 @@ impl Slug {
 
 /// Dernière liste lue. Le verrou est gardé pendant la lecture : deux écrans n'en lancent qu'une.
 #[derive(Debug, Default)]
-pub struct Store(Mutex<Option<(Instant, Pulls)>>);
+pub struct Store(Mutex<Option<(Instant, Pulls)>>, Mutex<HashMap<String, (Instant, Branches)>>);
+
+/// La pull request la plus récente de chaque branche qui en a une.
+type Branches = HashMap<String, WorktreePull>;
 
 impl Store {
     async fn forget(&self) {
         *self.0.lock().await = None;
+        self.1.lock().await.clear();
+    }
+
+    /// Une seule requête pour toutes ces branches. `None` si GitHub n'a pas pu être interrogé.
+    pub async fn of_branches(
+        &self,
+        home: &Path,
+        project: &Path,
+        branches: &[String],
+    ) -> Option<Branches> {
+        if branches.len() > MAX_BRANCHES {
+            return None;
+        }
+        let (gh, slug) = open(home, project).await.ok()?;
+        let key = format!("{slug} {}", branches.join(" "));
+        let mut cache = self.1.lock().await;
+        cache.retain(|_, (at, _)| at.elapsed() < FRESH);
+        if let Some((_, found)) = cache.get(&key) {
+            return Some(found.clone());
+        }
+        let found = if branches.is_empty() {
+            Branches::new()
+        } else {
+            // Les noms de branche passent en variables, jamais dans le texte de la requête.
+            let query = read::branches_query(&slug, branches.len());
+            let variables: Vec<String> = branches
+                .iter()
+                .enumerate()
+                .map(|(rank, branch)| format!("--raw-field=b{rank}={branch}"))
+                .collect();
+            let asked = graphql(&gh, home, &query, &variables);
+            let data = tokio::time::timeout(QUICK, asked).await.ok()?.ok()?;
+            read::branches(&data, branches)?
+        };
+        cache.insert(key, (Instant::now(), found.clone()));
+        Some(found)
     }
 
     /// Pull requests ouvertes de tous ces projets, dépôt par dépôt.

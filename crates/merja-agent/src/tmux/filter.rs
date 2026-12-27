@@ -321,6 +321,12 @@ impl Tracked {
         }
     }
 
+    /// Le programme demande que les collages soient encadrés : il lit donc sa saisie lui-même.
+    #[must_use]
+    pub fn takes_paste(&self) -> bool {
+        self.modes.get(&2004) == Some(&true)
+    }
+
     /// Séquence qui rétablit la couleur et le style en cours.
     #[must_use]
     pub fn pen(&self) -> String {

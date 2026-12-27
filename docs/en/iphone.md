@@ -58,13 +58,20 @@ To do without the Mac from the start, [install the agent by hand](agent.md#comma
 | Where | What you can do |
 |---|---|
 | **Agents** | see who works and at which step, answer, open, rename, stop, reopen or end a session |
-| **Conversation** | read and write, attach images, dictate, line up requests, unfold the steps and changed files, `/` commands, follow a subagent, change account |
+| **Conversation** | read and write, attach images and files, dictate, line up requests, unfold the steps and changed files, `/` commands, follow a subagent, change account |
 | **Terminal** | the same session, with Esc, Tab, Ctrl, the useful signs and a joystick for the arrows; pinch changes the size |
 | **Projets** | Git state, apps in development, changed files, commits, branches, worktrees, new session in this folder |
 | **Relectures** | pull requests: checks, files, discussion, review, merge, review by an AI; GitHub issues |
 | **Consommation** | what each account has left, recommended account, tokens per day and per project |
 
-Installing a tool, adding an account or protecting the server still happens on the Mac.
+Installing a tool, signing in to an account or protecting the server still happens on the Mac.
+
+**Conversation or terminal.** The button at the top of the session switches between them, and the choice is kept for each session. It
+also appears for an agent started by hand or by another program: [the same rules as on the Mac](app.md#chat-or-terminal).
+
+**Pick an account.** With several accounts, a new session shows what each has left and preselects the recommended one, with the
+reason. The same list is used to change account during a conversation: [how Merja recommends](app.md#several-accounts).
+*Réglages → Comptes* (settings, accounts) adds an account found on the server, renames it or forgets it.
 
 **Dictate.** Tap the microphone in the field, speak, then tap the check mark. The text joins your draft and is never sent on
 its own. By default the iPhone transcribes by itself, sending nothing to Apple. To recognise technical words better, choose
@@ -91,7 +98,8 @@ encrypted connection, and the iPhone opens a port for itself only, for the lengt
 sign-ins and preferences; they are erased when you remove the server. The server needs an agent as recent as the app.
 
 A terminal has a single size, that of the last screen that opened it. Opening it on the iPhone also shrinks it on
-the Mac. The app says so when the other screen has taken over, and offers to fit the terminal again.
+the Mac, and the earlier size comes back when the iPhone leaves. The app says so when the other screen has taken over, and
+offers to fit the terminal again.
 
 ## Annotate a screenshot
 
@@ -344,3 +352,4 @@ and a half, `charge-*.log` what kept the Mac busy.
 - "Continuer" from a real notification, on the iPhone and on the watch.
 - Apple Watch: link with the iPhone, waking the iPhone app, delayed sending, dictation, approvals, signing.
 - CarPlay: everything, for lack of Apple's entitlement and of a car.
+- Picking an account, managing accounts, attached files and the conversation of an agent started by hand, on a real iPhone.

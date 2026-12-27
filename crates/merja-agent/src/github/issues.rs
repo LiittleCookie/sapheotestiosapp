@@ -162,20 +162,19 @@ impl Store {
         let failed = |error| ApiError::internal("no random numbers", error);
         let message = prompt(&ticket, note, &random_hex(16).map_err(failed)?);
         let request = CreateSession {
-            kind: wanted.kind,
-            assistant: None,
-            name: None,
             cwd: Some(folder.to_string_lossy().into_owned()),
-            copy: Some(NewCopy { name: Some(copy_name(number, &ticket.issue.title)) }),
-            team: false,
+            copy: Some(NewCopy {
+                name: Some(copy_name(number, &ticket.issue.title)),
+                ..NewCopy::default()
+            }),
             account_id: wanted.account_id,
-            cols: None,
-            rows: None,
+            ..CreateSession::new(wanted.kind)
         };
         let (session, copy) = app.open_session(request, None).await?;
         assigned.insert(key, session.id.clone());
         let queued = save(&app.paths, &assigned).and_then(|()| {
-            let message = AddToQueue { text: message, images: Vec::new(), resume: false };
+            let message =
+                AddToQueue { text: message, images: Vec::new(), files: Vec::new(), resume: false };
             app.queue.add(app, &session.id, message)
         });
         if let Err(error) = queued {

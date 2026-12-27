@@ -18,7 +18,7 @@ import Testing
   /// Scellé par l'agent (`crates/merja-agent/src/push/seal.rs`), ouvert ici.
   @Test func opensWhatTheAgentSeals() throws {
     let seal = try #require(Seal(base64: Data(repeating: 7, count: 32).base64EncodedString()))
-    let sealed = "gIGJa8gvlTTZoin53mkPt1vxRJI3H2ve55E5VyzwuFy1h3FzqGPx3h3hVKPC9KyOc7hSsINQ"
+    let sealed = "FuriRSEuEdlthGKCEqy8l/QDHTQrOOQ/z9bh1A5eIZRkOtE+dNH5YwDItDvEKoOdwz/QBiEv"
     #expect(String(decoding: try seal.open(sealed) as Data, as: UTF8.self) == "Autoriser « npm test » ?")
   }
 

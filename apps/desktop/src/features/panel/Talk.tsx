@@ -1,6 +1,7 @@
 import { ArrowSquareOut } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { chats, labelOf } from "@/app/layout";
+import { useCan } from "@/app/data";
+import { labelOf, talkOf } from "@/app/layout";
 import { ChatView } from "@/features/chat/ChatView";
 import type { Server, Session } from "@/lib/api";
 import { api, client, useAction } from "@/lib/server";
@@ -49,6 +50,7 @@ export function Talk({
     ),
   );
   const shown = found ?? kept;
+  const assistants = useCan(route.server)("chat.assistants");
   if (!shown) {
     return (
       <>
@@ -76,7 +78,7 @@ export function Talk({
       {route.unsent && <Notice tone="warn" title={text.new.unsent} />}
       {reopen.error && <FailureNotice failure={reopen.error} />}
       <div className={css.talk}>
-        {chats(session.kind) && (
+        {talkOf(session, assistants) === "available" && (
           <ChatView
             server={server.id}
             session={session}

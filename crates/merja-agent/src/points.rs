@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use merja_protocol::chat::ToolState;
 use merja_protocol::points::{Point, PointDetail, PointKind, Points, PointsAccess, Restored};
-use merja_protocol::sessions::{Session, SessionKind};
+use merja_protocol::sessions::Session;
 use serde::{Deserialize, Serialize};
 
 use self::disk::{Found, Root};
@@ -25,6 +25,7 @@ use crate::git;
 use crate::git::points::{Cache, Entry, REFS, Snapshot, Tree, Worktree, prune};
 use crate::legacy;
 use crate::paths::Paths;
+use crate::present::Tool;
 use crate::sessions::Sessions;
 use crate::util::{create_private_dir, cut, now_ms, random_hex, read_json, write_json};
 
@@ -175,7 +176,8 @@ impl Store {
         let info = self.sessions.watched(session);
         let info =
             info.ok_or_else(|| ApiError::not_found("session_not_found", "unknown session"))?;
-        if !matches!(info.kind, SessionKind::Claude | SessionKind::Codex) {
+        // Sans les hooks de Merja, rien n'annonce une demande : les points manqueraient.
+        if info.visitor || !matches!(info.tool, Some(Tool::Claude | Tool::Codex)) {
             return Err(unsupported());
         }
         git::top(&info.cwd).map(Path::to_path_buf).ok_or_else(no_repository)

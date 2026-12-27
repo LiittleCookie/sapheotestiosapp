@@ -37,7 +37,8 @@ extension WristState {
       let chat = chats[row.session.id]
       let reply = chat.flatMap(lastReply) ?? ""
       var ask: WristAsk?
-      if let front = live.ask, front.session == row.session.id {
+      // Ce que le serveur met en avant ne dit pas qu'il faut le terminal : la conversation le dit.
+      if let front = live.ask, front.session == row.session.id, chat?.requests.contains(where: { $0.id == front.request && $0.terminal }) != true {
         ask = WristAsk(front, guarded: guarded)
       } else if row.session.waiting, let request = chat?.requests.first {
         let content = request.content.brief

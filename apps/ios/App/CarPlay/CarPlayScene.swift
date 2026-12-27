@@ -96,7 +96,7 @@ private final class CarScreen {
     let hands = HandsFree(session, store: store)
     self.hands = hands
     hands.start()
-    let tool = session.kind.toolName
+    let tool = session.toolName
     following = Task { [weak self] in
       for await phase in Observations({ hands.talk.phase }) {
         guard let self, !Task.isCancelled else { return }
