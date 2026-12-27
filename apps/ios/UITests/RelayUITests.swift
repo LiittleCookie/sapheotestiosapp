@@ -84,9 +84,9 @@ import XCTest
     expect(new, "la page du projet")
     new.tap()
     let choice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Façon de travailler'")).firstMatch
+    // Le clavier et la liste des comptes peuvent repousser ce choix, pas encore dessiné.
+    for _ in 0..<4 where !(choice.waitForExistence(timeout: 2) && choice.isHittable) { app.swipeUp() }
     expect(choice, "la façon de travailler")
-    // Le clavier s'ouvre avec la feuille et peut cacher ce choix.
-    if !choice.isHittable { app.swipeUp() }
     choice.tap()
     app.buttons[place].tap()
     fill()

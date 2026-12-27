@@ -123,12 +123,7 @@ extension Session {
     // Entre deux demandes à la suite, rien n'est fini.
     if queued > 0, queueHold == nil { return .working }
     if limited { return .limited }
-    return kind.talks ? .done : .unknown
-  }
-
-  func toolLabel(_ assistants: [Assistant]?) -> String {
-    if let assistant { return assistants?.first { $0.id == assistant }?.name ?? assistant.capitalized }
-    return kind.toolName
+    return kind.talks || agent != nil ? .done : .unknown
   }
 }
 
@@ -207,7 +202,7 @@ struct SessionRow: View {
   private var whereabouts: String {
     if let lead = session.lead.flatMap(store.session) { return "\(session.place), équipe de \(lead.name)" }
     let copy = session.projectPath == nil ? "" : ", copie"
-    return "\(session.place)\(copy), \(session.toolLabel(store.assistants))"
+    return "\(session.place)\(copy), \(session.toolAndAccount(store.assistants, store.accounts))"
   }
 
   /// En très grands caractères, l'heure passe à la ligne et laisse sa place au nom.
@@ -281,14 +276,14 @@ private struct SessionPreview: View {
     VStack(alignment: .leading, spacing: 12) {
       Text(session.name).font(.headline)
       if let text = lastWords(conversation) { MarkdownView(text: text, size: .small) } else {
-        Text(session.kind.talks ? "Aucun message pour l’instant" : "Terminal").font(.subheadline).foregroundStyle(Ink.soft)
+        Text(store.conversing(session) == .open ? "Aucun message pour l’instant" : "Terminal").font(.subheadline).foregroundStyle(Ink.soft)
       }
     }
     .padding(20)
     .frame(width: 330, alignment: .leading)
     .frame(maxHeight: 420, alignment: .top)
     .background(Ink.card)
-    .task { if session.kind.talks { await conversation.read() } }
+    .task { if store.conversing(session) == .open { await conversation.read() } }
   }
 
   private func lastWords(_ conversation: Conversation) -> String? {

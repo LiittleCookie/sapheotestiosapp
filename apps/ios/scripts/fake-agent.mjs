@@ -21,12 +21,15 @@ const token = randomBytes(32).toString("hex");
 const read = (name) => JSON.parse(readFileSync(join(demo, `${name}.json`), "utf8"));
 const refuse = (status, name) => ({ status, body: { error: { code: name, message: name } } });
 
-function answer(method, path, body) {
+function answer(method, path, body, query, size) {
   if (method === "POST" && path === "/v1/pairing/claim") {
     if (body.code !== code) return refuse(403, "pairing_refused");
     code = null;
     return { status: 200, body: { device_id: "iphone-essai", token } };
   }
+  // Les dépôts rendent un identifiant ; les limites sont seulement demandées.
+  if (method === "POST" && /^\/v1\/sessions\/[\w-]+\/files$/.test(path)) return { status: 201, body: { id: randomBytes(16).toString("hex"), name: query.get("name") ?? "fichier", size } };
+  if (method === "POST" && path === "/v1/usage/limits") return { status: 202 };
   if (method !== "GET") return { status: 204 };
   const names = { "/v1/health": "health", "/v1/sessions": "sessions", "/v1/live": "live", "/v1/projects": "projects", "/v1/usage": "usage", "/v1/accounts": "accounts", "/v1/pulls": "pulls", "/v1/tools": "tools", "/v1/assistants": "assistants", "/v1/devices": "devices", "/v1/push": "push", "/v1/ports": "ports", "/v1/routines": "routines", "/v1/prompts": "prompts", "/v1/digest": "digest", "/v1/issues": "issues", "/v1/search": "search" };
   const chat = path.match(/^\/v1\/sessions\/([\w-]+)\/chat$/);
@@ -38,16 +41,19 @@ function answer(method, path, body) {
 }
 
 const server = createServer({ key, cert, minVersion: "TLSv1.3" }, (request, response) => {
-  let text = "";
-  request.on("data", (chunk) => (text += chunk));
+  const chunks = [];
+  request.on("data", (chunk) => chunks.push(chunk));
   request.on("end", () => {
-    const path = new URL(request.url, "https://relay").pathname;
+    const { pathname: path, searchParams } = new URL(request.url, "https://relay");
+    const sent = Buffer.concat(chunks);
+    // Un fichier ou une image arrive en octets bruts.
+    const text = request.headers["content-type"] === "application/json" ? sent.toString("utf8") : "";
     const open = path === "/v1/pairing/claim";
     const { status, body } = request.headers.origin
       ? refuse(403, "origin_forbidden")
       : !open && request.headers.authorization !== `Bearer ${token}`
         ? refuse(401, "unauthorized")
-        : answer(request.method, path, text ? JSON.parse(text) : {});
+        : answer(request.method, path, text ? JSON.parse(text) : {}, searchParams, sent.length);
     console.log(request.method, path, status);
     response.writeHead(status, { "content-type": "application/json" });
     response.end(body === undefined ? undefined : JSON.stringify(body));

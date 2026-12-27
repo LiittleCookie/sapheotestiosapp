@@ -7,6 +7,8 @@ import SwiftUI
     let id = UUID()
     var text: String
     var images = 0
+    /// Noms des fichiers joints.
+    var files: [String] = []
     /// Dernier message de l'utilisateur connu au moment de l'envoi.
     var after: Int
   }
@@ -24,6 +26,8 @@ import SwiftUI
   private(set) var points: [RestorePoint] = []
   /// Images jointes au prochain message.
   private(set) var pictures: [Picture] = []
+  /// Fichiers joints au prochain message.
+  private(set) var files: [Joined] = []
   var draft: String { didSet { Vault.shared.set(draft.isEmpty ? nil : draft, forKey: "draft.\(session)") } }
 
   /// Affichée, ou en attente d'une réponse : elle se relit à chaque changement.
@@ -33,6 +37,8 @@ import SwiftUI
   @ObservationIgnored private var again = false
   /// Images des demandes à la suite, pour les retrouver si on les modifie.
   @ObservationIgnored private var kept: [String: Picture] = [:]
+  /// Et les noms de leurs fichiers.
+  @ObservationIgnored private var keptFiles: [String: Joined] = [:]
   @ObservationIgnored private let api: RelayAPI
   @ObservationIgnored private let changed: () -> Void
 
@@ -96,18 +102,19 @@ import SwiftUI
   }
 
   func send(_ text: String) async throws {
-    let joined = pictures
-    pictures = []
-    try await deliver(text, joined)
+    let (joined, documents) = (pictures, files)
+    (pictures, files) = ([], [])
+    try await deliver(text, joined, documents)
   }
 
-  /// Un envoi manqué rend ses images au champ.
-  private func deliver(_ text: String, _ joined: [Picture]) async throws {
-    let message = Outgoing(text: text, images: joined.count, after: chat?.lastUserOrder ?? -1)
+  /// Un envoi manqué rend ses images et ses fichiers au champ.
+  private func deliver(_ text: String, _ joined: [Picture], _ documents: [Joined]) async throws {
+    let message = Outgoing(text: text, images: joined.count, files: documents.map(\.name), after: chat?.lastUserOrder ?? -1)
     outgoing.append(message)
-    do { try await api.say(session, text, images: joined.compactMap(\.saved)) } catch {
+    do { try await api.say(session, text, images: joined.compactMap(\.saved), files: documents.compactMap(\.saved)) } catch {
       outgoing.removeAll { $0.id == message.id }
       pictures = joined + pictures
+      files = documents + files
       throw error
     }
   }
@@ -117,10 +124,13 @@ import SwiftUI
   /// L'agent l'enverra quand l'outil aura fini, iPhone éteint ou non.
   func enqueue(_ text: String, resume: Bool = false) async throws {
     let joined = resume ? [] : pictures
-    if !resume { pictures = [] }
+    let documents = resume ? [] : files
+    if !resume { (pictures, files) = ([], []) }
     for picture in joined { if let id = picture.saved { kept[id] = picture } }
-    do { queue = try await api.enqueue(session, AddToQueue(images: joined.compactMap(\.saved), resume: resume, text: text)) } catch {
+    for file in documents { if let id = file.saved { keptFiles[id] = file } }
+    do { queue = try await api.enqueue(session, AddToQueue(files: documents.compactMap(\.saved), images: joined.compactMap(\.saved), resume: resume, text: text)) } catch {
       pictures = joined + pictures
+      files = documents + files
       throw error
     }
   }
@@ -133,11 +143,12 @@ import SwiftUI
     try await unqueue(item)
     draft = [item.text, draft].filter { !$0.isEmpty }.joined(separator: "\n\n")
     pictures = pictures(of: item) + pictures
+    files = files(of: item) + files
   }
 
   func sendNow(_ item: QueuedMessage) async throws {
     try await unqueue(item)
-    do { try await deliver(item.text, pictures(of: item)) } catch {
+    do { try await deliver(item.text, pictures(of: item), files(of: item)) } catch {
       if draft.isEmpty { draft = item.text }
       throw error
     }
@@ -149,6 +160,36 @@ import SwiftUI
       kept[id] ?? Picture(thumb: UIImage(systemName: "photo") ?? UIImage(), saved: id)
     }
   }
+
+  private func files(of item: QueuedMessage) -> [Joined] {
+    // Joint depuis un autre appareil, son nom n'est pas connu ici.
+    item.files.map { keptFiles[$0] ?? Joined(name: "Fichier", saved: $0) }
+  }
+
+  /// Les noms s'affichent tout de suite, les envois suivent un à un : un seul fichier en mémoire à la fois.
+  func join(_ urls: [URL]) async {
+    var waiting: [(Joined.ID, URL)] = []
+    for url in urls {
+      let fits: Void? = await AppModel.shared.attempt {
+        try Attached.check(size: PickedFile.size(of: url), already: files.count)
+      }
+      guard fits != nil else { continue }
+      let file = Joined(name: url.lastPathComponent)
+      files.append(file)
+      waiting.append((file.id, url))
+    }
+    for (id, url) in waiting {
+      guard let name = files.first(where: { $0.id == id })?.name else { continue }
+      let saved = await AppModel.shared.attempt {
+        let data = try await PickedFile.data(at: url)
+        return try await api.add(file: data, named: name, to: session)
+      }
+      guard let index = files.firstIndex(where: { $0.id == id }) else { continue }
+      if let saved { files[index].saved = saved.id } else { files.remove(at: index) }
+    }
+  }
+
+  func drop(_ id: Joined.ID) { files.removeAll { $0.id == id } }
 
   /// La vignette s'affiche tout de suite, l'envoi suit : écrire le message laisse le temps à l'image d'arriver.
   func attach(_ data: Data) async throws {

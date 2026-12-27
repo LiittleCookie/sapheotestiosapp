@@ -43,6 +43,8 @@ struct Ask: Identifiable, Hashable {
   private(set) var jobs: [String: Job] = [:]
   private(set) var failures: [Part: Failure] = [:]
   private(set) var asks: [Ask] = []
+  /// Conversation ou terminal, retenu pour chaque session.
+  private(set) var panes = PaneChoices()
 
   private var conversations: [String: Conversation] = [:]
   @ObservationIgnored private var running: Task<Void, Never>?
@@ -55,7 +57,9 @@ struct Ask: Identifiable, Hashable {
   init(_ server: Server) {
     self.server = server
     api = Access.api(server) ?? RelayAPI(NoWire())
+    // La démonstration repart de zéro avant de relire ses choix.
     if server.isDemo { Vault.forgetDemo() }
+    panes = PaneChoices(saved: Vault.shared.data(forKey: "panes.\(server.id)"))
   }
 
   // MARK: Connexion
@@ -318,6 +322,16 @@ struct Ask: Identifiable, Hashable {
 
   func can(_ capability: String) -> Bool { health?.capabilities.contains(capability) == true }
 
+  // MARK: Conversation ou terminal
+
+  func conversing(_ session: Session) -> Conversing { session.conversing(assistants: can("chat.assistants")) }
+  func showsTerminal(_ session: Session) -> Bool { session.showsTerminal(chosen: panes[session.id], assistants: can("chat.assistants")) }
+
+  func choose(_ session: String, terminal: Bool) {
+    panes[session] = terminal
+    Vault.shared.set(panes.saved, forKey: "panes.\(server.id)")
+  }
+
   // MARK: Apps en développement
 
   /// Rien n'annonce qu'une app démarre ou s'arrête : tant qu'un écran les montre, on relit.
@@ -358,9 +372,20 @@ struct Ask: Identifiable, Hashable {
 
   func advice(for tool: ToolId) -> Advisor.Advice? { Advisor.advise(candidates(tool), nowMs: Format.ms(.now)) }
 
-  /// Compte dont une session se sert : le sien, sinon celui par défaut de l'outil.
-  func account(of session: Session) -> Account? {
-    accounts?.accounts.first { account in session.accountId.map { $0 == account.id } ?? (account.tool.rawValue == session.kind.rawValue && account.default) }
+  func account(of session: Session) -> Account? { accounts?.account(of: session) }
+
+  /// Ce que l'on sait des fenêtres d'un compte.
+  func windows(of account: Account) -> [Advisor.Window] {
+    Advisor.reading(usage?.accounts.first { $0.accountId == account.id }, nowMs: Format.ms(.now))
+  }
+
+  /// Les comptes d'un outil, du plus conseillé au moins conseillé.
+  func ranked(_ tool: ToolId) -> [Advisor.Advice] { Advisor.rank(candidates(tool), nowMs: Format.ms(.now)) }
+
+  /// Les chiffres arrivent plus tard, annoncés par un événement. Un agent plus ancien ne sait pas les demander.
+  func askLimits() async {
+    guard can("usage.limits") else { return }
+    try? await api.askLimits()
   }
 
   func weight(of session: String) -> SessionUsage? { usage?.sessions.first { $0.sessionId == session } }
