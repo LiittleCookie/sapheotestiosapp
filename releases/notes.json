@@ -8,7 +8,8 @@
         "kind": "new",
         "on": ["mac", "iphone"],
         "title": "Choisir le bon compte",
-        "body": "À l’ouverture d’une session, voyez ce qu’il reste à chaque compte. Relay conseille celui dont le reste serait bientôt perdu, vous décidez."
+        "body": "À l’ouverture d’une session, voyez ce qu’il reste à chaque compte. Relay conseille celui dont le reste serait bientôt perdu, vous décidez.",
+        "open": "new-session"
       },
       {
         "kind": "new",
@@ -32,7 +33,8 @@
         "kind": "new",
         "on": ["iphone"],
         "title": "Gérer vos comptes",
-        "body": "Dans les réglages, ajoutez un compte trouvé sur le serveur, renommez-le ou oubliez-le."
+        "body": "Dans les réglages, ajoutez un compte trouvé sur le serveur, renommez-le ou oubliez-le.",
+        "open": "settings"
       },
       {
         "kind": "better",
@@ -50,7 +52,8 @@
         "kind": "better",
         "on": ["mac"],
         "title": "L’agent ne change pas sans vous",
-        "body": "Relay demande avant de remplacer l’agent du serveur, et permet de revenir à la version précédente."
+        "body": "Relay demande avant de remplacer l’agent du serveur, et permet de revenir à la version précédente.",
+        "open": "settings"
       },
       {
         "kind": "fixed",
