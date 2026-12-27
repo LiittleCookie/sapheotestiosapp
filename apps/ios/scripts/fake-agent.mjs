@@ -13,7 +13,7 @@ import { join } from "node:path";
 const [, , host = "127.0.0.1", port = "7410", output] = process.argv;
 const demo = join(import.meta.dirname, "../Demo");
 const folder = mkdtempSync(join(tmpdir(), "faux-agent-"));
-execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2", "-subj", "/CN=relay", "-addext", `subjectAltName=IP:${host}`, "-keyout", join(folder, "key.pem"), "-out", join(folder, "cert.pem")], { stdio: "ignore" });
+execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2", "-subj", "/CN=merja", "-addext", `subjectAltName=IP:${host}`, "-keyout", join(folder, "key.pem"), "-out", join(folder, "cert.pem")], { stdio: "ignore" });
 const [key, cert] = ["key.pem", "cert.pem"].map((name) => readFileSync(join(folder, name)));
 const fingerprint = createHash("sha256").update(new X509Certificate(cert).raw).digest("hex");
 let code = randomBytes(8).toString("hex").toUpperCase();
@@ -44,7 +44,7 @@ const server = createServer({ key, cert, minVersion: "TLSv1.3" }, (request, resp
   const chunks = [];
   request.on("data", (chunk) => chunks.push(chunk));
   request.on("end", () => {
-    const { pathname: path, searchParams } = new URL(request.url, "https://relay");
+    const { pathname: path, searchParams } = new URL(request.url, "https://merja");
     const sent = Buffer.concat(chunks);
     // Un fichier ou une image arrive en octets bruts.
     const text = request.headers["content-type"] === "application/json" ? sent.toString("utf8") : "";
@@ -133,7 +133,7 @@ server.on("tlsClientError", (error) => console.log("TLS refusé", error.code ?? 
 server.on("secureConnection", (socket) => console.log("TLS", socket.getProtocol(), socket.remoteAddress));
 
 server.listen(Number(port), host, () => {
-  const link = `relay://pair?v=1&host=${host}&port=${port}&fp=${fingerprint}&code=${code}&name=Serveur%20d%27essai`;
+  const link = `merja://pair?v=1&host=${host}&port=${port}&fp=${fingerprint}&code=${code}&name=Serveur%20d%27essai`;
   if (output) writeFileSync(output, link);
   console.log("prêt", host, port);
 
@@ -146,7 +146,7 @@ server.listen(Number(port), host, () => {
       const phone = connect(7411, host);
       phone.on("error", (error) => console.log("iPhone", error.code));
       phone.once("data", (greeting) => {
-        if (greeting.toString() !== "relay-phone 1\n") return phone.destroy();
+        if (greeting.toString() !== "merja-phone 1\n") return phone.destroy();
         phone.end(`${link}\n`);
         clearInterval(calls);
         console.log("présenté à l'iPhone");

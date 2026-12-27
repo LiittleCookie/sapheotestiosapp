@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Relay",
+  "productName": "Merja",
   "version": "0.6.0",
-  "identifier": "fr.hugoinformatique.relay",
+  "identifier": "fr.hugoinformatique.merja",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Relay",
+        "title": "Merja",
         "width": 1180,
         "height": 760,
         "minWidth": 760,

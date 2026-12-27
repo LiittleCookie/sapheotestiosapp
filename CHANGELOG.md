@@ -9,9 +9,9 @@
   / Agent: open a session with its first request, permission mode, model and effort, for Claude Code, Codex, Gemini and Mistral
   Vibe. The request appears neither in the logs nor in the process list.
 - Agent, Mac et iPhone : un agent lancé à la main ou par un autre programme est reconnu dans son terminal, avec son compte, son état
-  et sa conversation. Lisez-la, écrivez, interrompez et répondez comme dans une session ouverte par Relay.
+  et sa conversation. Lisez-la, écrivez, interrompez et répondez comme dans une session ouverte par Merja.
   / Agent, Mac and iPhone: an agent started by hand or by another program is recognized in its terminal, with its account, state
-  and conversation. Read it, write, interrupt and answer as in a session opened by Relay.
+  and conversation. Read it, write, interrupt and answer as in a session opened by Merja.
 - Mode chat pour Mistral Vibe et Gemini. Gemini reste à prouver avec un vrai compte.
   / Chat mode for Mistral Vibe and Gemini. Gemini is not yet proven with a real account.
 - Agent : lire l'écran d'un terminal, y écrire du texte et des touches, et fixer sa taille minimale, sans WebSocket.
@@ -39,6 +39,16 @@
 
 ### Changé / Changed
 
+- Le projet s'appelle désormais Merja. L'app, l'agent (`merja-agent`), les dossiers, les identifiants et la documentation portent
+  ce nom.
+  / The project is now called Merja. The app, the agent (`merja-agent`), the folders, the identifiers and the documentation carry
+  this name.
+- Serveurs déjà installés : la mise à jour déplace les dossiers, garde les terminaux ouverts et les appareils autorisés. Les deux
+  services et les fichiers de protection gardent leur ancien nom.
+  / Servers already installed: the update moves the folders and keeps open terminals and authorized devices. Both services and the
+  protection files keep their former name.
+- Mac : les serveurs, les réglages et les secrets de l'app précédente sont repris à la première ouverture. À prouver sur un vrai Mac.
+  / Mac: the servers, settings and secrets of the former app are taken over at the first launch. Still to be proven on a real Mac.
 - Mac : les projets où une session est ouverte ou une app tourne sont en haut de la barre latérale. Les autres se rangent derrière
   un bouton.
   / Mac: projects with an open session or a running app are at the top of the sidebar. The others are kept behind a button.
@@ -46,8 +56,8 @@
   Si ce dépôt ne répond pas, l'app propose la branche locale.
   / A copy created from the app starts from the main branch of the remote repository, fetched just before, and refuses a name
   already in use. If that repository does not answer, the app offers the local branch.
-- Une copie où un programme travaille ne peut plus être supprimée, même s'il a été lancé hors de Relay.
-  / A copy where a program is working can no longer be removed, even if it was started outside Relay.
+- Une copie où un programme travaille ne peut plus être supprimée, même s'il a été lancé hors de Merja.
+  / A copy where a program is working can no longer be removed, even if it was started outside Merja.
 - L'agent installé sur un serveur n'est plus jamais remplacé sans accord, installation comprise.
   / The agent installed on a server is never replaced without consent anymore, setup included.
 
@@ -57,6 +67,13 @@
   / A phone opening a session shrank it for everyone: the earlier size comes back when it leaves.
 - La question d'approbation d'un dossier des versions récentes de Claude Code est reconnue.
   / The folder approval question of recent Claude Code versions is recognized.
+
+### Rupture / Breaking
+
+- iPhone et Apple Watch : l'identifiant change, donc iOS voit une autre app. Mettez d'abord l'agent à jour, installez Merja, reliez-la
+  à vos serveurs, puis supprimez l'ancienne app : elle ne se relie plus à un agent à jour et n'en lit plus les notifications.
+  / iPhone and Apple Watch: the identifier changes, so iOS sees another app. Update the agent first, install Merja, connect it to
+  your servers, then delete the former app: it can no longer pair with an updated agent or read its notifications.
 
 ## 0.5.0, 26/12/2026
 
@@ -92,9 +109,9 @@
   Mac, aussi avant l'installation.
   / "Quoi de neuf" (what's new) window, on the Mac and the iPhone: the new features after an update, then in the Settings.
   On the Mac, also before installing.
-- iPhone : conversation mains libres. Relay écoute, envoie après un silence, lit un résumé de la réponse puis réécoute. La
+- iPhone : conversation mains libres. Merja écoute, envoie après un silence, lit un résumé de la réponse puis réécoute. La
   voix répond aux questions, jamais aux autorisations.
-  / iPhone: hands-free conversation. Relay listens, sends after a pause, reads a summary of the reply, then listens again.
+  / iPhone: hands-free conversation. Merja listens, sends after a pause, reads a summary of the reply, then listens again.
   Voice answers questions, never permission requests.
 - iPhone : commandes Siri « Demander à un agent » et « Dernière réponse », sans ouvrir l'app.
   / iPhone: Siri commands "Demander à un agent" (ask an agent) and "Dernière réponse" (last reply), without opening the app.
@@ -124,9 +141,9 @@
 
 - iPhone : la barre d'onglets ne reste plus repliée au retour d'une conversation.
   / iPhone: the tab bar no longer stays collapsed when you come back from a conversation.
-- iPhone : un appui long sur votre message ouvre toujours le menu de Relay. Celui d'iOS le remplaçait parfois, sans « Revenir
+- iPhone : un appui long sur votre message ouvre toujours le menu de Merja. Celui d'iOS le remplaçait parfois, sans « Revenir
   avant cette demande ».
-  / iPhone: a long press on your message always opens Relay's menu. The iOS one sometimes replaced it, without "Revenir avant
+  / iPhone: a long press on your message always opens Merja's menu. The iOS one sometimes replaced it, without "Revenir avant
   cette demande" (rewind to before this request).
 - iPhone : l'écran n'attend plus la réponse d'iOS pour la Dynamic Island. Sur un appareil très occupé, il pouvait se figer.
   / iPhone: the screen no longer waits for iOS to answer about the Dynamic Island. On a very busy device it could freeze.
@@ -223,10 +240,10 @@ before signing the updates.
   by itself if access is lost. Debian and Ubuntu.
 - Pull requests GitHub de tous les projets : liste, vérifications, relectures, fichiers et discussion ; donner un
   avis, fusionner selon les règles du dépôt, faire relire ou corriger par Claude Code ou Codex. Par `gh`,
-  l'outil officiel de GitHub, que Relay installe au besoin.
+  l'outil officiel de GitHub, que Merja installe au besoin.
   / GitHub pull requests of all projects: list, checks, reviews, files and discussion; give a review, merge
   under the repository's rules, have Claude Code or Codex review or fix it. Through `gh`, GitHub's official
-  tool, which Relay installs if needed.
+  tool, which Merja installs if needed.
 - État des services : les pages de statut officielles des fournisseurs d'IA installés et de GitHub, lues par
   l'app. Un bandeau prévient quand l'outil de la session affichée est touché par un incident.
   / Status of the services: the official status pages of the installed AI vendors and of GitHub, read by the
@@ -246,8 +263,8 @@ before signing the updates.
   push key of a developer account.
 - « Ajouter un iPhone » dans les appareils autorisés : un QR code à usage unique, valable cinq minutes.
   / “Ajouter un iPhone” in the authorised devices: a single-use QR code, valid for five minutes.
-- `relay-agent pair` affiche ce QR code dans un terminal du serveur : l'iPhone se relie et s'utilise sans le Mac.
-  / `relay-agent pair` shows this QR code in a terminal on the server: the iPhone connects and works without the Mac.
+- `merja-agent pair` affiche ce QR code dans un terminal du serveur : l'iPhone se relie et s'utilise sans le Mac.
+  / `merja-agent pair` shows this QR code in a terminal on the server: the iPhone connects and works without the Mac.
 - Projet iPhone prêt pour Xcode Cloud : versions des paquets figées, équipe et plugin réglés par un script.
   / iPhone project ready for Xcode Cloud: pinned package versions, team and plugin set by a script.
 
@@ -330,9 +347,9 @@ before signing the updates.
   terminal, sans chat ni consommation. / Other AI tools: tools from other vendors are installed from the
   settings and open in a terminal, without chat or usage.
 - Mises à jour des outils à la main ou automatiques (réglage coupé par défaut), sans toucher à un outil
-  dont une session se sert ; à la main, Relay peut fermer les sessions puis les rouvrir.
+  dont une session se sert ; à la main, Merja peut fermer les sessions puis les rouvrir.
   / Tool updates by hand or automatic (off by default), leaving alone a tool a session is using; by hand,
-  Relay can close the sessions and reopen them.
+  Merja can close the sessions and reopen them.
 - Alerte dans les 3 derniers jours avant l'expiration annoncée par Claude Code, avec « Se reconnecter ».
   / Warning in the last 3 days before the expiry announced by Claude Code, with "Se reconnecter" (sign in
   again).

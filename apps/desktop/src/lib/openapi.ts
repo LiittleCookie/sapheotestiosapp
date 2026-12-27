@@ -549,7 +549,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Retire une skill installée par Relay. */
+        /** Retire une skill installée par Merja. */
         delete: operations["delete_library_installed_id"];
         options?: never;
         head?: never;
@@ -962,7 +962,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tous les dossiers de travail du dépôt, même créés hors de Relay. */
+        /** Tous les dossiers de travail du dépôt, même créés hors de Merja. */
         get: operations["get_projects_id_worktrees"];
         put?: never;
         post?: never;
@@ -1837,7 +1837,7 @@ export interface components {
             /** @description Fait pour les modèles de plusieurs éditeurs, pas seulement du sien. */
             open: boolean;
             path?: string | null;
-            /** @description `null` si Relay ne sait pas mettre à jour la copie trouvée. */
+            /** @description `null` si Merja ne sait pas mettre à jour la copie trouvée. */
             update_command?: string | null;
             vendor: string;
             version?: string | null;
@@ -2462,12 +2462,12 @@ export interface components {
             /** @description Celui de l'aperçu accepté. */
             commit: string;
             path: string;
-            /** @description Remplace aussi une skill installée par Relay puis modifiée à la main. */
+            /** @description Remplace aussi une skill installée par Merja puis modifiée à la main. */
             replace?: boolean;
             source: string;
             tools: components["schemas"]["ToolId"][];
         };
-        /** @description Skill installée par Relay. */
+        /** @description Skill installée par Merja. */
         InstalledSkill: {
             commit: string;
             folders: string[];
@@ -2520,7 +2520,7 @@ export interface components {
             number: number;
             /** @description Pull requests ouvertes qui le fermeraient. */
             pulls: number[];
-            /** @description Session que Relay a ouverte pour lui, tant qu'elle existe. */
+            /** @description Session que Merja a ouverte pour lui, tant qu'elle existe. */
             session_id?: string | null;
             title: string;
             /** Format: int64 */
@@ -2615,13 +2615,13 @@ export interface components {
         };
         /**
          * @description Agent IA qui tient le terminal en ce moment, quelle que soit la façon dont il a été lancé : par
-         *     Relay, par un autre programme ou à la main dans un shell.
+         *     Merja, par un autre programme ou à la main dans un shell.
          */
         LiveAgent: {
-            /** @description Compte déclaré dans Relay. Absent s'il ne l'est pas, ou si l'outil n'en a pas. */
+            /** @description Compte déclaré dans Merja. Absent s'il ne l'est pas, ou si l'outil n'en a pas. */
             account_id?: string | null;
             chat: components["schemas"]["ChatAccess"];
-            /** @description Dossier du compte, même s'il n'est pas déclaré dans Relay. */
+            /** @description Dossier du compte, même s'il n'est pas déclaré dans Merja. */
             config_dir?: string | null;
             conversation_id?: string | null;
             /** @description Nom à afficher. */
@@ -2786,7 +2786,7 @@ export interface components {
         /** @enum {string} */
         McpTransport: "stdio" | "http" | "sse" | "unknown";
         /**
-         * @description Réglage de sécurité que Relay sait appliquer.
+         * @description Réglage de sécurité que Merja sait appliquer.
          * @enum {string}
          */
         Measure: "ssh" | "firewall" | "bans" | "updates";
@@ -2827,7 +2827,7 @@ export interface components {
         Needs: {
             /** @description Vrai si l'utilisateur semble pouvoir l'exécuter lui-même. */
             can_run: boolean;
-            /** @description Commande unique qui règle tout. `null` si Relay ne sait pas l'écrire pour ce système. */
+            /** @description Commande unique qui règle tout. `null` si Merja ne sait pas l'écrire pour ce système. */
             command?: string | null;
             missing: components["schemas"]["Need"][];
         };
@@ -2846,14 +2846,14 @@ export interface components {
             fresh?: boolean;
             /**
              * @description Écrit librement, l'agent en fait un nom de branche. Une branche de ce nom est reprise si elle
-             *     existe. Par défaut, `relay-1`, `relay-2` et ainsi de suite.
+             *     existe. Par défaut, `merja-1`, `merja-2` et ainsi de suite.
              */
             name?: string | null;
         };
         /** @enum {string} */
         NoticeKind: "command" | "output" | "compacted" | "interrupted" | "error";
         /**
-         * @description Ce qui empêche Relay d'appliquer ces réglages.
+         * @description Ce qui empêche Merja d'appliquer ces réglages.
          * @enum {string}
          */
         Obstacle: "system" | "admin";
@@ -3282,7 +3282,7 @@ export interface components {
         };
         /** @description Copie de travail retirée : `DELETE /v1/projects/{id}/copies`. */
         RemovedCopy: {
-            /** @description Branche gardée : ses commits ne sont pas tous ailleurs, ou Relay ne l'a pas créée. */
+            /** @description Branche gardée : ses commits ne sont pas tous ailleurs, ou Merja ne l'a pas créée. */
             kept_branch?: string | null;
         };
         /** @description `PATCH /v1/accounts/{id}` : nom affiché d'un compte, celui d'origine compris (capacité `accounts.rename`). */
@@ -3497,7 +3497,7 @@ export interface components {
             /** @description Le script, tel qu'il sera exécuté. */
             script: string;
             /**
-             * @description Connexion par clé seulement. Actif si Relay l'a réglé, sinon `null` : ce que SSH accepte se constate
+             * @description Connexion par clé seulement. Actif si Merja l'a réglé, sinon `null` : ce que SSH accepte se constate
              *     de l'extérieur.
              */
             ssh: components["schemas"]["Guard"];
@@ -3770,7 +3770,7 @@ export interface components {
             steps: components["schemas"]["InputStep"][];
         };
         TmuxInfo: {
-            /** @description Vrai si Relay utilise son propre binaire tmux. */
+            /** @description Vrai si Merja utilise son propre binaire tmux. */
             bundled: boolean;
             running: boolean;
             version?: string | null;
@@ -3797,7 +3797,7 @@ export interface components {
             latest_version?: string | null;
             method?: components["schemas"]["InstallMethod"] | null;
             name: string;
-            /** @description Autres copies trouvées, que Relay n'utilise pas. */
+            /** @description Autres copies trouvées, que Merja n'utilise pas. */
             other_paths: string[];
             path?: string | null;
             update_available?: boolean | null;
@@ -3832,7 +3832,7 @@ export interface components {
         };
         /** @enum {string} */
         Transport: "tcp" | "udp";
-        /** @description Approbation des dossiers ouverts depuis Relay : `GET` et `PUT /v1/folders/trust`. */
+        /** @description Approbation des dossiers ouverts depuis Merja : `GET` et `PUT /v1/folders/trust`. */
         TrustFolders: {
             /**
              * @description Répondre oui à la place de l'utilisateur quand un outil demande s'il peut travailler dans un
@@ -3919,7 +3919,7 @@ export interface components {
             missing?: boolean;
             name?: string | null;
             note?: string | null;
-            /** @description Sa branche a été créée par Relay. */
+            /** @description Sa branche a été créée par Merja. */
             ours?: boolean;
             /** @description Processus dont le dossier courant est dans ce worktree. */
             processes?: components["schemas"]["WorkingProcess"][];

@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 /// Les nouveautés à annoncer après une mise à jour, une seule fois.

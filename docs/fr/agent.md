@@ -18,12 +18,12 @@ scripts/build-agent.sh     # dist/agent/{x86_64,aarch64}
 
 | Commande | Effet |
 |---|---|
-| `relay-agent install --plan` | affiche ce qui serait fait, sans rien faire |
-| `relay-agent install --device "Mon Mac"` | installe, démarre et affiche un jeton en JSON |
-| `relay-agent status` | état de l'agent en cours |
-| `relay-agent pair` | affiche un QR code et un lien à usage unique pour [relier un iPhone](iphone.md) |
-| `relay-agent uninstall` | retire tout, refuse si des terminaux sont ouverts (`--force` pour les fermer) ; `--keep-keys` laisse les clés SSH de Relay |
-| `relay-agent openapi` | description de l'API |
+| `merja-agent install --plan` | affiche ce qui serait fait, sans rien faire |
+| `merja-agent install --device "Mon Mac"` | installe, démarre et affiche un jeton en JSON |
+| `merja-agent status` | état de l'agent en cours |
+| `merja-agent pair` | affiche un QR code et un lien à usage unique pour [relier un iPhone](iphone.md) |
+| `merja-agent uninstall` | retire tout, refuse si des terminaux sont ouverts (`--force` pour les fermer) ; `--keep-keys` laisse les clés SSH de Merja |
+| `merja-agent openapi` | description de l'API |
 
 Le jeton n'est affiché qu'une fois : seule son empreinte est conservée. Relancer `install` est sans
 danger, les terminaux restent ouverts et un nouvel appareil est autorisé. Si une autre version est en place, `install`
@@ -33,27 +33,40 @@ refuse et ne touche à rien : `--replace` donne l'accord.
 
 | Chemin | Contenu |
 |---|---|
-| `~/.local/bin/relay-agent` | lien vers la version active |
-| `~/.local/share/relay/` | versions installées, tmux embarqué |
-| `~/.local/state/relay/` | sessions, demandes à la suite (`queue.json`), tâches programmées (`routines.json`), demandes enregistrées (`prompts.json`), tickets confiés (`issues.json`), fichiers joints (`files/`), versions (`versions.json`), états à restaurer (`points/`), relevés de consommation, sockets |
-| `~/.config/relay/` | `config.json`, noms, notes et couleurs des projets et worktrees (`projects.json`), certificat, empreintes des jetons, service de dictée et sa clé (`voice.json`) |
-| `~/.config/systemd/user/relay-{agent,tmux}.service` | les deux services |
+| `~/.local/bin/merja-agent` | lien vers la version active |
+| `~/.local/share/merja/` | versions installées, tmux embarqué |
+| `~/.local/state/merja/` | sessions, demandes à la suite (`queue.json`), tâches programmées (`routines.json`), demandes enregistrées (`prompts.json`), tickets confiés (`issues.json`), fichiers joints (`files/`), versions (`versions.json`), états à restaurer (`points/`), relevés de consommation, sockets |
+| `~/.config/merja/` | `config.json`, noms, notes et couleurs des projets et worktrees (`projects.json`), certificat, empreintes des jetons, service de dictée et sa clé (`voice.json`) |
+| `~/.config/systemd/user/merja-{agent,tmux}.service` | les deux services |
 
 Réglages de `config.json`, tous facultatifs : `port` (7410), `tailscale` (`true`), `roots` (dossiers de
 projets, choisis aussi dans l'app), `accounts`, `auto_update` (`false`), `trust_folders` (`false`, approuver
 les dossiers sans demander). Redémarrer l'agent après une modification à la main.
 
+### Un serveur installé sous l'ancien nom de Merja
+
+Jusqu'à la 0.5.0, le projet portait un autre nom. L'agent le lit dans l'installation présente et la reprend au démarrage.
+
+La mise à jour renomme les dossiers de `~/.config`, `~/.local/state` et `~/.local/share`, puis laisse un lien à chaque ancien
+emplacement, `~/.local/bin` compris : les terminaux ouverts, les appareils autorisés et un retour à la 0.5.0 continuent de
+fonctionner.
+
+Les deux services gardent leur ancien nom, car changer celui de tmux fermerait tous les terminaux.
+`systemctl --user list-units '*-agent.service' '*-tmux.service'` les affiche. La protection du serveur garde aussi ses fichiers
+SSH et fail2ban. `merja-agent uninstall` retire les dossiers, les liens et ces services. Une réinstallation ne crée ensuite que
+les nouveaux.
+
 ## Autres outils IA
 
-Ils s'installent dans le home, sans root. Ceux que npm distribue utilisent un Node.js à part, dans `~/.local/share/relay-tools`, avec un lanceur dans `~/.local/bin`. `relay-agent uninstall` laisse ce dossier en place. Le fonctionnement des mises à jour est décrit dans [l'app](app.md#mettre-à-jour-les-outils).
+Ils s'installent dans le home, sans root. Ceux que npm distribue utilisent un Node.js à part, dans `~/.local/share/merja-tools`, avec un lanceur dans `~/.local/bin`. `merja-agent uninstall` laisse ce dossier en place. Le fonctionnement des mises à jour est décrit dans [l'app](app.md#mettre-à-jour-les-outils).
 
 ## API
 
 Contrat : [`api/openapi.json`](../../api/openapi.json). Le flux des terminaux est décrit dans
-`crates/relay-protocol/src/stream.rs`. Sur le VPS, la socket locale évite le jeton :
+`crates/merja-protocol/src/stream.rs`. Sur le VPS, la socket locale évite le jeton :
 
 ```bash
-curl --unix-socket ~/.local/state/relay/agent.sock http://relay/v1/health
+curl --unix-socket ~/.local/state/merja/agent.sock http://merja/v1/health
 ```
 
 Tout ce qu'un autre programme peut faire par là, capacité par capacité : [piloter l'agent](piloter.md).
@@ -70,12 +83,12 @@ pour montrer la page. Chaque message binaire est un morceau du flux. Un port que
 
 `GET /v1/security` décrit ce qui protège le serveur, sans droits d'administrateur : une valeur `null` veut dire
 que l'agent ne peut pas le savoir. `POST /v1/security` ouvre un terminal où `sudo` lance le script
-[`apply.sh`](../../crates/relay-agent/src/security/apply.sh), le même que renvoie le champ `script`. L'agent, lui, ne
+[`apply.sh`](../../crates/merja-agent/src/security/apply.sh), le même que renvoie le champ `script`. L'agent, lui, ne
 devient jamais administrateur. `scripts/test-security.sh` applique ce script à de vrais Debian et Ubuntu jetables.
 
 ## Changer le compte d'une session
 
-`POST /v1/sessions/{id}/account` ferme l'outil, recopie la conversation dans le dossier du compte choisi, puis rouvre la session. En cas d'échec, elle est rouverte sur son ancien compte. Les fichiers de connexion ne sont ni lus ni copiés. `~/.local/state/relay/moves.json` retient chaque passage, pour compter les jetons sur le bon compte.
+`POST /v1/sessions/{id}/account` ferme l'outil, recopie la conversation dans le dossier du compte choisi, puis rouvre la session. En cas d'échec, elle est rouverte sur son ancien compte. Les fichiers de connexion ne sont ni lus ni copiés. `~/.local/state/merja/moves.json` retient chaque passage, pour compter les jetons sur le bon compte.
 
 ## Tâches programmées et demandes enregistrées
 
@@ -96,10 +109,10 @@ arrête la précédente. L'agent accepte dès deux caractères ; l'app en demand
 ## États à restaurer
 
 Avant une demande, l'agent écrit les fichiers du projet dans les objets du dépôt et les retient par
-`refs/relay/points/<session>/<état>`. Le texte de la demande (200 caractères au plus) et la liste des chemins à ne pas
+`refs/merja/points/<session>/<état>`. Le texte de la demande (200 caractères au plus) et la liste des chemins à ne pas
 toucher restent dans `points/`. Routes : `GET /v1/sessions/{id}/points`, `…/points/{état}`, `POST …/restore`. Les limites
 sont dans [l'app](app.md#revenir-en-arrière). Les états trop vieux ou sans session sont retirés toutes les heures.
-`relay-agent uninstall` laisse les références dans vos dépôts.
+`merja-agent uninstall` laisse les références dans vos dépôts.
 
 ## Tickets GitHub
 
@@ -111,15 +124,15 @@ Voir [les limites](app.md#tickets).
 
 L'API `/v1/library` installe des skills depuis des dépôts GitHub publics, après aperçu. Git doit être
 installé. Les skills vont dans `skills/` de chaque compte Claude et dans `~/.agents/skills` pour Codex.
-Les copies des dépôts sont dans `~/.local/state/relay/library/`. Une compilation de développement lit
-`RELAY_SKILLS_BASE` pour remplacer `https://github.com` (démonstration, tests).
+Les copies des dépôts sont dans `~/.local/state/merja/library/`. Une compilation de développement lit
+`MERJA_SKILLS_BASE` pour remplacer `https://github.com` (démonstration, tests).
 
 ## Dépanner
 
 | Symptôme | À faire |
 |---|---|
-| L'agent ne répond pas | `systemctl --user status relay-agent`, puis `journalctl --user -u relay-agent -n 50` |
-| Journal sans systemd | `~/.local/state/relay/agent.log` |
+| L'agent ne répond pas | `systemctl --user status merja-agent`, puis `journalctl --user -u merja-agent -n 50` |
+| Journal sans systemd | `~/.local/state/merja/agent.log` |
 | Pas d'adresse Tailscale dans `listening` | `tailscale ip` doit répondre ; l'agent vérifie toutes les 15 s |
-| Plus de détails | `systemctl --user edit relay-agent`, puis `Environment=RELAY_LOG=debug` |
+| Plus de détails | `systemctl --user edit merja-agent`, puis `Environment=MERJA_LOG=debug` |
 | Terminaux perdus à la déconnexion | voir le linger dans [ROOT-LIMITS.md](../../ROOT-LIMITS.md) |

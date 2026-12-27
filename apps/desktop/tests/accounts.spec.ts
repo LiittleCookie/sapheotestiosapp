@@ -27,7 +27,7 @@ async function second(page: Page, { vps }: Stage, five: [number, number], week: 
     used_percentage,
     resets_at: Math.floor(Date.now() / 1000) + left,
   });
-  execFileSync(join(vps.home, ".local/bin/relay-agent"), ["statusline"], {
+  execFileSync(join(vps.home, ".local/bin/merja-agent"), ["statusline"], {
     env: { HOME: vps.home, PATH: "/usr/bin:/bin", CLAUDE_CONFIG_DIR: dir },
     input: JSON.stringify({ rate_limits: { five_hour: window(five), seven_day: window(week) } }),
   });

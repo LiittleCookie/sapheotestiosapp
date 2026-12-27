@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
-const target = `${root}/apps/ios/RelayKit/Sources/RelayKit/API.swift`;
+const target = `${root}/apps/ios/MerjaKit/Sources/MerjaKit/API.swift`;
 const { schemas } = JSON.parse(readFileSync(`${root}/api/openapi.json`, "utf8")).components;
 
 /** Ce que l'iPhone lit ou envoie. Le reste du contrat ne concerne que l'app Mac. */

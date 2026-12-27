@@ -58,9 +58,9 @@ export const shell = {
       startup: "Attend votre accord pour démarrer",
     },
     noChat: {
-      unsupported: "Cet outil ne garde pas de journal que Relay sache lire.",
+      unsupported: "Cet outil ne garde pas de journal que Merja sache lire.",
       pending: "La conversation apparaîtra dès le premier échange.",
-      ambiguous: "Plusieurs conversations peuvent être celle de ce terminal. Relay ne devine pas.",
+      ambiguous: "Plusieurs conversations peuvent être celle de ce terminal. Merja ne devine pas.",
     },
     queued: (count: number) => plural(count, "demande à la suite", "demandes à la suite"),
     held: { paused: "en pause", failed: "en pause", limit: "limite", closed: "", question: "" },
@@ -148,7 +148,7 @@ export const shell = {
     title: "Bienvenue sur votre serveur",
     noProject: "Aucun projet pour l’instant",
     noProjectBody:
-      "Clonez un dépôt ou créez un dossier. Relay retrouve aussi les projets déjà présents dans vos dossiers.",
+      "Clonez un dépôt ou créez un dossier. Merja retrouve aussi les projets déjà présents dans vos dossiers.",
     noSession: "Aucune session ouverte",
     noSessionBody: "Lancez un agent ou un terminal. Il continuera sur le serveur, même Mac fermé.",
     chooseRoots: "Choisir mes dossiers",
@@ -240,7 +240,7 @@ export const shell = {
     of: (free: string, total: string) => `${free} sur ${total}`,
     load: "Processeur",
     uptime: "Agent démarré",
-    agent: "Agent Relay",
+    agent: "Agent Merja",
     agentVersion: (version: string) => `Version ${version}`,
     agentNewer: (current: string, next: string) =>
       current === next
@@ -257,7 +257,7 @@ export const shell = {
     rollbackFailed: "Le retour n’a pas abouti, la version en service est conservée",
     tools: "Outils IA",
     roots: "Dossiers de projets",
-    rootsBody: "Relay affiche les dépôts Git trouvés dans ces dossiers.",
+    rootsBody: "Merja affiche les dépôts Git trouvés dans ces dossiers.",
     addRoot: "Ajouter un dossier",
     rootPath: "Chemin sur le serveur",
     rootMissing: "Saisissez un chemin, par exemple ~/projets",
@@ -269,11 +269,11 @@ export const shell = {
     revoke: "Révoquer l’accès",
     phone: {
       add: "Ajouter un iPhone",
-      near: "Ouvrez Relay sur l’iPhone, avec Tailscale connecté au même compte : il propose ce serveur tout seul.",
+      near: "Ouvrez Merja sur l’iPhone, avec Tailscale connecté au même compte : il propose ce serveur tout seul.",
       scan: "S’il ne le trouve pas, visez ce code avec l’app.",
       qr: "QR code pour relier un iPhone à votre serveur",
       other:
-        "Pas d’appareil photo sous la main ? Copiez le lien, puis collez-le dans Relay sur l’iPhone.",
+        "Pas d’appareil photo sous la main ? Copiez le lien, puis collez-le dans Merja sur l’iPhone.",
       copy: "Copier le lien",
       remaining: (time: string) => `Ce code expire dans ${time}`,
       expired: "Ce code a expiré.",
@@ -286,12 +286,12 @@ export const shell = {
     revokeBody:
       "Cet appareil ne pourra plus ouvrir vos sessions. Il faudra le configurer de nouveau.",
     app: "Application",
-    appVersion: (version: string) => `Relay ${version}`,
+    appVersion: (version: string) => `Merja ${version}`,
     checkUpdate: "Vérifier maintenant",
     upToDate: "Aucune mise à jour trouvée",
     trust: "Approuver les nouveaux dossiers automatiquement",
     trustBody:
-      "Claude Code et Codex ne poseront plus la question avant d’ouvrir un dossier depuis Relay. Attention, un dossier peut contenir des réglages qui lancent du code.",
+      "Claude Code et Codex ne poseront plus la question avant d’ouvrir un dossier depuis Merja. Attention, un dossier peut contenir des réglages qui lancent du code.",
     updatesOff: "Cette version ne cherche pas de mise à jour : aucune adresse n’y est inscrite.",
     remove: "Retirer ce serveur",
     removeBody:
@@ -302,14 +302,14 @@ export const shell = {
   update: {
     available: "Nouvelle mise à jour disponible",
     version: (version: string) =>
-      `Relay ${version} s’installe puis se relance. Vos sessions continuent sur le serveur.`,
+      `Merja ${version} s’installe puis se relance. Vos sessions continuent sur le serveur.`,
     install: "Mettre à jour",
     ready: "Mise à jour installée",
-    readyBody: (version: string) => `Relay ${version} s’ouvrira au prochain lancement.`,
+    readyBody: (version: string) => `Merja ${version} s’ouvrira au prochain lancement.`,
     relaunch: "Relancer maintenant",
     auto: "Installer les mises à jour automatiquement",
     autoBody:
-      "Relay vérifie au démarrage puis toutes les demi-heures. La nouvelle version s’ouvre au lancement suivant.",
+      "Merja vérifie au démarrage puis toutes les demi-heures. La nouvelle version s’ouvre au lancement suivant.",
     installing: "Téléchargement",
     safe: "Vos sessions continuent sur le serveur pendant la mise à jour.",
     updatingAgent: "Installation en cours. Vos sessions continuent.",

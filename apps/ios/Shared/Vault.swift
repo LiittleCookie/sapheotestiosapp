@@ -1,5 +1,5 @@
 import Foundation
-import RelayKit
+import MerjaKit
 import Security
 
 /// Un serveur relié à cet iPhone. `id` est l'identifiant que l'agent a donné à l'appareil.
@@ -23,11 +23,11 @@ nonisolated struct Secrets: Codable, Sendable {
 /// Ce que l'app, l'île et les notifications partagent. Les secrets restent dans le Trousseau, sur cet
 /// iPhone seulement ; le reste est dans les réglages du groupe.
 nonisolated enum Vault {
-  static let group = Bundle.main.object(forInfoDictionaryKey: "RelayGroup") as? String ?? "group.fr.hugoinformatique.relay.ios"
+  static let group = Bundle.main.object(forInfoDictionaryKey: "MerjaGroup") as? String ?? "group.fr.hugoinformatique.merja.ios"
   static var shared: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
 
   private static let serversKey = "servers"
-  private static let service = "relay.server"
+  private static let service = "merja.server"
 
   static var servers: [Server] {
     get { shared.data(forKey: serversKey).flatMap { try? JSONDecoder().decode([Server].self, from: $0) } ?? [] }
@@ -105,13 +105,13 @@ nonisolated enum Vault {
 nonisolated enum Access {
   static let demo = DemoServer(folder: Bundle.main.url(forResource: "Demo", withExtension: nil) ?? Bundle.main.bundleURL)
 
-  static func api(_ server: Server, connections: Int = 6) -> RelayAPI? {
-    if server.isDemo { return RelayAPI(demo) }
+  static func api(_ server: Server, connections: Int = 6) -> MerjaAPI? {
+    if server.isDemo { return MerjaAPI(demo) }
     guard let secrets = Vault.secrets(server.id) else { return nil }
-    return RelayAPI(PinnedWire(host: server.host, port: server.port, fingerprint: server.fingerprint, token: secrets.token, connections: connections))
+    return MerjaAPI(PinnedWire(host: server.host, port: server.port, fingerprint: server.fingerprint, token: secrets.token, connections: connections))
   }
 
-  static func api(_ id: String) -> RelayAPI? { Vault.server(id).flatMap { api($0) } }
+  static func api(_ id: String) -> MerjaAPI? { Vault.server(id).flatMap { api($0) } }
 }
 
 /// Choix de l'utilisateur, lus aussi par les extensions.

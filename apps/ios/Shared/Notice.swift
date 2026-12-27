@@ -1,8 +1,8 @@
 import Foundation
-import RelayKit
+import MerjaKit
 import UserNotifications
 
-/// Les notifications de Relay : leur texte, leurs boutons, et de quoi y répondre.
+/// Les notifications de Merja : leur texte, leurs boutons, et de quoi y répondre.
 nonisolated enum Notice {
   /// Les catégories sont déclarées une fois pour toutes : une notification peut arriver app fermée.
   enum Category: String, CaseIterable {
@@ -70,7 +70,7 @@ nonisolated enum Notice {
       guard let ask = live.ask, let line = live.leading else { return }
       content.title = line.name
       content.subtitle = ask.content.title
-      content.body = ask.content.subject ?? (ask.others > 0 ? "Et \(Format.plural(ask.others, "autre demande", "autres demandes"))" : "Ouvrez Relay pour répondre")
+      content.body = ask.content.subject ?? (ask.others > 0 ? "Et \(Format.plural(ask.others, "autre demande", "autres demandes"))" : "Ouvrez Merja pour répondre")
       if case .question(let question) = ask.content, !question.options.isEmpty { content.body = question.options.joined(separator: "\n") }
       content.categoryIdentifier = category(ask).rawValue
       content.interruptionLevel = .timeSensitive

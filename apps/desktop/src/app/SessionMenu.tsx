@@ -37,7 +37,7 @@ export function SessionMenu({
   const points = useCan(server)("sessions.points") && keepsPoints(session);
   const close = () => setDialog(undefined);
   const accounts = useAccounts(server).data?.accounts;
-  // Changer de compte relance l'outil : seulement pour celui que Relay a lancé.
+  // Changer de compte relance l'outil : seulement pour celui que Merja a lancé.
   const several =
     !isVisitor(session) &&
     (accounts?.filter((account) => account.tool === session.kind).length ?? 0) > 1;

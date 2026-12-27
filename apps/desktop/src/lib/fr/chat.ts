@@ -135,7 +135,7 @@ export const chat = {
 
   request: {
     elsewhere: "À régler dans le terminal",
-    elsewhereBody: "Relay ne sait pas répondre à cette demande d’ici.",
+    elsewhereBody: "Merja ne sait pas répondre à cette demande d’ici.",
     inTerminal: "Répondre dans le terminal",
     position: (at: number, total: number) => `${at} sur ${total}`,
     approve: {

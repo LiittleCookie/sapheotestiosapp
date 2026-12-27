@@ -6,7 +6,7 @@ export function hidePanel(): void {
 }
 
 /** La grande fenêtre, sur cette session s'il y en a une. Le brouillon y déménage : jamais en double. */
-export function openRelay(target?: {
+export function openMerja(target?: {
   server: string;
   session: string;
   mode?: "chat" | "terminal";

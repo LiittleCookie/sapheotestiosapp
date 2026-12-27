@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import UserNotifications
 
 /// Remplace le texte générique vu par Apple par le vrai, déchiffré ici, sur l'iPhone.

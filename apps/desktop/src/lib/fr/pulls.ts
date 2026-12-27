@@ -6,7 +6,7 @@ const list = new Intl.ListFormat("fr-FR", { type: "conjunction" });
 export const pulls = {
   title: "Pull requests",
   loading: "Lecture de GitHub",
-  offline: "Relay relira GitHub dès le retour du serveur.",
+  offline: "Merja relira GitHub dès le retour du serveur.",
   refresh: "Relire maintenant",
   readAt: (when: string) => `Lu ${when}`,
   all: "Toutes les pull requests",
@@ -41,19 +41,19 @@ export const pulls = {
     unknown: "Ouverte",
   },
   more: (shown: number, open: number, name: string) =>
-    `${name} a ${open} pull requests ouvertes. Relay montre les ${shown} dernières modifiées.`,
+    `${name} a ${open} pull requests ouvertes. Merja montre les ${shown} dernières modifiées.`,
   hidden: (names: string[], me: string | undefined) =>
     `GitHub ne montre pas ${list.format(names)} ${me ? `au compte ${me}` : "à ce compte"}. Demandez l’accès au propriétaire du dépôt, ou connectez un autre compte.`,
 
   access: {
     missingTitle: "Il manque l’outil de GitHub",
     missingBody:
-      "Relay lit vos pull requests avec gh, l’outil officiel de GitHub. Il s’installe dans votre dossier personnel, sans droits d’administrateur.",
+      "Merja lit vos pull requests avec gh, l’outil officiel de GitHub. Il s’installe dans votre dossier personnel, sans droits d’administrateur.",
     install: "Installer gh",
     tool: "gh",
     signedOutTitle: "Connectez-vous à GitHub",
     signedOutBody:
-      "La connexion se fait sur github.com, avec un code à recopier. L’accès reste sur votre serveur, Relay ne le voit pas.",
+      "La connexion se fait sur github.com, avec un code à recopier. L’accès reste sur votre serveur, Merja ne le voit pas.",
     signIn: "Se connecter à GitHub",
     noneTitle: "Aucun projet n’est relié à GitHub",
     noneBody:
@@ -123,7 +123,7 @@ export const pulls = {
   files: (count: number) => plural(count, "fichier modifié", "fichiers modifiés"),
   noPatch: "Pas d’aperçu : le fichier est binaire, vide, renommé ou trop gros.",
   filesCut: (shown: number, total: number) =>
-    `Relay montre ${shown} fichiers sur ${total}. Les autres se lisent sur GitHub.`,
+    `Merja montre ${shown} fichiers sur ${total}. Les autres se lisent sur GitHub.`,
   discussion: "Discussion",
   discussionCut: "Les échanges les plus anciens se lisent sur GitHub.",
   settled: (count: number) => plural(count, "échange réglé", "échanges réglés"),

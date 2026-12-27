@@ -223,7 +223,7 @@ describe("demandes", () => {
     expect(go).toHaveBeenCalled();
   });
 
-  test("montre en entier ce qui sera accordé, même pour un outil que Relay ne classe pas", () => {
+  test("montre en entier ce qui sera accordé, même pour un outil que Merja ne classe pas", () => {
     show({
       type: "approval",
       tool: {

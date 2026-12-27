@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Relay agent",
-    "description": "API stable de l'agent Relay.",
+    "title": "Merja agent",
+    "description": "API stable de l'agent Merja.",
     "license": {
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
@@ -1030,7 +1030,7 @@
     },
     "/v1/library/installed/{id}": {
       "delete": {
-        "summary": "Retire une skill installée par Relay.",
+        "summary": "Retire une skill installée par Merja.",
         "operationId": "delete_library_installed_id",
         "parameters": [
           {
@@ -1941,7 +1941,7 @@
     },
     "/v1/projects/{id}/worktrees": {
       "get": {
-        "summary": "Tous les dossiers de travail du dépôt, même créés hors de Relay.",
+        "summary": "Tous les dossiers de travail du dépôt, même créés hors de Merja.",
         "operationId": "get_projects_id_worktrees",
         "parameters": [
           {
@@ -4289,7 +4289,7 @@
               "string",
               "null"
             ],
-            "description": "`null` si Relay ne sait pas mettre à jour la copie trouvée."
+            "description": "`null` si Merja ne sait pas mettre à jour la copie trouvée."
           },
           "vendor": {
             "type": "string"
@@ -6441,7 +6441,7 @@
           },
           "replace": {
             "type": "boolean",
-            "description": "Remplace aussi une skill installée par Relay puis modifiée à la main."
+            "description": "Remplace aussi une skill installée par Merja puis modifiée à la main."
           },
           "source": {
             "type": "string"
@@ -6456,7 +6456,7 @@
       },
       "InstalledSkill": {
         "type": "object",
-        "description": "Skill installée par Relay.",
+        "description": "Skill installée par Merja.",
         "required": [
           "id",
           "name",
@@ -6666,7 +6666,7 @@
               "string",
               "null"
             ],
-            "description": "Session que Relay a ouverte pour lui, tant qu'elle existe."
+            "description": "Session que Merja a ouverte pour lui, tant qu'elle existe."
           },
           "title": {
             "type": "string"
@@ -6975,7 +6975,7 @@
       },
       "LiveAgent": {
         "type": "object",
-        "description": "Agent IA qui tient le terminal en ce moment, quelle que soit la façon dont il a été lancé : par\nRelay, par un autre programme ou à la main dans un shell.",
+        "description": "Agent IA qui tient le terminal en ce moment, quelle que soit la façon dont il a été lancé : par\nMerja, par un autre programme ou à la main dans un shell.",
         "required": [
           "tool",
           "name",
@@ -6987,7 +6987,7 @@
               "string",
               "null"
             ],
-            "description": "Compte déclaré dans Relay. Absent s'il ne l'est pas, ou si l'outil n'en a pas."
+            "description": "Compte déclaré dans Merja. Absent s'il ne l'est pas, ou si l'outil n'en a pas."
           },
           "chat": {
             "$ref": "#/components/schemas/ChatAccess"
@@ -6997,7 +6997,7 @@
               "string",
               "null"
             ],
-            "description": "Dossier du compte, même s'il n'est pas déclaré dans Relay."
+            "description": "Dossier du compte, même s'il n'est pas déclaré dans Merja."
           },
           "conversation_id": {
             "type": [
@@ -7541,7 +7541,7 @@
       },
       "Measure": {
         "type": "string",
-        "description": "Réglage de sécurité que Relay sait appliquer.",
+        "description": "Réglage de sécurité que Merja sait appliquer.",
         "enum": [
           "ssh",
           "firewall",
@@ -7659,7 +7659,7 @@
               "string",
               "null"
             ],
-            "description": "Commande unique qui règle tout. `null` si Relay ne sait pas l'écrire pour ce système."
+            "description": "Commande unique qui règle tout. `null` si Merja ne sait pas l'écrire pour ce système."
           },
           "missing": {
             "type": "array",
@@ -7689,7 +7689,7 @@
               "string",
               "null"
             ],
-            "description": "Écrit librement, l'agent en fait un nom de branche. Une branche de ce nom est reprise si elle\nexiste. Par défaut, `relay-1`, `relay-2` et ainsi de suite."
+            "description": "Écrit librement, l'agent en fait un nom de branche. Une branche de ce nom est reprise si elle\nexiste. Par défaut, `merja-1`, `merja-2` et ainsi de suite."
           }
         }
       },
@@ -7705,7 +7705,7 @@
       },
       "Obstacle": {
         "type": "string",
-        "description": "Ce qui empêche Relay d'appliquer ces réglages.",
+        "description": "Ce qui empêche Merja d'appliquer ces réglages.",
         "enum": [
           "system",
           "admin"
@@ -9041,7 +9041,7 @@
               "string",
               "null"
             ],
-            "description": "Branche gardée : ses commits ne sont pas tous ailleurs, ou Relay ne l'a pas créée."
+            "description": "Branche gardée : ses commits ne sont pas tous ailleurs, ou Merja ne l'a pas créée."
           }
         }
       },
@@ -9737,7 +9737,7 @@
           },
           "ssh": {
             "$ref": "#/components/schemas/Guard",
-            "description": "Connexion par clé seulement. Actif si Relay l'a réglé, sinon `null` : ce que SSH accepte se constate\nde l'extérieur."
+            "description": "Connexion par clé seulement. Actif si Merja l'a réglé, sinon `null` : ce que SSH accepte se constate\nde l'extérieur."
           },
           "updates": {
             "$ref": "#/components/schemas/Guard"
@@ -10591,7 +10591,7 @@
         "properties": {
           "bundled": {
             "type": "boolean",
-            "description": "Vrai si Relay utilise son propre binaire tmux."
+            "description": "Vrai si Merja utilise son propre binaire tmux."
           },
           "running": {
             "type": "boolean"
@@ -10681,7 +10681,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Autres copies trouvées, que Relay n'utilise pas."
+            "description": "Autres copies trouvées, que Merja n'utilise pas."
           },
           "path": {
             "type": [
@@ -10798,7 +10798,7 @@
       },
       "TrustFolders": {
         "type": "object",
-        "description": "Approbation des dossiers ouverts depuis Relay : `GET` et `PUT /v1/folders/trust`.",
+        "description": "Approbation des dossiers ouverts depuis Merja : `GET` et `PUT /v1/folders/trust`.",
         "required": [
           "enabled"
         ],
@@ -11103,7 +11103,7 @@
               },
               "ours": {
                 "type": "boolean",
-                "description": "Sa branche a été créée par Relay."
+                "description": "Sa branche a été créée par Merja."
               },
               "processes": {
                 "type": "array",

@@ -138,7 +138,7 @@ test("une autre version de l'agent en place n'est remplacée qu'avec l'accord", 
   page,
   stage,
 }) => {
-  const old = join(stage.vps.home, ".local/bin/relay-agent");
+  const old = join(stage.vps.home, ".local/bin/merja-agent");
   mkdirSync(join(stage.vps.home, ".local/bin"), { recursive: true });
   writeFileSync(old, '#!/bin/sh\n[ "$1" = self-check ] && echo \'{"version":"0.0.1"}\'\n');
   chmodSync(old, 0o755);

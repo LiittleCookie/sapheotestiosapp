@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { attached } from "./attached";
 
-const path = (name: string) => `/h/.local/state/relay/files/abc-1/${"0a".repeat(16)}/${name}`;
+const path = (name: string) => `/h/.local/state/merja/files/abc-1/${"0a".repeat(16)}/${name}`;
 
 describe("fichiers joints d'un message", () => {
   it("montre le nom à la place du chemin ajouté à la fin", () => {

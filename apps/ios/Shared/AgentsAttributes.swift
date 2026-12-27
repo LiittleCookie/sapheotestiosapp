@@ -1,6 +1,6 @@
 import ActivityKit
 import Foundation
-import RelayKit
+import MerjaKit
 
 /// L'activité en direct d'un serveur : une seule pour tous ses agents. L'agent la nomme dans ses envois
 /// (`attributes-type`), son nom et ses champs font donc partie du contrat.

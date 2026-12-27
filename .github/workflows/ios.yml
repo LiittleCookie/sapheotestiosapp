@@ -38,7 +38,7 @@ jobs:
       - name: CarPlay absent, puis activé
         run: |
           bash apps/ios/scripts/carplay.sh 0
-          bash apps/ios/scripts/build.sh iphone RELAY_CARPLAY=1
+          bash apps/ios/scripts/build.sh iphone MERJA_CARPLAY=1
           bash apps/ios/scripts/carplay.sh 1
       - name: Noyau et liaison épinglée
         if: ${{ !cancelled() }}
@@ -47,7 +47,7 @@ jobs:
           mkdir -p build/logs
           node scripts/fake-agent.mjs 127.0.0.1 7411 build/link-kit > build/logs/faux-agent-noyau.log 2>&1 &
           for _ in $(seq 50); do [ -s build/link-kit ] && break; sleep 0.1; done
-          RELAY_LINK="$(cat build/link-kit)" swift test --package-path RelayKit 2>&1 | tee build/logs/noyau.log | grep -E "error:|✘|Test run|recorded" | head -60
+          MERJA_LINK="$(cat build/link-kit)" swift test --package-path MerjaKit 2>&1 | tee build/logs/noyau.log | grep -E "error:|✘|Test run|recorded" | head -60
           exit "${PIPESTATUS[0]}"
       - name: Journaux
         if: always()
@@ -118,7 +118,7 @@ jobs:
         run: |
           # « Essais : test4Ile test9Liaison » dans le message du commit n'essaie que ceux-là. Une phrase qui
           # commence pareil ne compte pas, et un nom inconnu échoue : ne rien essayer n'est pas une réussite.
-          all=$(sed -nE 's/^ *func (test[0-9]+[A-Za-z]*)\(.*/\1/p' apps/ios/UITests/RelayUITests*.swift)
+          all=$(sed -nE 's/^ *func (test[0-9]+[A-Za-z]*)\(.*/\1/p' apps/ios/UITests/MerjaUITests*.swift)
           only=$(git log -1 --format=%B | grep -E '^Essais :( test[0-9]+[A-Za-z]*)+ *$' | head -1 | cut -d: -f2- || true)
           for name in $only; do grep -qx "$name" <<< "$all" || { echo "Parcours inconnu : $name" >&2; exit 1; }; done
           part=()

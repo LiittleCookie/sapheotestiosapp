@@ -1,7 +1,7 @@
 import ActivityKit
 import AppIntents
 import Foundation
-import RelayKit
+import MerjaKit
 import WidgetKit
 
 /// Répond à un agent depuis la Dynamic Island, l'écran verrouillé ou un widget, sans ouvrir l'app.
@@ -39,8 +39,8 @@ struct AnswerIntent: LiveActivityIntent {
 nonisolated enum Answer {
   static func send(link: String, session: String, request: String, reply: String, label: String, allows: Bool) async {
     // Un bouton dessiné avant le réglage peut rester à l'écran : la règle se vérifie aussi au départ.
-    guard !(allows && Choice.asksFace) else { return await Island.note(.failed("Ouvrez Relay pour autoriser"), link) }
-    guard let api = Access.api(link), let reply = try? RelayAPI.decode(ChatReply.self, from: Data(reply.utf8)) else { return }
+    guard !(allows && Choice.asksFace) else { return await Island.note(.failed("Ouvrez Merja pour autoriser"), link) }
+    guard let api = Access.api(link), let reply = try? MerjaAPI.decode(ChatReply.self, from: Data(reply.utf8)) else { return }
     await Island.note(.sending(label), link)
     do {
       try await api.reply(session, request: request, reply)
@@ -54,7 +54,7 @@ nonisolated enum Answer {
     WidgetCenter.shared.reloadAllTimelines()
   }
 
-  static func refresh(_ link: String, _ api: RelayAPI) async {
+  static func refresh(_ link: String, _ api: MerjaAPI) async {
     // L'agent retire la demande tout de suite, mais l'outil met un instant à reprendre.
     try? await Task.sleep(for: .milliseconds(350))
     if let live = try? await api.live() { await Island.update(live, link) } else { await Island.note(nil, link) }

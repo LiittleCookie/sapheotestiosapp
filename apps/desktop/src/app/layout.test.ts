@@ -156,7 +156,7 @@ describe("conversation ou terminal", () => {
     const visitor = session("shell", live("claude"));
     expect(isVisitor(visitor)).toBe(true);
     expect(isVisitor(session("claude", live("claude")))).toBe(false);
-    // L'outil quitté, le même relancé à la main n'est plus celui que Relay a ouvert.
+    // L'outil quitté, le même relancé à la main n'est plus celui que Merja a ouvert.
     expect(isVisitor(session("claude", { ...live("claude"), tool_left: true }))).toBe(true);
     expect(isVisitor(session("claude", { tool_left: true }))).toBe(false);
     expect(isVisitor(session("shell", live("claude")))).toBe(true);

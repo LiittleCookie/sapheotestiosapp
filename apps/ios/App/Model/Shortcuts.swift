@@ -1,5 +1,5 @@
 import AppIntents
-import RelayKit
+import MerjaKit
 
 /// Une session, telle que Siri et Raccourcis la connaissent.
 struct SessionEntity: AppEntity {
@@ -29,7 +29,7 @@ struct AgentsStatusIntent: AppIntent {
   static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
 
   func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
-    guard let id = Vault.shared.string(forKey: Choice.current), let api = Access.api(id) else { return .result(value: "", dialog: "Aucun serveur n’est relié à Relay.") }
+    guard let id = Vault.shared.string(forKey: Choice.current), let api = Access.api(id) else { return .result(value: "", dialog: "Aucun serveur n’est relié à Merja.") }
     guard let live = try? await api.live() else { return .result(value: "", dialog: "Le serveur ne répond pas. Vérifiez Tailscale.") }
     Snapshot.live = live
     var words = "\(live.headline)."
@@ -53,15 +53,15 @@ struct OpenSessionIntent: OpenIntent {
 /// déverrouillage. Aucune de ces phrases n'autorise quoi que ce soit.
 private struct SiriLine {
   var session: Session
-  var api: RelayAPI
+  var api: MerjaAPI
 
   /// Sinon, la phrase qui dit pourquoi.
   struct Refusal: Error { var words: String }
 
   static func open(_ chosen: SessionEntity?, waitingFirst: Bool = false) async throws(Refusal) -> SiriLine {
     // Qui a demandé Face ID à l'ouverture n'attend pas que Siri lise ses agents à sa place.
-    if Choice.isOn(LockChoice.key, default: false) { throw Refusal(words: "Relay est verrouillé par Face ID. Ouvrez l’app.") }
-    guard let id = Vault.shared.string(forKey: Choice.current) else { throw Refusal(words: "Aucun serveur n’est relié à Relay.") }
+    if Choice.isOn(LockChoice.key, default: false) { throw Refusal(words: "Merja est verrouillé par Face ID. Ouvrez l’app.") }
+    guard let id = Vault.shared.string(forKey: Choice.current) else { throw Refusal(words: "Aucun serveur n’est relié à Merja.") }
     guard let api = Access.api(id) else { throw Refusal(words: "Je n’ai pas accès à votre serveur. Déverrouillez l’iPhone, puis réessayez.") }
     let sessions: [Session]
     do { sessions = try await api.sessions() } catch { throw Refusal(words: spoken(error)) }
@@ -82,7 +82,7 @@ private struct SiriLine {
 
 struct AskAgentIntent: AppIntent {
   static let title: LocalizedStringResource = "Demander à un agent"
-  static let description = IntentDescription("Envoie une demande à un agent, sans ouvrir Relay.")
+  static let description = IntentDescription("Envoie une demande à un agent, sans ouvrir Merja.")
   static let authenticationPolicy = IntentAuthenticationPolicy.alwaysAllowed
 
   @Parameter(title: "Session") var session: SessionEntity?
@@ -125,7 +125,7 @@ struct LastReplyIntent: AppIntent {
   }
 }
 
-struct RelayShortcuts: AppShortcutsProvider {
+struct MerjaShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     AppShortcut(
       intent: AskAgentIntent(),

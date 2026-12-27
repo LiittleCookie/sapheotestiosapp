@@ -11,7 +11,7 @@ import { useNow } from "./data";
 
 /**
  * Compte dont une session se sert : le sien, sinon celui par défaut de l'outil. D'un agent lancé à la
- * main, seul le compte que Relay reconnaît est connu.
+ * main, seul le compte que Merja reconnaît est connu.
  */
 export function accountOf(session: Session, accounts: Account[] | undefined) {
   const visitor = isVisitor(session);

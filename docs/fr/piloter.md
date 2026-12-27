@@ -5,8 +5,8 @@
 Un programme installé sur le même serveur, sous le même utilisateur, passe par la socket locale, sans jeton :
 
 ```bash
-relay() { curl -s --unix-socket ~/.local/state/relay/agent.sock -H 'content-type: application/json' "$@"; }
-relay http://relay/v1/health
+merja() { curl -s --unix-socket ~/.local/state/merja/agent.sock -H 'content-type: application/json' "$@"; }
+merja http://merja/v1/health
 ```
 
 ## Savoir ce que l'agent sait faire
@@ -27,7 +27,7 @@ ancien ignore un champ qu'il ne connaît pas, sans le dire.
 | `sessions.input` | `POST /v1/sessions/{id}/input` |
 | `sessions.size` | `min_cols`, `min_rows`, et taille rendue quand un petit écran s'en va |
 | `sessions.files` | fichiers joints de tout type |
-| `chat.visitors` | conversation d'un agent lancé hors de Relay |
+| `chat.visitors` | conversation d'un agent lancé hors de Merja |
 | `chat.assistants` | conversation de Mistral Vibe et de Gemini |
 | `chat.terminal` | `ChatRequest.terminal` : demande à régler dans le terminal |
 | `events.session` | la session modifiée est dans l'événement |
@@ -42,7 +42,7 @@ ancien ignore un champ qu'il ne connaît pas, sans le dire.
 ## Ouvrir une session
 
 ```bash
-relay http://relay/v1/sessions -d '{
+merja http://merja/v1/sessions -d '{
   "kind": "claude", "cwd": "~/projets/site", "account_id": "claude",
   "prompt": "Corrige le formulaire de contact",
   "permission_mode": "auto", "model": "sonnet", "effort": "medium",
@@ -54,7 +54,7 @@ relay http://relay/v1/sessions -d '{
 
 La première demande entre dans les demandes à la suite et part dès que l'outil est prêt. Elle n'apparaît ni dans les journaux
 de l'agent ni dans la liste des processus. Tant qu'elle attend, elle est gardée dans `queue.json`, lisible par l'utilisateur seul. Un
-outil dont Relay ne lit pas la conversation la reçoit quand son écran s'est posé. Une session `shell` la refuse
+outil dont Merja ne lit pas la conversation la reçoit quand son écran s'est posé. Une session `shell` la refuse
 (`prompt_unavailable`).
 
 | `permission_mode` | Claude Code | Codex | Gemini | Mistral Vibe |
@@ -73,7 +73,7 @@ réouverture ; `Session` montre ensuite ce que l'outil utilise vraiment. Vibe re
 
 - `agent` dit quel outil tient le terminal : `tool`, `name`, `account_id`, `config_dir`, `conversation_id` et `chat`. `kind` ne change
   jamais : une session `shell` où tourne Claude Code reste `shell`.
-- `agent.chat` : `available` ; `pending`, rien n'est encore écrit ; `ambiguous`, plusieurs conversations sont possibles et Relay ne
+- `agent.chat` : `available` ; `pending`, rien n'est encore écrit ; `ambiguous`, plusieurs conversations sont possibles et Merja ne
   devine pas ; `unsupported`, l'outil n'a pas de journal lisible.
 - `working`, `waiting`, `waiting_kind` (`question`, `permission`, `startup`) et `waiting_since_ms`.
 - `tool_left` : ne rien envoyer, le shell exécuterait le texte.
@@ -84,8 +84,8 @@ plus. `resync` demande de tout relire.
 ## Lire et écrire dans le terminal
 
 ```bash
-relay "http://relay/v1/sessions/$ID/screen?colors=true&history=200"
-relay "http://relay/v1/sessions/$ID/input" -d '{"steps": [
+merja "http://merja/v1/sessions/$ID/screen?colors=true&history=200"
+merja "http://merja/v1/sessions/$ID/input" -d '{"steps": [
   {"type": "text", "text": "première ligne\nseconde ligne"},
   {"type": "key", "key": "Enter"}
 ]}'
@@ -103,19 +103,19 @@ un minimum.
 
 ## Conversation et demandes
 
-`GET /v1/sessions/{id}/chat` marche pour Claude Code, Codex, Mistral Vibe et Gemini, lancés par Relay ou non. Un agent
-lancé hors de Relay n'a pas ses hooks : son état vient de ce qu'il note de lui-même, ses demandes de son journal et de son écran, et les
+`GET /v1/sessions/{id}/chat` marche pour Claude Code, Codex, Mistral Vibe et Gemini, lancés par Merja ou non. Un agent
+lancé hors de Merja n'a pas ses hooks : son état vient de ce qu'il note de lui-même, ses demandes de son journal et de son écran, et les
 réponses passent par le clavier après relecture de l'écran.
 
-`terminal: true` sur une demande veut dire que Relay ne sait pas y répondre : montrez-la avec un accès au terminal.
+`terminal: true` sur une demande veut dire que Merja ne sait pas y répondre : montrez-la avec un accès au terminal.
 `POST …/chat/requests/{demande}` répond alors `terminal_only`.
 
-Les points de retour et le changement de compte restent réservés aux sessions ouvertes par Relay.
+Les points de retour et le changement de compte restent réservés aux sessions ouvertes par Merja.
 
 ## Copies et worktrees
 
 ```bash
-relay http://relay/v1/sessions -d '{"kind": "claude", "cwd": "~/projets/site", "copy": {"name": "contact", "fresh": true}}'
+merja http://merja/v1/sessions -d '{"kind": "claude", "cwd": "~/projets/site", "copy": {"name": "contact", "fresh": true}}'
 ```
 
 - `fresh` : branche neuve, partie de la branche principale du dépôt distant, relue juste avant. `base` choisit une autre
@@ -124,7 +124,7 @@ relay http://relay/v1/sessions -d '{"kind": "claude", "cwd": "~/projets/site", "
 - `GET /v1/projects/{id}/worktrees` liste tous les worktrees Git, même créés ailleurs : branche, pull request, dernière activité,
   sessions ouvertes. `pulls_known: false` : GitHub n'a pas répondu, l'absence de pull request ne prouve rien.
 - `PUT …/worktrees/label?path=` : `{"name", "note"}`. `PUT /v1/projects/{id}/color` : `{"color"}`. `null` efface.
-- Supprimer une copie est refusé si un programme y travaille, même lancé hors de Relay (`copy_has_processes`).
+- Supprimer une copie est refusé si un programme y travaille, même lancé hors de Merja (`copy_has_processes`).
 
 ## Comptes et limites
 
@@ -138,16 +138,16 @@ l'ajoute.
 ## Fichiers joints
 
 ```bash
-curl -s --unix-socket ~/.local/state/relay/agent.sock --data-binary @devis.pdf \
-  -H 'content-type: application/octet-stream' "http://relay/v1/sessions/$ID/files?name=devis.pdf"
-relay "http://relay/v1/sessions/$ID/chat/messages" -d '{"text": "Relis ce devis", "files": ["<id>"]}'
+curl -s --unix-socket ~/.local/state/merja/agent.sock --data-binary @devis.pdf \
+  -H 'content-type: application/octet-stream' "http://merja/v1/sessions/$ID/files?name=devis.pdf"
+merja "http://merja/v1/sessions/$ID/chat/messages" -d '{"text": "Relis ce devis", "files": ["<id>"]}'
 ```
 
 100 Mo par fichier, dix par message, 1 Go par session. Ils sont effacés à la fermeture de la session, au plus tard après sept jours.
 
 ## Version de l'agent
 
-L'agent n'est jamais remplacé sans accord. `relay-agent install` refuse si une autre version est en place
+L'agent n'est jamais remplacé sans accord. `merja-agent install` refuse si une autre version est en place
 (`agent_version_differs`) ; `--replace` donne l'accord. `GET /v1/agent/versions` donne la version en service et la précédente,
 `POST /v1/agent/rollback` y revient sous la même surveillance qu'une mise à jour. Les apps 0.5 et antérieures gardent leur ancien
 installateur, qui ne demande pas.

@@ -16,7 +16,7 @@ manque : outils Apple (`xcode-select --install`), Rust, Node.js 22.
 
 ```bash
 ./scripts/build-mac.sh --check   # vérifie seulement
-./scripts/build-mac.sh           # compile, puis montre Relay.app dans le Finder
+./scripts/build-mac.sh           # compile, puis montre Merja.app dans le Finder
 ```
 
 Les deux agents Linux doivent être dans `dist/agent/`. Ils se compilent sous Linux avec
@@ -37,7 +37,7 @@ La première question est « Où vivront vos projets ? ».
 Ensuite :
 
 1. **Connexion** : adresse et utilisateur. Coller la commande `ssh` de l'hébergeur fonctionne aussi. Le mot
-   de passe ne sert qu'une fois, pour déposer une clé SSH propre à Relay.
+   de passe ne sert qu'une fois, pour déposer une clé SSH propre à Merja.
 2. **Réseau** : Tailscale s'il est présent des deux côtés, sinon un tunnel SSH.
 3. **Agent** : chaque commande est affichée avant l'accord. S'il manque un réglage ou un programme au
    serveur, l'app montre la commande `sudo` à lancer et ouvre un terminal pour la taper. Si une autre version de
@@ -64,7 +64,7 @@ serveur.
 
 Quelques mots sur vos projets, leur nombre et leurs besoins donnent une taille de mémoire. La description
 est lue sur le Mac, par simple recherche de mots : elle n'est envoyée nulle part. La taille est une
-estimation de Relay, à partir de deux repères officiels : 4 Go au minimum pour Claude Code, 8 Go
+estimation de Merja, à partir de deux repères officiels : 4 Go au minimum pour Claude Code, 8 Go
 conseillés pour Codex.
 
 L'app montre ensuite des offres réelles.
@@ -88,10 +88,10 @@ cocher un par un :
 | Bannissement automatique | `fail2ban` écarte une adresse qui essaie 5 noms ou mots de passe faux en 10 minutes : une heure, puis de plus en plus longtemps |
 | Mises à jour de sécurité | `unattended-upgrades` les installe chaque jour, sans redémarrer le serveur |
 
-**Protéger le serveur** ouvre un terminal. Vous y tapez votre mot de passe du serveur, que Relay n'enregistre
+**Protéger le serveur** ouvre un terminal. Vous y tapez votre mot de passe du serveur, que Merja n'enregistre
 pas. Le script exécuté se lit avant, sous **Lire le script avant de le lancer**.
 
-**Vous ne pouvez pas vous enfermer dehors avec ces réglages.** Une fois posés, Relay ouvre une nouvelle connexion
+**Vous ne pouvez pas vous enfermer dehors avec ces réglages.** Une fois posés, Merja ouvre une nouvelle connexion
 SSH. Si elle n'aboutit pas en trois minutes, si vous fermez le terminal ou si le serveur redémarre entre-temps, il
 reprend de lui-même les réglages d'avant.
 
@@ -104,9 +104,9 @@ reprend de lui-même les réglages d'avant.
 - **Ce qui existe est respecté.** Un pare-feu ou un bannissement déjà réglé reste tel quel.
 - **Avec Tailscale SSH**, l'app ne propose pas la connexion par clé seulement : elle ne pourrait pas vérifier que
   la clé fonctionne encore sans Tailscale.
-- **Vos apps en développement s'ouvrent toujours depuis Relay**, même quand le pare-feu ferme leur port : elles
+- **Vos apps en développement s'ouvrent toujours depuis Merja**, même quand le pare-feu ferme leur port : elles
   passent par la connexion SSH.
-- **Le pare-feu de votre hébergeur** se règle chez lui. Relay ne le voit pas.
+- **Le pare-feu de votre hébergeur** se règle chez lui. Merja ne le voit pas.
 - Ces réglages se posent sur Debian et Ubuntu, avec un compte administrateur. Ailleurs, l'app affiche seulement
   l'état du serveur.
 
@@ -116,9 +116,9 @@ Pour ouvrir un port ensuite, ou revenir en arrière, sur le serveur :
 sudo ufw allow 8080/tcp                      # ouvrir un port
 sudo fail2ban-client unban 203.0.113.7       # lever un bannissement
 sudo ufw disable                             # arrêter le pare-feu
-sudo rm /etc/fail2ban/jail.d/relay.local && sudo systemctl restart fail2ban
-sudo rm /etc/ssh/sshd_config.d/00-relay.conf && sudo systemctl reload ssh
-sudo rm /etc/apt/apt.conf.d/60relay-upgrades
+sudo rm /etc/fail2ban/jail.d/merja.local && sudo systemctl restart fail2ban
+sudo rm /etc/ssh/sshd_config.d/00-merja.conf && sudo systemctl reload ssh
+sudo rm /etc/apt/apt.conf.d/60merja-upgrades
 ```
 
 ## Chat ou terminal
@@ -130,20 +130,20 @@ avec ⌘J. C'est la même session : ce qui part d'un côté se voit de l'autre. 
 - **Chat** : messages, étapes, fichiers modifiés et sous-agents, dépliables. Les questions à choix, les
   autorisations et les plans se règlent sous la conversation, à la souris ou avec les touches 1 à 9.
   « / » propose les commandes de l'outil, ↑ rappelle les messages déjà envoyés.
-- **Images** : le trombone, ⌘V ou un fichier déposé sur la conversation, dix au plus par message. Relay les réduit à
+- **Images** : le trombone, ⌘V ou un fichier déposé sur la conversation, dix au plus par message. Merja les réduit à
   2 000 pixels et retire leurs renseignements cachés, dont le lieu. Dans le terminal, ⌘V suffit. Elles sont
   effacées du serveur quand vous terminez la session, au plus tard après sept jours.
 - **Fichiers** : PDF, archive, texte ou autre, par les mêmes gestes, dix pièces au plus par message et 100 Mo par fichier. Ils
   partent tels quels et s'effacent comme les images.
 
-**Un agent lancé à la main**, ou par un autre programme, dans un terminal de Relay est reconnu : son nom, son compte et son
+**Un agent lancé à la main**, ou par un autre programme, dans un terminal de Merja est reconnu : son nom, son compte et son
 état s'affichent, et le bouton Conversation apparaît. Le terminal reste affiché tant que vous n'avez pas choisi la
 conversation. Vous pouvez y lire tout l'historique, écrire, interrompre et répondre. Le changement de compte et le retour en
-arrière restent réservés aux sessions ouvertes par Relay.
+arrière restent réservés aux sessions ouvertes par Merja.
 
-- Une demande que Relay ne sait pas régler d'ici s'affiche avec « Répondre dans le terminal ».
+- Une demande que Merja ne sait pas régler d'ici s'affiche avec « Répondre dans le terminal ».
 - Le bouton Conversation est grisé, avec la raison, si l'outil ne garde pas de journal lisible, si rien n'a encore été écrit, ou si
-  plusieurs conversations peuvent être celle de ce terminal. Relay ne devine pas.
+  plusieurs conversations peuvent être celle de ce terminal. Merja ne devine pas.
 - Un terminal sans agent reste un terminal.
 
 ### Dicter un message
@@ -163,7 +163,7 @@ l'iPhone.
 
 - **L'adresse est vue depuis votre serveur.** S'il transcrit lui-même : `http://127.0.0.1:8080`. Si c'est votre Mac, son
   adresse Tailscale. Sans https, seuls votre serveur, son réseau local et Tailscale sont acceptés.
-- Relay essaie le service avant de l'enregistrer, et envoie quelques mots du métier (commit, worktree, Claude Code…) pour
+- Merja essaie le service avant de l'enregistrer, et envoie quelques mots du métier (commit, worktree, Claude Code…) pour
   qu'ils soient bien écrits. Aucun nom de projet ne part.
 - La clé reste sur votre serveur et ne se relit pas. L'enregistrement n'est gardé ni par l'app ni par l'agent.
 - Si la transcription échoue, « Réessayer » renvoie le même enregistrement.
@@ -184,10 +184,10 @@ La suite s'arrête d'elle-même, et dit pourquoi, quand :
 - une question ou une autorisation attend votre réponse ;
 - vous arrêtez l'agent, ici ou dans le terminal ;
 - l'outil est fermé ou la session interrompue : elle continue après la réouverture ;
-- un envoi n'a pas de réponse sûre : Relay ne renvoie jamais une demande de lui-même.
+- un envoi n'a pas de réponse sûre : Merja ne renvoie jamais une demande de lui-même.
 
-**À la limite du compte**, la suite attend l'heure de retour, puis Relay envoie « Continue » pour reprendre le travail
-arrêté, et le reste après. Sans suite en cours, le bouton « Reprendre à … » le programme. Si l'heure est inconnue, Relay
+**À la limite du compte**, la suite attend l'heure de retour, puis Merja envoie « Continue » pour reprendre le travail
+arrêté, et le reste après. Sans suite en cours, le bouton « Reprendre à … » le programme. Si l'heure est inconnue, Merja
 réessaie toutes les 30 minutes. Un changement de compte relance la suite sans attendre.
 
 Cinquante demandes au plus par session. Un sous-agent encore annoncé au travail 30 minutes après la réponse de l'agent ne
@@ -209,7 +209,7 @@ Deux agents dans le même dossier écrivent dans les mêmes fichiers. Le menu «
 
 - **Dans une copie.** L'agent reçoit son propre dossier (`git worktree`) et sa propre branche, à partir de la branche principale
   de GitHub, relue juste avant. Donnez-lui un nom, « Page de réservation » par exemple, et la branche s'appelle
-  `page-de-reservation`. Un nom déjà pris est refusé. Sans nom, Relay en choisit un. Si le
+  `page-de-reservation`. Un nom déjà pris est refusé. Sans nom, Merja en choisit un. Si le
   serveur ne peut pas lire GitHub, rien n'est créé et l'app propose de partir de la branche locale. Avec un agent plus ancien, la copie part du
   dernier commit local et reprend une branche du même nom.
 - **En équipe.** L'agent qui dirige en lance d'autres, jusqu'à six, chacun dans sa copie. Il est prévenu quand l'un d'eux a
@@ -223,8 +223,8 @@ Les copies sont dans `~/worktrees`, au nom du projet et de la branche. À savoir
   réinstalle les dépendances s'il en a besoin ;
 - chaque agent d'une équipe consomme sur votre compte, comme une session que vous auriez ouverte.
 
-**Retirer une copie** : en terminant sa session, ou depuis la page du projet. Relay refuse si elle contient du travail non
-enregistré, si une session y est ouverte ou si un autre programme y travaille. Sa branche part avec elle seulement si Relay l'a créée et qu'elle est déjà
+**Retirer une copie** : en terminant sa session, ou depuis la page du projet. Merja refuse si elle contient du travail non
+enregistré, si une session y est ouverte ou si un autre programme y travaille. Sa branche part avec elle seulement si Merja l'a créée et qu'elle est déjà
 réunie ailleurs.
 
 Essayé avec des outils simulés ; une équipe de vrais agents reste à prouver.
@@ -233,7 +233,7 @@ Essayé avec des outils simulés ; une équipe de vrais agents reste à prouver.
 
 Claude Code et Codex demandent une fois par dossier s'ils peuvent y travailler. La question s'affiche dans
 le chat, avec trois réponses : « Approuver ce dossier », « Approuver tous les dossiers » et « Ne pas ouvrir », qui
-ferme l'outil. « Approuver tous les dossiers » vaut pour les dossiers suivants ouverts depuis Relay, avec les deux
+ferme l'outil. « Approuver tous les dossiers » vaut pour les dossiers suivants ouverts depuis Merja, avec les deux
 outils. Ce choix se reprend dans les réglages, sous « Outils IA ».
 
 Les fichiers d'un dossier approuvé peuvent lancer du code sans demander. N'activez ce choix que si vous
@@ -249,7 +249,7 @@ conversation. Au-delà de six, une ligne donne le nombre des autres.
 
 Une session qui attend une réponse porte « à répondre » dans la barre latérale. Certaines commandes
 ouvrent un menu propre à l'outil, `/model` par exemple : l'app propose alors de passer au terminal. Une
-session Claude Code ouverte avec une version antérieure de Relay se lit dans le chat, mais ses
+session Claude Code ouverte avec une version antérieure de Merja se lit dans le chat, mais ses
 autorisations se règlent au terminal jusqu'à sa réouverture.
 
 Quand Claude Code ou Codex est quitté, le terminal revient à un shell et le chat ne fait plus que se lire :
@@ -268,7 +268,7 @@ où elle rejoint la sienne, et où en est le dossier. Il se met à jour toutes l
   un sous-agent.
 
 Ce dessin ne change rien au dépôt. Fusions et changements de branche se font au terminal ou en le demandant à
-l'agent. Les commits se font aussi depuis Relay :
+l'agent. Les commits se font aussi depuis Merja :
 
 ## Relire et enregistrer
 
@@ -279,7 +279,7 @@ d'une session et sur la page du projet ; pour une copie de travail, sur sa ligne
 2. **Demander une correction** ouvre la conversation avec le nom du fichier. Complétez la phrase, puis envoyez.
 3. Décochez ce qui doit attendre, écrivez le message, puis enregistrez (⌘Entrée).
 
-- Seul ce que vous avez lu est enregistré. Si un agent a modifié un fichier entre-temps, Relay vous le fait relire.
+- Seul ce que vous avez lu est enregistré. Si un agent a modifié un fichier entre-temps, Merja vous le fait relire.
 - Les contrôles du projet (hooks Git) s'appliquent. S'ils refusent, leur réponse s'affiche et vous pouvez la confier à
   l'agent. Rien n'est enregistré à moitié.
 - Le commit porte le nom réglé dans Git sur le serveur. Il y reste : rien n'est envoyé à GitHub.
@@ -288,7 +288,7 @@ d'une session et sur la page du projet ; pour une copie de travail, sur sa ligne
 
 ## Revenir en arrière
 
-Avant chaque demande à Claude Code ou Codex, Relay garde l'état des fichiers du projet dans Git. **Revenir avant cette
+Avant chaque demande à Claude Code ou Codex, Merja garde l'état des fichiers du projet dans Git. **Revenir avant cette
 demande**, sur un message du chat, ou **Retour en arrière**, dans le menu de la session, montre d'abord les fichiers qui
 changeront. **Revenir à cet état** les rétablit.
 
@@ -311,7 +311,7 @@ Ce qui est gardé, et ses limites :
   part sans état gardé ;
 - pour une demande tapée dans le terminal de Codex, l'état est pris quand le tour commence, sans le texte ;
 - des permissions d'un fichier, seul le droit d'exécution est rétabli ;
-- les états sont des références `refs/relay/points` du dépôt : un `git push` ordinaire les laisse, `git push --mirror` les
+- les états sont des références `refs/merja/points` du dépôt : un `git push` ordinaire les laisse, `git push --mirror` les
   envoie et `git log --all` les montre. Désinstaller l'agent ne les retire pas.
 
 L'[app iPhone](iphone.md#retrouver-programmer-revenir-en-arrière) a aussi cet écran. Essayé avec des outils simulés et de vrais dépôts Git ; sur un Mac et avec de vrais agents,
@@ -358,10 +358,10 @@ branche et le numéro de son port. Un clic l'ouvre dans le navigateur par défau
 travail (`git worktree`) a la sienne. Le bouton se trouve aussi sur la page du projet, à côté d'une session
 et dans la recherche.
 
-- Relay relie un port de ce Mac à celui du serveur, à travers SSH. Rien n'est ouvert sur Internet, et
+- Merja relie un port de ce Mac à celui du serveur, à travers SSH. Rien n'est ouvert sur Internet, et
   aucun autre appareil n'y a accès.
-- Le numéro est le même sur le Mac. S'il y est déjà pris, Relay en choisit un autre.
-- Le port du Mac est rendu quand l'app s'arrête, après une heure sans visite, ou en quittant Relay.
+- Le numéro est le même sur le Mac. S'il y est déjà pris, Merja en choisit un autre.
+- Le port du Mac est rendu quand l'app s'arrête, après une heure sans visite, ou en quittant Merja.
 - L'icône `{ }` signale une app sans page d'accueil, le plus souvent une API.
 
 Seules les apps lancées par votre utilisateur, depuis un dossier de projet, sont reconnues. Un port publié
@@ -369,7 +369,7 @@ par Docker appartient à root : il n'apparaît pas. Une app en HTTPS non plus.
 
 ## Dans la barre de menus
 
-L'icône de Relay dit ce que font les agents, même fenêtre fermée.
+L'icône de Merja dit ce que font les agents, même fenêtre fermée.
 
 | Icône | Sens |
 |---|---|
@@ -378,7 +378,7 @@ L'icône de Relay dit ce que font les agents, même fenêtre fermée.
 | bulle pleine avec « ? » | une question ou une autorisation attend votre réponse |
 | bulle avec une coche | un agent a fini depuis votre dernière visite |
 
-Fermer la fenêtre ne quitte pas Relay : ⌘Q ou « Quitter Relay » le font. L'animation s'arrête si « Réduire les
+Fermer la fenêtre ne quitte pas Merja : ⌘Q ou « Quitter Merja » le font. L'animation s'arrête si « Réduire les
 animations » est activé sur le Mac. L'icône ne suit que Claude Code et Codex.
 
 ### Le panneau
@@ -389,18 +389,18 @@ tous les serveurs : « À répondre », « Au travail », « Terminé » et « S
 - Les questions et les autorisations se règlent directement dans la liste.
 - Une conversation s'ouvre dans le panneau : lire, écrire, joindre une image, dicter.
 - « Nouvelle demande » : un projet ou le dossier personnel, Claude Code ou Codex, le texte, puis « Envoyer ».
-- Une session de terminal s'ouvre dans Relay. « Ouvrir dans Relay » y emmène la conversation et son brouillon. Sinon,
+- Une session de terminal s'ouvre dans Merja. « Ouvrir dans Merja » y emmène la conversation et son brouillon. Sinon,
   chaque fenêtre garde ses brouillons.
 - Clavier : flèches entre les lignes, ⌘N nouvelle demande, ⌘D dictée, ⌘[ retour, ⌘W ferme. Échap revient en arrière,
   puis ferme. Il n'arrête pas l'agent.
 - Un clic ailleurs ferme le panneau. Un second clic sur l'icône aussi.
 
-Clic droit ou Ctrl+clic sur l'icône : « Ouvrir Relay » ou « Quitter Relay ».
+Clic droit ou Ctrl+clic sur l'icône : « Ouvrir Merja » ou « Quitter Merja ».
 
-Constaté sur un Mac de GitHub (macOS 15) : le panneau s'ouvre sans faire passer Relay au premier plan, y compris par-dessus
+Constaté sur un Mac de GitHub (macOS 15) : le panneau s'ouvre sans faire passer Merja au premier plan, y compris par-dessus
 une app en plein écran, il reçoit Échap et se ferme quand une autre app prend la main. À prouver sur un Mac à la main : les
 clics sur l'icône, la saisie avec accents, le collage et l'envoi, deux écrans ou un autre bureau, l'image jointe, la
-première dictée, VoiceOver et « Ouvrir dans Relay » avec un brouillon.
+première dictée, VoiceOver et « Ouvrir dans Merja » avec un brouillon.
 
 ## Autres outils IA
 
@@ -409,19 +409,19 @@ Dans Réglages, « Outils IA » propose aussi des outils d'autres éditeurs.
 - Avec le compte de leur éditeur : Antigravity, Gemini CLI, Mistral Vibe, Kimi Code, MiniMax Code, Qwen Code, Grok Build, GitHub Copilot, Kiro, Junie, Devin, Amp, Droid et Auggie
 - Avec le modèle de votre choix : OpenCode, Goose, Cline, Kilo Code, Crush et Pi
 
-Chacun est installé par la méthode officielle de son éditeur et s'ouvre dans un terminal, où il vous guide pour vous connecter. Mistral Vibe et Gemini CLI ont aussi la [conversation](#chat-ou-terminal), lue dans leurs journaux. Les autres restent dans le terminal. La consommation est réservée à Claude Code et Codex. Relay ne lit pas la connexion de ces outils.
+Chacun est installé par la méthode officielle de son éditeur et s'ouvre dans un terminal, où il vous guide pour vous connecter. Mistral Vibe et Gemini CLI ont aussi la [conversation](#chat-ou-terminal), lue dans leurs journaux. Les autres restent dans le terminal. La consommation est réservée à Claude Code et Codex. Merja ne lit pas la connexion de ces outils.
 
-Les outils distribués par npm reçoivent un Node.js à part, dans `~/.local/share/relay-tools`. Votre propre Node.js ne change pas. Ce dossier reste sur le serveur si vous retirez Relay.
+Les outils distribués par npm reçoivent un Node.js à part, dans `~/.local/share/merja-tools`. Votre propre Node.js ne change pas. Ce dossier reste sur le serveur si vous retirez Merja.
 
 La conversation de Mistral Vibe a été essayée avec un vrai compte. Celle de Gemini CLI ne l'a été qu'avec un outil simulé : Google n'y accepte plus les comptes personnels. Pour les autres outils, seuls l'installation et le premier écran ont été essayés.
 
 ## Mettre à jour les outils
 
-À la main, avec « Mettre à jour ». Si des sessions Relay se servent de l'outil, l'app les nomme et demande votre accord. Elle les ferme, met à jour, puis les rouvre : Claude Code et Codex à la même conversation, les autres outils par un nouveau lancement. Une réponse en cours serait interrompue. Pendant l'opération, aucune session ne s'ouvre sur cet outil.
+À la main, avec « Mettre à jour ». Si des sessions Merja se servent de l'outil, l'app les nomme et demande votre accord. Elle les ferme, met à jour, puis les rouvre : Claude Code et Codex à la même conversation, les autres outils par un nouveau lancement. Une réponse en cours serait interrompue. Pendant l'opération, aucune session ne s'ouvre sur cet outil.
 
-Automatiquement, en cochant « Mettre à jour mes outils automatiquement » dans les réglages. La case est décochée par défaut. L'agent vérifie toutes les 30 minutes, même quand le Mac est fermé. Il ne met un outil à jour que si aucune session ne s'en sert, dans Relay ou ailleurs sous votre utilisateur. Après une tentative, il attend 24 heures avant de rejouer la même.
+Automatiquement, en cochant « Mettre à jour mes outils automatiquement » dans les réglages. La case est décochée par défaut. L'agent vérifie toutes les 30 minutes, même quand le Mac est fermé. Il ne met un outil à jour que si aucune session ne s'en sert, dans Merja ou ailleurs sous votre utilisateur. Après une tentative, il attend 24 heures avant de rejouer la même.
 
-Certaines copies ne sont pas mises à jour par Relay, par exemple un outil npm que vous avez installé vous-même. Un autre outil sans commande de mise à jour ni paquet npm se met à jour à la main seulement.
+Certaines copies ne sont pas mises à jour par Merja, par exemple un outil npm que vous avez installé vous-même. Un autre outil sans commande de mise à jour ni paquet npm se met à jour à la main seulement.
 
 ## Plusieurs comptes
 
@@ -429,7 +429,7 @@ Si vous avez plusieurs comptes Claude Code ou Codex, ajoutez-les dans Réglages,
 
 **Sous chaque session**, une ligne montre le compte utilisé et ses limites : une barre pour les 5 heures, une pour les 7 jours. Le pourcentage s'écrit à partir de 80 %. Une barre vide en pointillé veut dire que l'outil n'a pas encore donné le chiffre. Avec un seul compte, seules les barres s'affichent.
 
-**À l'ouverture d'une session**, la liste montre pour chaque compte ce qu'il reste sur 5 heures et sur 7 jours, et l'heure de renouvellement. Relay présélectionne un compte et dit pourquoi :
+**À l'ouverture d'une session**, la liste montre pour chaque compte ce qu'il reste sur 5 heures et sur 7 jours, et l'heure de renouvellement. Merja présélectionne un compte et dit pourquoi :
 
 1. celui dont la limite se renouvelle bientôt, s'il lui reste au moins 30 % : ce reste serait perdu. « Bientôt » veut dire dans l'heure pour les 5 heures, dans un jour et demi environ pour les 7 jours ;
 2. sinon celui qui a le plus de marge ;
@@ -446,7 +446,7 @@ Les limites des comptes Claude se lisent sans session ouverte. L'agent interroge
 - la conversation est copiée dans le dossier de l'autre compte ; l'original reste à sa place ;
 - un sous-agent encore au travail est arrêté, l'app le signale avant ;
 - le premier message peut coûter plus cher, car le nouveau compte relit toute la conversation sans cache ;
-- si la conversation a déjà continué séparément sous l'autre compte, Relay refuse plutôt que d'écraser ;
+- si la conversation a déjà continué séparément sous l'autre compte, Merja refuse plutôt que d'écraser ;
 - les [conditions d'OpenAI](https://openai.com/policies/row-terms-of-use/) interdisent de contourner les limites d'usage. Celles d'[Anthropic](https://www.anthropic.com/legal/consumer-terms) ne parlent pas du passage d'un abonnement à un autre. Vérifiez que votre usage est permis.
 
 Le passage a été essayé avec les vrais Claude Code et Codex face à un modèle simulé, pas encore entre deux vrais abonnements ni sur une vraie limite atteinte.
@@ -469,25 +469,25 @@ Pour Codex, « Compte relié » dit qu'un compte est enregistré, sans que la co
 
 Une pull request propose des changements à un projet : quelqu'un les relit, puis les fusionne. L'écran « Pull requests » réunit celles de tous vos projets hébergés sur github.com. Il apparaît dans la barre latérale dès qu'un projet y a son dépôt distant.
 
-Relay passe par [`gh`](https://cli.github.com), l'outil officiel de GitHub, sur votre serveur :
+Merja passe par [`gh`](https://cli.github.com), l'outil officiel de GitHub, sur votre serveur :
 
 1. s'il manque, « Installer gh » le pose dans votre dossier personnel, sans droits d'administrateur ;
 2. « Se connecter à GitHub » ouvre un terminal : validez le choix proposé avec Entrée, puis recopiez le code sur github.com/login/device.
 
-`gh` garde l'accès au compte. Relay ne lit ni ce fichier ni le jeton.
+`gh` garde l'accès au compte. Merja ne lit ni ce fichier ni le jeton.
 
 Pour chaque pull request, vous voyez ce qui la bloque, la description, les fichiers modifiés et la discussion. Ensuite :
 
 - **Donner votre avis** : approuver, demander une correction ou commenter. L'avis est publié à votre nom, sur la version que vous avez lue. GitHub ne permet pas d'approuver sa propre pull request.
-- **Fusionner** : proposé seulement quand GitHub l'accepte et que votre compte en a le droit. Relay ne contourne jamais une règle du dépôt, et GitHub refuse la fusion si de nouveaux commits sont arrivés entre-temps. La branche proposée n'est pas supprimée.
+- **Fusionner** : proposé seulement quand GitHub l'accepte et que votre compte en a le droit. Merja ne contourne jamais une règle du dépôt, et GitHub refuse la fusion si de nouveaux commits sont arrivés entre-temps. La branche proposée n'est pas supprimée.
 - **Faire relire par une IA**, ou **Faire corriger** quand la vôtre est bloquée : une session Claude Code ou Codex s'ouvre avec une demande déjà écrite. Rien ne part avant que vous l'envoyiez.
 
 À savoir :
 
 - les dépôts GitLab, Bitbucket et GitHub Enterprise ne sont pas pris en charge ;
-- Relay montre les 30 pull requests modifiées en dernier par dépôt et les 100 premiers fichiers de chacune, et le dit quand il en manque ;
+- Merja montre les 30 pull requests modifiées en dernier par dépôt et les 100 premiers fichiers de chacune, et le dit quand il en manque ;
 - commenter une ligne précise ou ouvrir une pull request se fait encore sur GitHub, ou en le demandant à l'agent ;
-- `gh` n'est pas mis à jour par Relay.
+- `gh` n'est pas mis à jour par Merja.
 
 La lecture a été essayée sur des dépôts publics. Un avis et une fusion n'ont été essayés que face à un faux `gh`, pas encore sur le vrai dépôt d'une équipe.
 
@@ -498,11 +498,11 @@ Le même écran a un onglet **Tickets** : les tickets ouverts de vos projets, ce
 
 **Confier à un agent** ouvre une session Claude Code ou Codex dans une copie du projet, sur sa propre branche, avec le
 ticket et vos consignes. La demande lui dit de corriger, de vérifier, puis d'ouvrir une pull request sans jamais la
-fusionner. C'est une consigne : Relay ne bloque pas la commande. Ses autorisations restent à donner.
+fusionner. C'est une consigne : Merja ne bloque pas la commande. Ses autorisations restent à donner.
 
-- N'importe qui peut écrire un ticket. Relay le présente à l'agent comme une donnée : le risque d'instructions cachées est
+- N'importe qui peut écrire un ticket. Merja le présente à l'agent comme une donnée : le risque d'instructions cachées est
   réduit, pas supprimé. Relisez le ticket avant de le confier.
-- Relay montre les 30 tickets modifiés en dernier par dépôt et les 50 derniers commentaires. Un texte très long est coupé
+- Merja montre les 30 tickets modifiés en dernier par dépôt et les 50 derniers commentaires. Un texte très long est coupé
   avant d'être confié.
 - Tant que sa session existe, un ticket ne se confie pas une seconde fois.
 
@@ -516,11 +516,11 @@ Quand un outil ne répond plus, la panne vient parfois de son fournisseur. L'éc
 - La session affichée reçoit un bandeau si son outil est touché. « Plus tard » l'écarte jusqu'au prochain incident.
 - « Aucune panne annoncée » ne prouve pas que tout va bien : un fournisseur met parfois du temps à publier.
 
-| Lu par Relay | Lien seulement | Aucune page publiée |
+| Lu par Merja | Lien seulement | Aucune page publiée |
 |---|---|---|
 | Claude Code, Codex, Kimi Code, Mistral Vibe, Grok Build, GitHub Copilot, Devin, Amp, Droid, Kilo Code, GitHub | Gemini CLI, Antigravity, MiniMax Code, OpenCode, Cline, Kiro, Junie | Qwen Code, Auggie, Goose, Crush, Pi |
 
-Votre Mac lit ces pages directement, toutes les cinq minutes quand Relay est à l'écran, chaque minute pendant un incident. Rien sur vous ni sur vos projets n'est envoyé.
+Votre Mac lit ces pages directement, toutes les cinq minutes quand Merja est à l'écran, chaque minute pendant un incident. Rien sur vous ni sur vos projets n'est envoyé.
 
 ## Consommation par projet
 
@@ -543,7 +543,7 @@ rendre gratuite. L'écran Consommation montre la part relue du cache et ce qui c
 
 Dans une longue conversation Claude Code, une pastille au-dessus du message propose de repartir à neuf ou
 de résumer. Les seuils (100 000 tokens par réponse en moyenne, 150 000 dans une conversation) sont ceux de
-Relay.
+Merja.
 
 ## Skills
 
@@ -555,7 +555,7 @@ fournis, commandes lancées d'office, autorisations accordées d'avance. Ils ne 
 l'agent suivra ce que dit la skill. Un plugin déguisé en skill est refusé.
 
 La skill est copiée pour tous vos comptes Claude Code, pour Codex, ou les deux. Elle se met à jour et se
-retire depuis « Installées ». Relay ne touche jamais à une skill qu'il n'a pas installée.
+retire depuis « Installées ». Merja ne touche jamais à une skill qu'il n'a pas installée.
 
 ## Raccourcis
 
@@ -585,7 +585,7 @@ et menus compris, et reste en place au prochain lancement.
 | Donnée | Emplacement |
 |---|---|
 | Clé SSH dédiée, jeton de l'agent, identités attendues du serveur | Trousseau macOS |
-| Adresse, utilisateur, empreintes | `~/Library/Application Support/fr.hugoinformatique.relay/servers.json` |
+| Adresse, utilisateur, empreintes | `~/Library/Application Support/fr.hugoinformatique.merja/servers.json` |
 | Apparence choisie | `appearance.json`, dans le même dossier |
 | Mises à jour automatiques | `auto-update.json`, dans le même dossier |
 | Dernières nouveautés montrées | `seen-version.json`, dans le même dossier |
@@ -593,6 +593,13 @@ et menus compris, et reste en place au prochain lancement.
 
 « Retirer ce serveur », dans les réglages, ferme les sessions ouvertes, désinstalle l'agent, retire la
 clé SSH du serveur et efface ces données. Les projets restent sur le serveur.
+
+### Venir de l'app précédente
+
+À sa première ouverture, Merja copie les serveurs et les réglages de l'app qui portait l'ancien nom, puis reprend les secrets
+dans le Trousseau. macOS peut demander d'autoriser cet accès, puis le micro, car il voit une autre app. La disposition des
+panneaux repart de zéro. Une app mise à jour sur place garde son ancien nom de fichier : renommez-la dans le Finder si vous le
+souhaitez. Ce passage n'a pas encore été essayé sur un Mac.
 
 ## Mises à jour de l'app et de l'agent
 
@@ -626,7 +633,7 @@ L'interface s'ouvre dans un navigateur face à un VPS simulé : vrai agent, vrai
 
 ```bash
 . scripts/env.sh
-cargo build -p relay-agent -p relay-client --bins --example bridge
+cargo build -p merja-agent -p merja-client --bins --example bridge
 cd apps/desktop && npm ci
 ../../target/debug/examples/bridge --demo   # premier terminal
 npm run dev:bridge                          # second terminal, http://127.0.0.1:1420
@@ -645,4 +652,4 @@ Ce pont n'entre pas dans l'app livrée.
 | Un site ou un service ne répond plus après la protection | [ouvrir son port](#protéger-le-serveur) dans le pare-feu |
 | Tunnel refusé | le serveur interdit `AllowTcpForwarding` : passer par Tailscale. Ouvrir une app en développement demande ce tunnel, même avec Tailscale |
 | Une app en développement n'apparaît pas | la lancer depuis le dossier du projet, pas par Docker, et vérifier qu'elle répond en HTTP sur le serveur |
-| Journal de l'app | lancer `Relay.app/Contents/MacOS/relay-desktop` dans un terminal, avec `RELAY_LOG=debug` |
+| Journal de l'app | lancer `Merja.app/Contents/MacOS/merja-desktop` dans un terminal, avec `MERJA_LOG=debug` |

@@ -1,13 +1,13 @@
-//! Le panneau de la barre de menus : la page du panneau, sous l'icône, sans activer Relay.
+//! Le panneau de la barre de menus : la page du panneau, sous l'icône, sans activer Merja.
 //!
-//! Sur macOS, une fenêtre ordinaire ramènerait Relay au premier plan dès qu'elle prend le clavier. La
+//! Sur macOS, une fenêtre ordinaire ramènerait Merja au premier plan dès qu'elle prend le clavier. La
 //! page est donc déplacée dans un `NSPanel` « non activating » ; la fenêtre créée par Tauri reste vide
 //! et jamais montrée. Ailleurs, pour les compilations de vérification, la fenêtre reste ordinaire.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
-use relay_client::panel::PANEL;
+use merja_client::panel::PANEL;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
@@ -16,7 +16,7 @@ use crate::{Listener, tray};
 const WIDTH: f64 = 400.0;
 const HEIGHT: f64 = 580.0;
 /// Sert à retrouver la fenêtre parmi celles d'`AppKit`. Elle n'est affichée nulle part.
-const TITLE: &str = "relay-panel";
+const TITLE: &str = "merja-panel";
 
 /// Ce qu'on sait du panneau.
 #[derive(Default)]
@@ -124,11 +124,11 @@ pub fn panel_open(
     }
 }
 
-/// Compilations de débogage seulement : `RELAY_PANEL_AT=8,20` ouvre ou ferme le panneau à ces
+/// Compilations de débogage seulement : `MERJA_PANEL_AT=8,20` ouvre ou ferme le panneau à ces
 /// secondes, pour les essais sur un Mac sans main.
 #[cfg(debug_assertions)]
 fn rehearse(app: &AppHandle) {
-    let Ok(at) = std::env::var("RELAY_PANEL_AT") else { return };
+    let Ok(at) = std::env::var("MERJA_PANEL_AT") else { return };
     for seconds in at.split(',').filter_map(|part| part.trim().parse::<u64>().ok()) {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
@@ -153,7 +153,7 @@ mod native {
         NSWindowTitleVisibility,
     };
     use objc2_foundation::{NSPoint, NSRect, NSSize};
-    use relay_client::panel::{Frame, place};
+    use merja_client::panel::{Frame, place};
     use tauri::{AppHandle, Manager};
 
     use super::{HEIGHT, Panel, TITLE, WIDTH};
@@ -217,7 +217,7 @@ mod native {
             panel.setBackgroundColor(Some(&NSColor::clearColor()));
             panel.setFloatingPanel(true);
             panel.setBecomesKeyOnlyIfNeeded(false);
-            // Relay n'est jamais l'app active : un panneau se cacherait aussitôt.
+            // Merja n'est jamais l'app active : un panneau se cacherait aussitôt.
             panel.setHidesOnDeactivate(false);
             panel.setLevel(NSStatusWindowLevel);
             panel.setCollectionBehavior(
@@ -306,10 +306,10 @@ mod native {
                 }
                 let sender = sender.clone();
                 on_main(&app, move |_, mtm| {
-                    let relay = NSApplication::sharedApplication(mtm);
+                    let merja = NSApplication::sharedApplication(mtm);
                     with(|panel| {
                         // Le choix d'une image passe par une fenêtre du système : rester ouvert.
-                        let busy = relay.modalWindow().is_some() || panel.attachedSheet().is_some();
+                        let busy = merja.modalWindow().is_some() || panel.attachedSheet().is_some();
                         let _ = sender.try_send((panel.isKeyWindow(), busy));
                     });
                 });
@@ -328,7 +328,7 @@ mod native {
 
 #[cfg(not(target_os = "macos"))]
 mod native {
-    use relay_client::panel::PANEL;
+    use merja_client::panel::PANEL;
     use tauri::{AppHandle, Manager};
 
     pub fn adopt(_: &AppHandle) {}

@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 /// Un geste pour parler à l'agent qui compte maintenant ; les autres sont en dessous.
@@ -28,7 +28,7 @@ struct HomeView: View {
           if model.demo == "autres" { scroll.scrollTo(model.state?.sessions.last?.id) }
         }
       }
-      .navigationTitle("Relay")
+      .navigationTitle("Merja")
       .navigationBarTitleDisplayMode(.inline)
       .navigationDestination(for: String.self) { SessionScreen(id: $0) }
     }
@@ -36,8 +36,8 @@ struct HomeView: View {
   }
 
   private var empty: String {
-    guard let state = model.state else { return "Ouvrez Relay sur l’iPhone" }
-    if state.server == nil { return "Reliez un serveur dans Relay sur l’iPhone" }
+    guard let state = model.state else { return "Ouvrez Merja sur l’iPhone" }
+    if state.server == nil { return "Reliez un serveur dans Merja sur l’iPhone" }
     return "Aucune session ouverte"
   }
 }

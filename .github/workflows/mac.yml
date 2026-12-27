@@ -1,6 +1,6 @@
 name: Panneau de la barre de menus sur Mac
 
-# Ce que Linux ne peut pas prouver : le panneau s'ouvre sans que Relay passe au premier plan.
+# Ce que Linux ne peut pas prouver : le panneau s'ouvre sans que Merja passe au premier plan.
 # `git push origin HEAD:refs/heads/ci/mac-barre`
 on:
   push:
@@ -38,7 +38,7 @@ jobs:
         working-directory: apps/desktop/src-tauri
       - run: npm run tauri build -- --debug --bundles app
         working-directory: apps/desktop
-      # Relay est observée de l'extérieur, comme la voit le système. `NSApp.isActive`, lu dans Relay,
+      # Merja est observée de l'extérieur, comme la voit le système. `NSApp.isActive`, lu dans Merja,
       # devient vrai dès qu'un panneau « non activating » prend le clavier, même sans que l'app passe au
       # premier plan : ce n'est pas lui qui dit ce que voit la personne.
       - name: Outil de relevé
@@ -53,7 +53,7 @@ jobs:
           func size(_ window: [String: Any]) -> CGSize {
             CGRect(dictionaryRepresentation: window[kCGWindowBounds as String] as! CFDictionary)!.size
           }
-          // Le panneau : la fenêtre de Relay, au niveau de la barre de menus, large de 400 points.
+          // Le panneau : la fenêtre de Merja, au niveau de la barre de menus, large de 400 points.
           let panel = windows.contains { owner($0) == pid && layer($0) > 0 && size($0).width == 400 }
           let ordinary = windows.filter { layer($0) == 0 }
           let main = ordinary.firstIndex { owner($0) == pid }
@@ -76,9 +76,9 @@ jobs:
           }
           see() { /tmp/releve "$pid" | tr ' ' '\n' | grep "^$1=" | cut -d= -f2; }
 
-          app=apps/desktop/src-tauri/target/debug/bundle/macos/Relay.app
+          app=apps/desktop/src-tauri/target/debug/bundle/macos/Merja.app
           # Ouvertures à 20 s, 40 s et 75 s après le lancement.
-          RELAY_PANEL_AT=20,40,75 "$app/Contents/MacOS/relay-desktop" >preuve/relay.log 2>&1 &
+          MERJA_PANEL_AT=20,40,75 "$app/Contents/MacOS/merja-desktop" >preuve/merja.log 2>&1 &
           pid=$!
           start=$(date +%s)
           until_second() { while [ $(($(date +%s) - start)) -lt "$1" ]; do sleep 1; done; }
@@ -94,7 +94,7 @@ jobs:
           screencapture -x preuve/1-panneau.png
           check "au premier plan panneau ouvert" TextEdit "$(front)"
           check "panneau à l'écran" 1 "$(see panneau)"
-          check "Relay inactive panneau ouvert" false "$(see active)"
+          check "Merja inactive panneau ouvert" false "$(see active)"
           check "grande fenêtre non remontée" derriere "$(see grande)"
 
           # La frappe arrive à la page : Échap ferme le panneau.
@@ -121,16 +121,16 @@ jobs:
           screencapture -x preuve/4-panneau-en-plein-ecran.png
           check "au premier plan en plein écran" TextEdit "$(front)"
           check "panneau à l'écran en plein écran" 1 "$(see panneau)"
-          check "Relay inactive en plein écran" false "$(see active)"
+          check "Merja inactive en plein écran" false "$(see active)"
 
           # Contre-épreuve : le relevé doit voir une vraie activation, sinon les « false » ne prouvent rien.
           osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $pid) to true" \
             || say "activation refusée par le système"
           sleep 3
-          check "le relevé voit Relay activée" true "$(see active)"
+          check "le relevé voit Merja activée" true "$(see active)"
 
           kill "$pid" || true
-          cat preuve/relay.log
+          cat preuve/merja.log
           exit "$failed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Enregistre de vraies réponses de l'agent, servies ensuite aux tests et au mode démonstration.
 
-Lance l'agent dans un home jetable rempli par `crates/relay-client/dev`, joue quelques demandes avec
+Lance l'agent dans un home jetable rempli par `crates/merja-client/dev`, joue quelques demandes avec
 le faux Claude Code, puis écrit chaque réponse dans apps/ios/Demo. Rien ne vient de la machine : ses
 noms, chemins et capacités sont remplacés.
 
-    cargo build -p relay-agent && apps/ios/scripts/record.py
+    cargo build -p merja-agent && apps/ios/scripts/record.py
 
 Avec `--ajouter`, seules les réponses des écrans récents sont écrites, à la date des réponses déjà là.
 """
@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "apps/ios/Demo"
-HOME = Path("/tmp/relay-ios-demo")
+HOME = Path("/tmp/merja-ios-demo")
 SHOWN = "/home/demo"
 # Le faux outil propose un plan de trois lignes. La démonstration en montre un vrai.
 PLAN = """# Créneaux du samedi
@@ -51,8 +51,8 @@ def environment():
         "SHELL": "/bin/bash",
         "PATH": f"{HOME}/.outils:/usr/local/bin:/usr/bin:/bin",
         "LANG": "C.UTF-8",
-        "RELAY_SYSTEM": str(HOME / ".machine"),
-        "RELAY_SKILLS_BASE": f"file://{HOME}/.banques",
+        "MERJA_SYSTEM": str(HOME / ".machine"),
+        "MERJA_SKILLS_BASE": f"file://{HOME}/.banques",
     }
 
 
@@ -62,7 +62,7 @@ def run(*command):
 
 def stop():
     subprocess.run(["pkill", "-f", f"{HOME}/"], check=False)
-    sock = HOME / ".local/state/relay/tmux.sock"
+    sock = HOME / ".local/state/merja/tmux.sock"
     if sock.exists():
         subprocess.run(["tmux", "-S", str(sock), "kill-server"], check=False, stderr=subprocess.DEVNULL)
 
@@ -79,13 +79,13 @@ def prepare():
         (tools / name).chmod(0o755)
     with socket.create_server(("127.0.0.1", 0)) as free:
         port = free.getsockname()[1]
-    config = HOME / ".config/relay"
+    config = HOME / ".config/merja"
     config.mkdir(parents=True)
     (config / "config.json").write_text(json.dumps({"port": port, "tailscale": False}))
     for script in ("demo.sh", "demo-usage.sh", "demo-skills.sh"):
-        run("sh", str(ROOT / "crates/relay-client/dev" / script))
-    binary = HOME / "relay-agent"
-    shutil.copy(ROOT / "target/debug/relay-agent", binary)
+        run("sh", str(ROOT / "crates/merja-client/dev" / script))
+    binary = HOME / "merja-agent"
+    shutil.copy(ROOT / "target/debug/merja-agent", binary)
     return port, run(str(binary), "install", "--device", "iPhone de démonstration", "--no-systemd")
 
 
@@ -210,7 +210,7 @@ def main():
     global OUT
     kept = OUT
     if "--ajouter" in sys.argv:
-        OUT = Path(tempfile.mkdtemp(prefix="relay-demo-"))
+        OUT = Path(tempfile.mkdtemp(prefix="merja-demo-"))
     OUT.mkdir(parents=True, exist_ok=True)
     port, printed = prepare()
     token = re.search(r'"token"\s*:\s*"([^"]+)"', printed)
@@ -285,7 +285,7 @@ def main():
 
     # Écran du terminal simple, tel que tmux l'a dessiné. Celui des sessions Claude Code se déduit de leur
     # conversation, à la largeur de l'iPhone.
-    sock = HOME / ".local/state/relay/tmux.sock"
+    sock = HOME / ".local/state/merja/tmux.sock"
     shell = opened["Journal du serveur"]
     listed = run("tmux", "-S", str(sock), "list-panes", "-a", "-F", "#{session_name} #{pane_id}")
     pane = next(line.split()[1] for line in listed.splitlines() if shell in line)

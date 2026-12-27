@@ -1,0 +1,9 @@
+//! Terminaux persistants. Les programmes vivent dans tmux ; l'agent ne fait que les transmettre.
+
+pub mod control;
+pub mod filter;
+pub mod hub;
+pub mod ring;
+pub mod screen;
+pub mod server;
+pub mod snapshot;

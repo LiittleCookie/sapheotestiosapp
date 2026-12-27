@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 /// Prend la place du champ pendant la dictée : abandonner, l'onde, terminer.

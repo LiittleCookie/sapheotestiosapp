@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 import WidgetKit
 
@@ -187,7 +187,7 @@ enum LockChoice { static let key = "lockApp" }
 extension Failure {
   init(pairing refusal: PairingLink.Refusal) {
     self = switch refusal {
-    case .notRelay: Failure("not_relay")
+    case .notMerja: Failure("not_merja")
     case .newer: Failure("link_newer")
     case .damaged: Failure("link_damaged")
     }

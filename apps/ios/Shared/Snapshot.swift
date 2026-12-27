@@ -1,10 +1,10 @@
 import Foundation
-import RelayKit
+import MerjaKit
 
 /// Dernier état lu par l'app, pour les widgets et les raccourcis quand le serveur ne répond pas.
 nonisolated enum Snapshot {
   static var live: Live? {
-    get { Vault.shared.data(forKey: "lastLive").flatMap { try? RelayAPI.decode(from: $0) } }
+    get { Vault.shared.data(forKey: "lastLive").flatMap { try? MerjaAPI.decode(from: $0) } }
     set { Vault.shared.set(try? JSONEncoder().encode(newValue), forKey: "lastLive") }
   }
 

@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 import WatchConnectivity
 import WatchKit
@@ -24,8 +24,8 @@ import WatchKit
   /// Ce qui vient d'être dicté ou touché, avec son sort.
   var sheet: WristParcel?
   var path: [String] = []
-  /// Écran demandé par `-relayDemo`, pour les captures : des données inventées, aucun iPhone.
-  @ObservationIgnored let demo = UserDefaults.standard.string(forKey: "relayDemo")
+  /// Écran demandé par `-merjaDemo`, pour les captures : des données inventées, aucun iPhone.
+  @ObservationIgnored let demo = UserDefaults.standard.string(forKey: "merjaDemo")
 
   override init() {
     super.init()

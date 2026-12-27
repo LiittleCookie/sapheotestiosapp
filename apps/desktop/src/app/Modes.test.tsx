@@ -10,7 +10,7 @@ test("une conversation impossible reste là, désactivée, avec sa raison, et ne
   const chat = screen.getByRole("radio", { name: "Mode chat" });
   expect(chat.getAttribute("aria-disabled")).toBe("true");
   const reason = document.getElementById(chat.getAttribute("aria-describedby")!.split(" ")[0]!);
-  expect(reason?.textContent).toBe("Cet outil ne garde pas de journal que Relay sache lire.");
+  expect(reason?.textContent).toBe("Cet outil ne garde pas de journal que Merja sache lire.");
   fireEvent.click(chat);
   expect(onMode).not.toHaveBeenCalled();
 });

@@ -10,7 +10,7 @@ import { Button, Empty, FailureNotice, Notice } from "@/ui";
 import { arrange, GROUPS, useSessionsOf, usePulse, type Entry, type Group } from "./data";
 import { Loading } from "./Panel";
 import css from "./panel.module.css";
-import { openRelay } from "./shell";
+import { openMerja } from "./shell";
 
 const text = t.panel;
 
@@ -121,7 +121,7 @@ function Row({
       onClick={() =>
         talks
           ? onTalk(server.id, session.id)
-          : openRelay({ server: server.id, session: session.id })
+          : openMerja({ server: server.id, session: session.id })
       }
     >
       <strong>{labelOf(session)}</strong>
@@ -156,7 +156,7 @@ function Demand({ entry: { server, session }, since }: { entry: Entry; since: nu
         chat.requests.length > 1 ? t.chat.request.position(1, chat.requests.length) : undefined
       }
       onReply={(reply) => reader.reply(request.id, reply)}
-      onTerminal={() => openRelay({ server: server.id, session: session.id, mode: "terminal" })}
+      onTerminal={() => openMerja({ server: server.id, session: session.id, mode: "terminal" })}
       since={since}
     />
   );

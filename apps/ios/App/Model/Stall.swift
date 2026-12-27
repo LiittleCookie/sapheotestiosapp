@@ -5,11 +5,11 @@ import Foundation
 /// Dans les essais seulement : quand le fil qui dessine l'écran se bloque plus d'une seconde et demie, sa pile
 /// est notée. Un essai qui échoue dit ainsi si l'app attendait, et derrière quel appel. `try.sh` garde le fichier.
 nonisolated enum Stall {
-  private static let path = "/tmp/relay-fil-principal.log"
+  private static let path = "/tmp/merja-fil-principal.log"
   private static let depth = 90
 
   @MainActor static func watch() {
-    guard ProcessInfo.processInfo.environment["RELAY_TRY"] != nil else { return }
+    guard ProcessInfo.processInfo.environment["MERJA_TRY"] != nil else { return }
     // Xcode fait recopier les journaux de l'app dans un tuyau. Plein, il la bloque à chaque ligne : 18 % des
     // blocages mesurés. `log show` garde les mêmes lignes.
     let hole = open("/dev/null", O_WRONLY)

@@ -1,7 +1,7 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
-/// Les comptes de ce serveur : ceux que Relay propose, et les dossiers repérés qu'il peut ajouter.
+/// Les comptes de ce serveur : ceux que Merja propose, et les dossiers repérés qu'il peut ajouter.
 struct AccountsView: View {
   @Environment(AppModel.self) private var model
   @Environment(ServerStore.self) private var store
@@ -37,7 +37,7 @@ struct AccountsView: View {
     }
     .confirmationDialog("Oublier « \(forgetting?.shownName ?? "") » ?", isPresented: Binding { forgetting != nil } set: { if !$0 { forgetting = nil } }, titleVisibility: .visible, presenting: forgetting) { account in
       Button("Oublier ce compte", role: .destructive) { run { try await store.api.forget(account: account.id) } }
-    } message: { _ in Text("Son dossier et sa connexion restent sur le serveur. Relay ne le propose plus.") }
+    } message: { _ in Text("Son dossier et sa connexion restent sur le serveur. Merja ne le propose plus.") }
   }
 
   private func row(_ account: Account) -> some View {

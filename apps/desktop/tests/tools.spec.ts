@@ -45,7 +45,7 @@ echo "Faux Goose pour la démonstration"; exec sleep 600
   const chat = page.getByRole("radio", { name: "Mode chat" });
   await expect(chat).toHaveAttribute("aria-disabled", "true");
   await expect(chat).toHaveAccessibleDescription(
-    "Cet outil ne garde pas de journal que Relay sache lire.",
+    "Cet outil ne garde pas de journal que Merja sache lire.",
   );
   await expect(page.getByRole("radio", { name: "Mode terminal" })).toBeChecked();
 });

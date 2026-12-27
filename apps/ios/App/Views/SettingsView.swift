@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 import UserNotifications
 import WidgetKit
@@ -83,7 +83,7 @@ struct SettingsView: View {
 
         Section {
           Toggle("Face ID avant d’autoriser", isOn: $face).tint(Ink.action)
-          Toggle("Verrouiller Relay", isOn: $lock).tint(Ink.action)
+          Toggle("Verrouiller Merja", isOn: $lock).tint(Ink.action)
         } header: { SectionTitle("Protection") } footer: { Note("Avec Face ID, une autorisation se donne dans l’app seulement, plus depuis l’île, un widget ou une notification. Sur un iPhone verrouillé, iOS demande toujours de déverrouiller avant d’envoyer une réponse.") }
           .listRowBackground(Ink.card)
 
@@ -92,7 +92,7 @@ struct SettingsView: View {
           if let next = model.update.available { Button("Installer la version \(next.version)", systemImage: "arrow.down.circle") { Task { await model.update.open() } } }
           NavigationLink("Nouveautés") { NewsView(releases: News.history).toolbarTitleDisplayMode(.inline) }
           NavigationLink("Licences") { LicensesView() }
-        } header: { SectionTitle("Relay") }.listRowBackground(Ink.card)
+        } header: { SectionTitle("Merja") }.listRowBackground(Ink.card)
       }
       .page()
       .navigationTitle("Réglages").toolbarTitleDisplayMode(.inline)
@@ -140,7 +140,7 @@ private struct ServerView: View {
         Section {
           LabeledContent("Machine", value: health.host.hostname)
           LabeledContent("Système", value: health.host.os)
-          LabeledContent("Agent Relay", value: health.version)
+          LabeledContent("Agent Merja", value: health.version)
           LabeledContent("Allumé depuis", value: health.host.uptimeS.map(Self.lasting) ?? "indisponible")
         }.listRowBackground(Ink.card)
         Section {
@@ -243,7 +243,7 @@ private struct ToolsView: View {
 private struct DevicesView: View {
   @Environment(AppModel.self) private var model
   @Environment(ServerStore.self) private var store
-  @State private var revoking: RelayKit.Device?
+  @State private var revoking: MerjaKit.Device?
 
   var body: some View {
     List {
@@ -281,7 +281,7 @@ private struct PushView: View {
   var body: some View {
     List {
       if Phone.pushEnvironment == nil {
-        Section { Text("Cette copie de Relay a été signée sans le droit de recevoir des envois d’Apple, comme avec un compte Apple gratuit. L’île et les notifications ne vivent que lorsque l’app est ouverte.") }.listRowBackground(Ink.card)
+        Section { Text("Cette copie de Merja a été signée sans le droit de recevoir des envois d’Apple, comme avec un compte Apple gratuit. L’île et les notifications ne vivent que lorsque l’app est ouverte.") }.listRowBackground(Ink.card)
       } else if let push = store.push {
         if let key = push.key {
           Section {
@@ -294,7 +294,7 @@ private struct PushView: View {
             Button("Envoyer une notification d’essai") { test() }.disabled(isWorking || !push.registered)
             if let tested, !tested.accepted { Text("Apple a refusé l’envoi : \(tested.reason ?? "raison inconnue").").font(.subheadline).foregroundStyle(Ink.danger) }
             Button("Retirer la clé du serveur", role: .destructive) { change { try await store.api.removePushKey() } }.disabled(isWorking)
-          } footer: { if !push.registered { Note("L’inscription se fait seule, dès qu’iOS a donné son jeton à Relay. Vérifiez que les notifications sont autorisées.") } }.listRowBackground(Ink.card)
+          } footer: { if !push.registered { Note("L’inscription se fait seule, dès qu’iOS a donné son jeton à Merja. Vérifiez que les notifications sont autorisées.") } }.listRowBackground(Ink.card)
         } else {
           Section { Text("Votre serveur écrit lui-même à Apple pour tenir l’île à jour. Il lui faut une clé d’envoi, créée une fois dans votre compte développeur : Certificates, Identifiers & Profiles, Keys, Apple Push Notifications service.") }.listRowBackground(Ink.card)
           Section {

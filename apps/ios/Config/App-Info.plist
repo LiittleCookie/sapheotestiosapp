@@ -9,7 +9,7 @@
 			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>relay</string>
+				<string>merja</string>
 			</array>
 		</dict>
 	</array>
@@ -34,7 +34,7 @@
 		</dict>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Pour scanner le code affiché par Relay, ou joindre une photo à un message.</string>
+	<string>Pour scanner le code affiché par Merja, ou joindre une photo à un message.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Pour confirmer que c’est bien vous avant d’autoriser un agent.</string>
 	<key>NSLocalNetworkUsageDescription</key>
@@ -47,9 +47,9 @@
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<true/>
-	<key>RelayGroup</key>
-	<string>$(RELAY_GROUP)</string>
-#if RELAY_CARPLAY
+	<key>MerjaGroup</key>
+	<string>$(MERJA_GROUP)</string>
+#if MERJA_CARPLAY
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

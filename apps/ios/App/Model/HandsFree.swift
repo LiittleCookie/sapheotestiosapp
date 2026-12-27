@@ -1,8 +1,8 @@
 import AVFoundation
-import RelayKit
+import MerjaKit
 import UIKit
 
-/// La conversation mains libres d'une session, sans interface : la boucle (`Talk`, dans RelayKit) avec le
+/// La conversation mains libres d'une session, sans interface : la boucle (`Talk`, dans MerjaKit) avec le
 /// micro, la voix et la liaison de l'iPhone. Chacun se remplace, et un autre écran peut la reprendre.
 @Observable final class HandsFree: Identifiable {
   let talk: Talk

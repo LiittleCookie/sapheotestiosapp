@@ -10,7 +10,7 @@ import { Button, Empty, FailureNotice, IconButton, Provider, Spinner } from "@/u
 import { Fresh } from "./Fresh";
 import { Home } from "./Home";
 import css from "./panel.module.css";
-import { hidePanel, openRelay } from "./shell";
+import { hidePanel, openMerja } from "./shell";
 import { usePanelShown } from "./shown";
 import { Talk } from "./Talk";
 
@@ -105,7 +105,7 @@ function Root() {
       event.preventDefault();
       if (shortcut === "close") hidePanel();
       else if (shortcut === "session") setRoute({ page: "new" });
-      else if (shortcut === "dictate") window.dispatchEvent(new Event("relay:dictate"));
+      else if (shortcut === "dictate") window.dispatchEvent(new Event("merja:dictate"));
     };
     window.addEventListener("keydown", press, { capture: true });
     return () => window.removeEventListener("keydown", press, { capture: true });
@@ -125,7 +125,7 @@ function Root() {
             <Empty
               title={text.noServerTitle}
               action={
-                <Button variant="primary" autoFocus onClick={() => openRelay()}>
+                <Button variant="primary" autoFocus onClick={() => openMerja()}>
                   {text.open}
                 </Button>
               }
@@ -158,7 +158,7 @@ function Root() {
       ) : (
         <>
           <Head title={text.title}>
-            <IconButton label={text.open} side="bottom" onClick={() => openRelay()}>
+            <IconButton label={text.open} side="bottom" onClick={() => openMerja()}>
               <ArrowSquareOut size={16} />
             </IconButton>
             <IconButton label={text.add} side="bottom" onClick={() => setRoute({ page: "new" })}>

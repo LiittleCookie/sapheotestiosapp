@@ -87,7 +87,7 @@ export function bridge(address: string): Transport {
     },
     // Les parcours lisent ce que la page aurait demandé à la coque.
     shell: (command, args = {}) => {
-      window.dispatchEvent(new CustomEvent("relay:shell", { detail: { command, ...args } }));
+      window.dispatchEvent(new CustomEvent("merja:shell", { detail: { command, ...args } }));
       return Promise.resolve();
     },
   };

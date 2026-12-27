@@ -1,4 +1,4 @@
-import RelayKit
+import MerjaKit
 import SwiftUI
 
 /// La mise en forme que les agents emploient. Aucune image distante n'est chargée.

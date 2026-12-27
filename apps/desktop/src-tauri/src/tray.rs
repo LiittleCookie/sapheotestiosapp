@@ -3,9 +3,9 @@
 use std::process::Command;
 use std::time::Duration;
 
-use relay_client::glyph;
-use relay_client::panel::MAIN;
-use relay_client::pulse::{Mood, Pulse};
+use merja_client::glyph;
+use merja_client::panel::MAIN;
+use merja_client::pulse::{Mood, Pulse};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -31,8 +31,8 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     Menu::with_items(
         app,
         &[
-            &MenuItem::with_id(app, SHOW, "Ouvrir Relay", true, None::<&str>)?,
-            &MenuItem::with_id(app, QUIT, "Quitter Relay", true, None::<&str>)?,
+            &MenuItem::with_id(app, SHOW, "Ouvrir Merja", true, None::<&str>)?,
+            &MenuItem::with_id(app, QUIT, "Quitter Merja", true, None::<&str>)?,
         ],
     )
 }
@@ -61,12 +61,12 @@ fn clicked(tray: &TrayIcon<Wry>, event: &TrayIconEvent) {
 fn hint(pulse: &Pulse) -> String {
     let count = |mood| pulse.lines.iter().filter(|line| line.mood == mood).count();
     match (count(Mood::Asking), count(Mood::Working), count(Mood::Done)) {
-        (0, 0, 0) => "Relay".to_owned(),
-        (0, 0, _) => "Relay : travail terminé".to_owned(),
-        (0, 1, _) => "Relay : un agent au travail".to_owned(),
-        (0, working, _) => format!("Relay : {working} agents au travail"),
-        (1, ..) => "Relay : une réponse attendue".to_owned(),
-        (asking, ..) => format!("Relay : {asking} réponses attendues"),
+        (0, 0, 0) => "Merja".to_owned(),
+        (0, 0, _) => "Merja : travail terminé".to_owned(),
+        (0, 1, _) => "Merja : un agent au travail".to_owned(),
+        (0, working, _) => format!("Merja : {working} agents au travail"),
+        (1, ..) => "Merja : une réponse attendue".to_owned(),
+        (asking, ..) => format!("Merja : {asking} réponses attendues"),
     }
 }
 
@@ -75,7 +75,7 @@ pub fn start(app: &AppHandle, pulses: watch::Receiver<Pulse>) -> tauri::Result<(
     let (frames, _) = glyph::frames(Mood::Idle, true);
     let tray = TrayIconBuilder::with_id(ID)
         .icon_templated(image(&frames[0]))
-        .tooltip("Relay")
+        .tooltip("Merja")
         .menu(&menu(app)?)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| clicked(tray, &event))

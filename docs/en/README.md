@@ -1,6 +1,6 @@
 # Documentation
 
-[Français](../fr/README.md) · [About Relay](../../README.en.md)
+[Français](../fr/README.md) · [About Merja](../../README.en.md)
 
 - [The app: build, set up, use, troubleshoot](app.md)
 - [The iPhone app: connect, manage, build, troubleshoot](iphone.md)

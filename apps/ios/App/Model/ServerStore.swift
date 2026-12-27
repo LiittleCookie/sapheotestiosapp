@@ -1,5 +1,5 @@
 import Network
-import RelayKit
+import MerjaKit
 import SwiftUI
 import WidgetKit
 
@@ -21,7 +21,7 @@ struct Ask: Identifiable, Hashable {
   enum Part: Hashable { case sessions, live, health, projects, pulls, usage, accounts, tools, assistants, devices, push, routines, prompts, issues }
 
   let server: Server
-  @ObservationIgnored let api: RelayAPI
+  @ObservationIgnored let api: MerjaAPI
 
   private(set) var link = Link.connecting
   private(set) var sessions: [Session]?
@@ -56,7 +56,7 @@ struct Ask: Identifiable, Hashable {
 
   init(_ server: Server) {
     self.server = server
-    api = Access.api(server) ?? RelayAPI(NoWire())
+    api = Access.api(server) ?? MerjaAPI(NoWire())
     // La démonstration repart de zéro avant de relire ses choix.
     if server.isDemo { Vault.forgetDemo() }
     panes = PaneChoices(saved: Vault.shared.data(forKey: "panes.\(server.id)"))
@@ -141,7 +141,7 @@ struct Ask: Identifiable, Hashable {
     try await withTaskCancellationHandler {
       while true {
         guard case .text(let text) = try await socket.receive() else { continue }
-        if let event: ServerEvent = try? RelayAPI.decode(from: Data(text.utf8)) { handle(event) }
+        if let event: ServerEvent = try? MerjaAPI.decode(from: Data(text.utf8)) { handle(event) }
       }
     } onCancel: { socket.close() }
   }
