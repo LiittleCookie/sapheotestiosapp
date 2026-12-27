@@ -67,7 +67,16 @@ struct NewSessionView: View {
           } footer: { Note(hint) }
             .listRowBackground(Ink.card)
         }
-        if let failure { Section { FailureView(failure: failure) }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+        if let failure {
+          Section {
+            FailureView(failure: failure)
+            // Dépôt distant illisible : l'utilisateur peut choisir de partir de ce que le serveur a déjà.
+            if failure.code == "fetch_failed", place == .copy, let branch = git?.branch {
+              Button("Partir de \(branch) en local") { start(from: branch) }.disabled(isStarting)
+            }
+          }
+          .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+        }
       }
       .page()
       .navigationTitle("Nouvelle session").toolbarTitleDisplayMode(.inline)
@@ -153,13 +162,15 @@ struct NewSessionView: View {
       .listRowBackground(Ink.card)
   }
 
-  private func start() {
+  /// `base` : branche locale d'où part la copie, au lieu de la branche principale du dépôt distant.
+  private func start(from base: String? = nil) {
     Task {
       (isStarting, failure) = (true, nil)
       defer { isStarting = false }
       do {
         let owner = talks ? ToolId(rawValue: tool) : nil
-        let request = CreateSession(accountId: owner.flatMap { account($0) }, assistant: kind == .assistant ? tool : nil, copy: place == .copy ? NewCopy(fresh: store.can("projects.copies.base"), name: copy) : nil, cwd: folder, kind: kind, team: place == .team)
+        let apart = place == .copy ? NewCopy(base: base, fresh: base == nil && store.can("projects.copies.base"), name: copy) : nil
+        let request = CreateSession(accountId: owner.flatMap { account($0) }, assistant: kind == .assistant ? tool : nil, copy: apart, cwd: folder, kind: kind, team: place == .team)
         let session = try await store.create(request, message: talks ? message.trimmingCharacters(in: .whitespacesAndNewlines) : "")
         Haptics.drop()
         dismiss()

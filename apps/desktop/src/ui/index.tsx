@@ -316,11 +316,21 @@ export function Notice({
 }
 
 /** Explique un échec avec les mots du catalogue, et garde la précision technique à portée. */
-export function FailureNotice({ failure, action }: { failure: Failure; action?: ReactNode }) {
+/** `action` : bouton court, à droite. `children` : sous l'explication, pour ce qui demande de la place. */
+export function FailureNotice({
+  failure,
+  action,
+  children,
+}: {
+  failure: Failure;
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
   const { what, fix } = t.failure(failure.code);
   return (
     <Notice tone="danger" title={what} action={action}>
       <p>{fix}</p>
+      {children}
       {failure.detail && (
         <Disclosure label={t.common.technicalDetail}>
           <Technical>{failure.detail}</Technical>

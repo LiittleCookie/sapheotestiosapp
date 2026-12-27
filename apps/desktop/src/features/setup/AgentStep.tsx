@@ -58,9 +58,11 @@ export function AgentStep({ server, onNext }: { server: Server; onNext: () => Pr
   const then = steps.flatMap((step) => step.details).join("\n");
   // Déjà signalé avant de commencer : inutile de le répéter après.
   const warnings = (install.data ?? []).filter((note) => note !== "no_systemd");
+  // L'avis sur l'autre version dit déjà qu'un agent est là.
+  const before = notes.filter((note) => !(replaces && note === "already_installed"));
   return (
     <Step title={install.isSuccess ? text.done : text.title} intro={text.intro}>
-      {[...(install.isSuccess ? [] : notes), ...warnings].map((id) => {
+      {[...(install.isSuccess ? [] : before), ...warnings].map((id) => {
         const note = text.notes[id];
         return (
           note && (

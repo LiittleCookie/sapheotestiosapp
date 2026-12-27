@@ -794,11 +794,18 @@
 .form {
   display: grid;
   gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .place {
   display: grid;
   gap: 8px;
+}
+
+/* Un nom de branche peut être long : il se coupe, la fenêtre ne s'élargit pas. */
+.local span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .place > p {

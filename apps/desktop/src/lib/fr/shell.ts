@@ -85,6 +85,7 @@ export const shell = {
     },
     copyName: "Nom de la copie, facultatif",
     copyExample: "Page de réservation",
+    copyLocal: (branch: string) => `Partir de ${branch} en local`,
     team: (name: string) => `Équipe de ${name}`,
     account: "Compte",
     toInstall: "à installer",

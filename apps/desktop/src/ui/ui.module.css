@@ -264,6 +264,7 @@
   flex: 1;
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
@@ -277,6 +278,12 @@
 
 .notice .button {
   margin: -4px -4px -4px 0;
+}
+
+.notice > div > .button {
+  justify-self: start;
+  max-width: 100%;
+  margin: 6px 0 4px;
 }
 
 .notice[data-tone="warn"] {

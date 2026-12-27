@@ -40,8 +40,26 @@ test("une session dans sa copie, puis une équipe, sans toucher au dossier du pr
   await apart();
   await expect(dialog.getByText(/Vos modifications en cours n’y sont pas/)).toBeVisible();
   await dialog.getByLabel("Nom de la copie, facultatif").fill("Page d’été");
+  const width = async () => (await dialog.getByLabel("Dans le projet").boundingBox())!.width;
+  const usual = await width();
   await shot("copies-1-choix");
   await dialog.getByRole("button", { name: "Ouvrir la session" }).click();
+  // Son dépôt distant n'existe pas : rien n'est créé sans accord, puis la copie part de ce qui est là.
+  await expect(dialog.getByText("Le dépôt distant n’a pas pu être lu")).toBeVisible({
+    timeout: 30_000,
+  });
+  expect(existsSync(`${copies}/atelier-velo-page-d-ete`)).toBe(false);
+  await shot("copies-1-distant");
+  // Le bouton se voit sans défiler, et n'élargit pas la fenêtre.
+  const local = dialog.getByRole("button", { name: "Partir de reservation-en-ligne en local" });
+  await expect(local).toBeInViewport({ ratio: 1 });
+  expect(await width()).toBe(usual);
+  const [button, notice] = [
+    await local.boundingBox(),
+    await dialog.getByRole("alert").boundingBox(),
+  ];
+  expect(button!.x + button!.width).toBeLessThan(notice!.x + notice!.width);
+  await local.click();
   await expect(nav.getByRole("button", { name: /^Page d’été/ })).toBeVisible();
   const copy = `${copies}/atelier-velo-page-d-ete`;
   expect(git(copy, "branch", "--show-current").trim()).toBe("page-d-ete");

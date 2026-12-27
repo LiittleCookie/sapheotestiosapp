@@ -209,7 +209,8 @@ Deux agents dans le même dossier écrivent dans les mêmes fichiers. Le menu «
 
 - **Dans une copie.** L'agent reçoit son propre dossier (`git worktree`) et sa propre branche, à partir de la branche principale
   de GitHub, relue juste avant. Donnez-lui un nom, « Page de réservation » par exemple, et la branche s'appelle
-  `page-de-reservation`. Un nom déjà pris est refusé. Sans nom, Relay en choisit un. Avec un agent plus ancien, la copie part du
+  `page-de-reservation`. Un nom déjà pris est refusé. Sans nom, Relay en choisit un. Si le
+  serveur ne peut pas lire GitHub, rien n'est créé et l'app propose de partir de la branche locale. Avec un agent plus ancien, la copie part du
   dernier commit local et reprend une branche du même nom.
 - **En équipe.** L'agent qui dirige en lance d'autres, jusqu'à six, chacun dans sa copie. Il est prévenu quand l'un d'eux a
   fini, relit sa branche, demande des corrections, puis réunit le travail. Décrivez-lui le résultat voulu, il répartit.

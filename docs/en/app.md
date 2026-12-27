@@ -205,7 +205,8 @@ copy or as a team) to avoid that. It takes a Git project with at least one commi
 
 - **In a copy** ("Dans une copie"). The agent gets its own folder (`git worktree`) and its own branch, from the main branch on
   GitHub, fetched just before. Give it a name, "Page de réservation" for example, and the branch is called
-  `page-de-reservation`. A name already in use is refused. Without a name, Relay chooses one. With an older agent, the copy
+  `page-de-reservation`. A name already in use is refused. Without a name, Relay chooses one. If the server
+  cannot read GitHub, nothing is created and the app offers to start from the local branch. With an older agent, the copy
   starts from the last local commit and picks up a branch of the same name.
 - **As a team** ("En équipe"). The agent in charge starts others, up to six, each in its own copy. It is told when one of
   them is done, reviews its branch, asks for corrections, then brings the work together. Describe the result you want, it

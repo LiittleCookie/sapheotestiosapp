@@ -144,6 +144,7 @@ test("une autre version de l'agent en place n'est remplacée qu'avec l'accord", 
   });
   await expect(page.getByText(/En place : version 0\.0\.1\. Proposée par ce Mac/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Installer l’agent" })).toHaveCount(0);
+  await expect(page.getByText("Un agent est déjà présent")).toHaveCount(0);
   await shoot(page, "remplacer-agent");
   await page.getByRole("button", { name: /^Remplacer par la version / }).click();
   await expect(page.getByRole("button", { name: "Continuer", exact: true })).toBeVisible({

@@ -43,8 +43,9 @@
   un bouton.
   / Mac: projects with an open session or a running app are at the top of the sidebar. The others are kept behind a button.
 - Une copie créée depuis l'app part de la branche principale du dépôt distant, relue juste avant, et refuse un nom déjà pris.
+  Si ce dépôt ne répond pas, l'app propose la branche locale.
   / A copy created from the app starts from the main branch of the remote repository, fetched just before, and refuses a name
-  already in use.
+  already in use. If that repository does not answer, the app offers the local branch.
 - Une copie où un programme travaille ne peut plus être supprimée, même s'il a été lancé hors de Relay.
   / A copy where a program is working can no longer be removed, even if it was started outside Relay.
 - L'agent installé sur un serveur n'est plus jamais remplacé sans accord, installation comprise.

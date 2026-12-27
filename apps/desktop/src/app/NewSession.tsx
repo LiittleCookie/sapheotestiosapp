@@ -31,6 +31,8 @@ export interface Launch {
   place?: Place;
   /** Nom de la copie, qui donne celui de sa branche. */
   copy?: string;
+  /** Branche locale d'où part la copie, au lieu de la branche principale du dépôt distant. */
+  base?: string;
   account?: string;
   /** Affichage choisi au lancement ; sinon, le dernier utilisé. */
   mode?: Mode;
@@ -58,12 +60,13 @@ export function useLaunch(
   // Partie de la branche principale à jour, si l'agent sait le faire.
   const fresh = useCan(server)("projects.copies.base");
   return useAction(async (wanted: Launch) => {
-    const { kind, assistant, cwd, place, copy, account, mode, draft } = wanted;
+    const { kind, assistant, cwd, place, copy, base, account, mode, draft } = wanted;
     const session = await api<Session>(server, "POST", "/v1/sessions", {
       kind,
       assistant: assistant ?? null,
       cwd: cwd ?? null,
-      copy: place === "copy" ? { name: copy ?? null, ...(fresh && { fresh }) } : null,
+      copy:
+        place === "copy" ? { name: copy ?? null, ...(base ? { base } : fresh && { fresh }) } : null,
       team: place === "team",
       account_id: account ?? null,
     });
@@ -231,6 +234,31 @@ export function NewSessionDialog({
   const place = possible.includes(wished) ? wished : "here";
   const talks = chosen && (chats(chosen.kind) || (assistants && readsAssistant(chosen.assistant)));
   const changes = git ? git.modified + git.staged + git.untracked + git.conflicted : 0;
+  const start = (base?: string) => {
+    if (!chosen || launch.isPending) return;
+    if (!chosen.ready) {
+      onInstall();
+      return;
+    }
+    launch.mutate(
+      {
+        kind: chosen.kind,
+        assistant: chosen.assistant,
+        cwd: where || undefined,
+        place,
+        copy,
+        base,
+        account: chosen.account,
+        mode: talks ? shown : undefined,
+      },
+      { onSuccess: onClose },
+    );
+  };
+  // Dépôt distant illisible : l'utilisateur peut choisir de partir de ce que le serveur a déjà.
+  const local =
+    launch.error?.code === "fetch_failed" && place === "copy"
+      ? (git?.branch ?? undefined)
+      : undefined;
   const move = (step: number) => {
     const at = choices.findIndex((choice) => choice.key === chosen?.key);
     const next = choices[(at + step + choices.length) % choices.length];
@@ -263,23 +291,7 @@ export function NewSessionDialog({
         className={css.form}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!chosen || launch.isPending) return;
-          if (!chosen.ready) {
-            onInstall();
-            return;
-          }
-          launch.mutate(
-            {
-              kind: chosen.kind,
-              assistant: chosen.assistant,
-              cwd: where || undefined,
-              place,
-              copy,
-              account: chosen.account,
-              mode: talks ? shown : undefined,
-            },
-            { onSuccess: onClose },
-          );
+          start();
         }}
       >
         <div
@@ -381,7 +393,15 @@ export function NewSessionDialog({
             {t.shell.link.offlineNew}
           </Notice>
         ) : (
-          launch.error && <FailureNotice failure={launch.error} />
+          launch.error && (
+            <FailureNotice failure={launch.error}>
+              {local && (
+                <Button className={css.local} onClick={() => start(local)}>
+                  <span>{text.copyLocal(local)}</span>
+                </Button>
+              )}
+            </FailureNotice>
+          )
         )}
       </form>
     </Dialog>

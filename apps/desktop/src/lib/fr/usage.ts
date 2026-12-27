@@ -25,7 +25,7 @@ export const usage = {
     advised: "conseillé",
     rest: (share: string) => `reste ${share}`,
     restUnknown: "inconnu",
-    renews: (when: string) => `renouvelé ${when}`,
+    renews: (when: string) => `jusqu’${when.startsWith("à ") ? "" : "à "}${when}`,
     renewedShort: "renouvelé",
     expiring: (span: string, minutes: number, rest: string) => {
       const hours = Math.floor(minutes / 60);

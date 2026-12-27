@@ -1248,7 +1248,7 @@ button.step {
   max-width: 220px;
   height: auto;
   min-height: 46px;
-  padding: 6px 28px 6px 12px;
+  padding: 6px 36px 6px 12px;
   border-radius: 12px;
   background: var(--fill);
 }
@@ -1276,8 +1276,8 @@ button.step {
 }
 
 .tray li.file button {
-  top: 4px;
-  right: 4px;
+  top: calc(50% - 11px);
+  right: 8px;
 }
 
 .files {

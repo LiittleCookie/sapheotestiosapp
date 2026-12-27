@@ -238,6 +238,14 @@ const failures: Record<string, { what: string; fix: string }> = {
     what: "Une question attend votre réponse",
     fix: "Répondez-y avant d’envoyer un nouveau message.",
   },
+  terminal_only: {
+    what: "Cette demande se règle dans le terminal",
+    fix: "Ouvrez le terminal de la session.",
+  },
+  conversation_ambiguous: {
+    what: "Plusieurs conversations peuvent être celle de ce terminal",
+    fix: "Relay ne devine pas. Continuez dans le terminal.",
+  },
   message_left: {
     what: "Une demande est apparue pendant la saisie",
     fix: "Votre message est resté dans le terminal, sans être envoyé. Ouvrez le terminal pour l’envoyer ou l’effacer.",
@@ -900,7 +908,7 @@ export const fr = {
       submit: "Installer l’agent",
       replaceTitle: "Une autre version de l’agent est déjà installée",
       replaceBody: (installed: string | null, proposed: string) =>
-        `${installed ? `En place : version ${installed}.` : "Version en place inconnue."} Proposée par ce Mac : version ${proposed}. Rien n’est remplacé sans votre accord.`,
+        `${installed ? `En place : version ${installed}.` : "Version en place inconnue."} Proposée par ce Mac : version ${proposed}. Rien n’est remplacé sans votre accord, et vos sessions sont conservées.`,
       replace: (version: string) => `Remplacer par la version ${version}`,
       again: "Relancer l’installation",
       undone: "Le serveur a été remis dans son état d’origine.",
