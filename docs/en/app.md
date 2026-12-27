@@ -219,7 +219,13 @@ Copies live in `~/worktrees`, named after the project and the branch. Good to kn
   installs the dependencies again if it needs them;
 - each agent of a team uses your account, like a session you would have opened yourself.
 
-**Remove a copy**: when ending its session, or from the project page. Merja refuses if it holds work that is not committed, if a
+**Name a copy**: on the project page, the "…" menu of its row opens "Nom et note" (name and note). The name replaces the branch or
+the folder wherever the copy is shown: project page, sessions, tabs, apps in development, review, scheduled tasks. The branch stays
+written where you make a commit. "Revenir au nom automatique" (back to the automatic name) clears the name and keeps the note. The
+main folder can have a name too; in the list of projects, it keeps its branch. The name and the note live on the server, the same on
+all your devices, and follow a change made by [another program](driving.md#copies-and-worktrees). This takes agent 0.6.0 or later.
+
+**Remove a copy**: when ending its session, or from the same menu. Merja refuses if it holds work that is not committed, if a
 session is open in it or if another program is working there. Its branch goes with it only if Merja created it and it has already been merged.
 
 Tried with simulated tools; a team of real agents is still to be proven.
@@ -358,6 +364,19 @@ has its own. The button is also on the project page, next to a session and in th
 
 Only apps started by your user, from a project folder, are recognised. A port published by Docker belongs to
 root: it does not appear. Neither does an app served over HTTPS.
+
+## Sounds
+
+Four moments can be heard: your message has left, an agent is waiting for your answer, an agent has finished, an error or a
+limit. **Réglages** (settings), **Sons** (sounds) mutes everything, sets the volume and picks one of five styles. Each moment can
+take the sound of another style, or none. A choice is heard right away.
+
+- One sound only when several sessions change together, the question first.
+- Nothing when the app opens, for a session just opened, or for a sub-agent.
+- A message typed directly in the terminal makes no sound when it leaves.
+- Sounds go on with the window closed, as long as Merja is in the menu bar.
+
+The sounds are made for Merja, by computation: `node scripts/sounds.mjs` rewrites them from `scripts/sounds/recipes.mjs`.
 
 ## In the menu bar
 

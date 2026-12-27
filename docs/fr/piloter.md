@@ -38,6 +38,7 @@ ancien ignore un champ qu'il ne connaît pas, sans le dire.
 | `usage.limits` | limites Claude relevées sans session ouverte |
 | `accounts.rename` | nom d'un compte |
 | `agent.rollback` | versions de l'agent, retour à la précédente |
+| `agent.release` | version publiée de l'agent, qu'il va chercher et installe lui-même |
 
 ## Ouvrir une session
 
@@ -124,6 +125,8 @@ merja http://merja/v1/sessions -d '{"kind": "claude", "cwd": "~/projets/site", "
 - `GET /v1/projects/{id}/worktrees` liste tous les worktrees Git, même créés ailleurs : branche, pull request, dernière activité,
   sessions ouvertes. `pulls_known: false` : GitHub n'a pas répondu, l'absence de pull request ne prouve rien.
 - `PUT …/worktrees/label?path=` : `{"name", "note"}`. `PUT /v1/projects/{id}/color` : `{"color"}`. `null` efface.
+  Le nom et la note sont remplacés ensemble : renvoyez celui que vous ne changez pas. Les apps montrent ce nom et suivent
+  l'événement `projects`.
 - Supprimer une copie est refusé si un programme y travaille, même lancé hors de Merja (`copy_has_processes`).
 
 ## Comptes et limites

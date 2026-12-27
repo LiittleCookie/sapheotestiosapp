@@ -9,8 +9,8 @@ use axum::response::Response;
 use merja_protocol::security::{Secure, Security};
 use merja_protocol::sessions::Session;
 use merja_protocol::system::{
-    AgentVersions, ClaimPairing, Device, DeviceCredentials, Event, Health, Job, Needs, PairingCode,
-    PhoneOffer, Topic, UpdateStatus,
+    AgentRelease, AgentVersions, ClaimPairing, Device, DeviceCredentials, Event, Health, Job,
+    Needs, PairingCode, PhoneOffer, Topic, UpdateStatus,
 };
 use serde::Deserialize;
 use tokio::sync::broadcast::error::RecvError;
@@ -234,6 +234,27 @@ pub async fn versions(State(app): Shared) -> axum::Json<AgentVersions> {
 pub async fn rollback(State(app): Shared) -> ApiResult<(StatusCode, axum::Json<UpdateStatus>)> {
     let status = app.updates.roll_back(&app.paths, &app.service).await?;
     app.events.changed(Topic::Update, None);
+    Ok((StatusCode::ACCEPTED, axum::Json(status)))
+}
+
+/// Version publiée de l'agent, à comparer à celle qui tourne ici. Relue toutes les dix minutes au plus.
+#[utoipa::path(get, path = "/v1/agent/release", responses((status = 200, body = AgentRelease)), security(("token" = [])))]
+pub async fn release(State(app): Shared) -> axum::Json<AgentRelease> {
+    axum::Json(app.releases.look(&app.paths, VERSION).await)
+}
+
+/// Installe la version publiée : l'agent la télécharge, vérifie sa signature, puis redémarre, et revient en
+/// arrière si l'essai échoue. Se suit par `GET /v1/agent/update`.
+#[utoipa::path(post, path = "/v1/agent/release", responses((status = 202, body = UpdateStatus)), security(("token" = [])))]
+pub async fn upgrade(State(app): Shared) -> ApiResult<(StatusCode, axum::Json<UpdateStatus>)> {
+    // À part : un téléphone qui perd le réseau pendant le téléchargement ne l'interrompt pas.
+    let work = tokio::spawn(async move {
+        let status =
+            app.updates.install_release(&app.paths, &app.service, &app.releases, VERSION).await?;
+        app.events.changed(Topic::Update, None);
+        Ok::<_, ApiError>(status)
+    });
+    let status = work.await.map_err(|error| ApiError::internal("the update stopped", error))??;
     Ok((StatusCode::ACCEPTED, axum::Json(status)))
 }
 

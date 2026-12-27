@@ -6,9 +6,9 @@
 //
 // La clé publique vient de MERJA_UPDATE_PUBKEY, celle inscrite dans l'app. La signature est lue à côté
 // de l'archive (.sig). Une signature qui ne correspond pas serait refusée par toutes les apps installées.
-import { createHash, createPublicKey, verify } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { checked } from "./minisign.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -38,38 +38,12 @@ if (!/^\d+\.\d+\.\d+$/.test(values.version)) stop(`Version invalide : ${values.v
 if (!values.url.startsWith("https://")) stop("L'app n'accepte que des adresses https.");
 if (!(values.arch in TARGETS)) stop(`Architecture inconnue : ${values.arch}`);
 
-// Tauri emballe en base64 les fichiers texte de minisign : un commentaire, puis la donnée utile.
-const lines = (text) => Buffer.from(text, "base64").toString("utf8").split("\n");
-const signature = readFileSync(`${values.archive}.sig`, "utf8").trim();
-const [, encoded, comment, sealed] = lines(signature);
-const key = Buffer.from(lines(pubkey)[1] ?? "", "base64");
-const detail = Buffer.from(encoded ?? "", "base64");
-if (key.length !== 42 || detail.length !== 74) stop("Clé publique ou signature illisible.");
-if (!key.subarray(2, 10).equals(detail.subarray(2, 10))) {
-  stop("L'archive est signée par une autre clé que celle inscrite dans l'app.");
+let signature;
+try {
+  ({ signature } = checked(values.archive, pubkey, values.version));
+} catch (error) {
+  stop(error.message);
 }
-
-const ed25519 = createPublicKey({
-  key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), key.subarray(10)]),
-  format: "der",
-  type: "spki",
-});
-const archive = readFileSync(values.archive);
-const hashed = detail.subarray(0, 2).toString() === "ED";
-const message = hashed ? createHash("blake2b512").update(archive).digest() : archive;
-const trusted = Buffer.from((comment ?? "").replace(/^trusted comment: /, ""));
-const valid =
-  verify(null, message, ed25519, detail.subarray(10)) &&
-  verify(
-    null,
-    Buffer.concat([detail.subarray(10), trusted]),
-    ed25519,
-    Buffer.from(sealed ?? "", "base64"),
-  );
-if (valid && !`${trusted}`.split("\t").includes(`version:${values.version}`)) {
-  stop(`L'archive n'a pas été signée pour la version ${values.version}. L'app la refuserait.`);
-}
-if (!valid) stop("Signature invalide : l'archive a changé depuis sa signature.");
 
 const entry = { signature, url: values.url };
 const manifest = {

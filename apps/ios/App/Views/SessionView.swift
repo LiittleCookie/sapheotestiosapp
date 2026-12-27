@@ -72,7 +72,7 @@ struct SessionView: View {
     case .working: line?.step?.sentence ?? "Au travail"
     case .asking: "Vous attend"
     case .limited: "Limite du compte atteinte"
-    default: "\(session.place), \(session.toolAndAccount(store.assistants, store.accounts))"
+    default: "\(store.place(of: session)), \(session.toolAndAccount(store.assistants, store.accounts))"
     }
   }
 

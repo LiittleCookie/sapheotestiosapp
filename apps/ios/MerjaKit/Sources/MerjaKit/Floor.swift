@@ -12,6 +12,9 @@
     if let previous, previous.owner != ObjectIdentifier(owner) { previous.stop() }
   }
 
+  /// Quelqu'un se sert du micro ou du haut-parleur.
+  public var isTaken: Bool { holder != nil }
+
   public func holds(_ owner: AnyObject) -> Bool { holder?.owner == ObjectIdentifier(owner) }
 
   /// Faux : un autre le tient déjà, ne pas toucher à ce qui lui sert.

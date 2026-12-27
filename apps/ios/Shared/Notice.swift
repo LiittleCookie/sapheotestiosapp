@@ -5,9 +5,7 @@ import UserNotifications
 /// Les notifications de Merja : leur texte, leurs boutons, et de quoi y répondre.
 nonisolated enum Notice {
   /// Les catégories sont déclarées une fois pour toutes : une notification peut arriver app fermée.
-  enum Category: String, CaseIterable {
-    case approval, plan, folder, question, done, open
-  }
+  typealias Category = AlertKind
 
   static let allow = "allow"
   static let deny = "deny"
@@ -39,60 +37,38 @@ nonisolated enum Notice {
     ]
   }
 
-  static func category(_ ask: LiveAsk) -> Category {
-    // Sans réponse à choisir, la demande se règle au terminal : aucun bouton.
-    if ask.content.isPartial || ask.content.hasNothingToPick || (ask.content.isApproval && Choice.asksFace) { return .open }
-    return switch ask.content {
-    case .approval: .approval
-    case .plan: .plan
-    case .folder: .folder
-    case .question: .question
-    case .unknown: .open
-    }
-  }
-
-  /// Remplit une notification reçue. Rien ne change si le contenu ne s'ouvre pas : le texte générique reste vrai.
+  /// Remplit une notification reçue. Le contenu ne s'ouvre pas : le texte générique reste, avec la raison.
   static func fill(_ content: UNMutableNotificationContent) {
     let info = content.userInfo
-    guard let link = info["link"] as? String, let sealed = info["sealed"] as? String,
-      let seal = Vault.seal(link), let live: Live = try? seal.open(sealed)
-    else { return }
-    let about = (info["about"] as? String).flatMap { try? seal.open($0) as Data }.map { String(decoding: $0, as: UTF8.self) }
-    compose(content, note: info["note"] as? String ?? "", about: about, live: live, link: link)
+    guard let link = info["link"] as? String, let sealed = info["sealed"] as? String else { return }
+    switch Vault.open(link, sealed) {
+    case .failure(let why): content.subtitle = why.words
+    case .success(let live):
+      var about: String?
+      if let text = info["about"] as? String, let seal = Vault.seal(link), let data: Data = try? seal.open(text) { about = String(decoding: data, as: UTF8.self) }
+      compose(content, note: info["note"] as? String ?? "", about: about, live: live, link: link)
+    }
   }
 
   static func compose(_ content: UNMutableNotificationContent, note: String, about: String?, live: Live, link: String) {
+    content.threadIdentifier = link
+    guard let text = NoticeText(note: note, about: about, live: live, guarded: Choice.asksFace) else { return }
+    write(text, into: content, link: link)
+  }
+
+  static func write(_ text: NoticeText, into content: UNMutableNotificationContent, link: String) {
     var info = content.userInfo
     info["link"] = link
     content.threadIdentifier = link
-    switch note {
-    case "ask":
-      guard let ask = live.ask, let line = live.leading else { return }
-      content.title = line.name
-      content.subtitle = ask.content.title
-      content.body = ask.content.subject ?? (ask.others > 0 ? "Et \(Format.plural(ask.others, "autre demande", "autres demandes"))" : "Ouvrez Merja pour répondre")
-      if case .question(let question) = ask.content, !question.options.isEmpty { content.body = question.options.joined(separator: "\n") }
-      content.categoryIdentifier = category(ask).rawValue
-      content.interruptionLevel = .timeSensitive
-      info["session"] = ask.session
-      info["request"] = ask.request
-      if let data = try? JSONEncoder().encode(ask) { info["ask"] = data }
-    case "done", "limit":
-      guard let about else { return }
-      let told = live.told(about)
-      let line = told?.line
-      content.title = about
-      if note == "limit" { content.body = "La limite du compte est atteinte. Changez de compte pour continuer." } else {
-        content.body = line?.workedMs.map { "Terminé en \(Format.lasting(ms: $0))" } ?? "Terminé"
-      }
-      // « Continuer » écrit sans ouvrir l'app : jamais dans le doute sur la session.
-      if let line {
-        info["session"] = line.session
-        info["name"] = about
-      }
-      content.categoryIdentifier = (note == "done" && told?.sure == true ? Category.done : Category.open).rawValue
-    default: return
-    }
+    content.title = text.title
+    content.subtitle = text.subtitle
+    content.body = text.body
+    content.categoryIdentifier = text.kind.rawValue
+    if text.urgent { content.interruptionLevel = .timeSensitive }
+    if let session = text.session { info["session"] = session }
+    if let name = text.name { info["name"] = name }
+    if let request = text.request { info["request"] = request }
+    if let ask = text.ask, let data = try? JSONEncoder().encode(ask) { info["ask"] = data }
     content.userInfo = info
   }
 

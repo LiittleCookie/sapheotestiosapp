@@ -24,7 +24,8 @@ test("le dossier principal d'abord, puis chaque copie, la page avant l'API", () 
   expect(appsOf(list, project).map(({ port }) => port)).toEqual([8080, 3001, 5173, 3000]);
 });
 
-test("sans branche, une copie porte le nom de son dossier", () => {
+test("une copie porte le nom choisi, sinon sa branche, sinon son dossier", () => {
+  expect(placeOf({ ...app(3000, "/srv/copies/menu", "menu"), name: "Carte" })).toBe("Carte");
   expect(placeOf(app(3000, "/srv/copies/menu", null))).toBe("menu");
   expect(placeOf(app(3000, "/srv/copies/menu", "menu/hiver"))).toBe("menu/hiver");
 });

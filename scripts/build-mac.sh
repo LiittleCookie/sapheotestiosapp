@@ -72,6 +72,8 @@ if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
     --url "${MERJA_DOWNLOAD_URL%/}/Merja_$version.app.tar.gz" --arch "${target%%-*}" --out "$out/macos/latest.json" \
     --notes "$(node "$root/scripts/notes.mjs" manifest "$version")"
   cp "$out/macos/Merja.app.tar.gz" "$out/macos/Merja_$version.app.tar.gz"
+  # Les mêmes agents que dans l'app, pour les serveurs mis à jour depuis un téléphone.
+  "$root/scripts/sign-agents.sh" "$out/agents"
 fi
 echo
 echo "App    : $out/macos/Merja.app"

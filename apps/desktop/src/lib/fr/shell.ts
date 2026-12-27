@@ -167,8 +167,14 @@ export const shell = {
       count === 1 ? "1 autre branche, plus ancienne" : `${count} autres branches, plus anciennes`,
     branches: "Branches",
     worktrees: "Copies de travail",
-    removeCopy: (branch: string) => `Retirer la copie ${branch}`,
-    removeCopyTitle: (branch: string) => `Retirer la copie « ${branch} » ?`,
+    copyActions: (name: string) => `Actions de la copie ${name}`,
+    label: "Nom et note",
+    labelTitle: (automatic: string) => `Nom et note de « ${automatic} »`,
+    labelName: "Nom",
+    labelNote: "Note",
+    nameAutomatic: "Videz le champ pour revenir au nom automatique.",
+    automatic: "Revenir au nom automatique",
+    removeCopyTitle: (name: string) => `Retirer la copie « ${name} » ?`,
     removeCopyBody:
       "Son dossier est effacé du serveur, avec les fichiers que Git ignore. Rien n’est retiré si elle contient du travail non enregistré, et sa branche reste si elle n’est pas fusionnée.",
     removeCopyAction: "Retirer la copie",
@@ -297,6 +303,31 @@ export const shell = {
     removeBody:
       "Ferme vos sessions, efface l’agent et la clé SSH du serveur, puis oublie ce serveur. Vos projets y restent.",
     removeAction: "Retirer ce serveur…",
+  },
+
+  sounds: {
+    title: "Sons",
+    on: "Jouer des sons",
+    onBody: "Un seul son à la fois, une question d’abord. Rien pour un sous-agent.",
+    volume: "Volume",
+    style: "Style des sons",
+    styles: {
+      felt: "Bois feutré",
+      hush: "Murmure",
+      water: "Goutte",
+      velvet: "Velours",
+      paper: "Papier",
+    },
+    moments: {
+      asks: "Un agent attend votre réponse",
+      done: "Un agent a terminé",
+      error: "Erreur ou limite atteinte",
+      sent: "Message envoyé",
+    },
+    soundOf: (moment: string) => `Son : ${moment}`,
+    same: (style: string) => `Style général (${style})`,
+    none: "Aucun son",
+    hear: (moment: string) => `Écouter : ${moment}`,
   },
 
   update: {

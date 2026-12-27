@@ -48,13 +48,16 @@ struct ReviewView: View {
         }
       }
       .listStyle(.insetGrouped).page()
-      .navigationTitle("Relire").navigationSubtitle(changes?.branch ?? "")
+      .navigationTitle("Relire").navigationSubtitle(subtitle)
       .toolbarTitleDisplayMode(.inline)
       .toolbarVisibility(.hidden, for: .tabBar)
       .scrollDismissesKeyboard(.interactively)
       .scrollEdgeEffectStyle(.hard, for: .top)
       .safeAreaBar(edge: .bottom) { if let changes, !changes.files.isEmpty, !changes.unfinished { bar(changes) } }
       .refreshable { await read() }
+      // Le projet reste utile tant qu'on le relit : son nom ne doit pas s'effacer.
+      .onAppear { store.showing(project: project) }
+      .onDisappear { store.leaving(project: project) }
       .task { if changes == nil { await read() } }
       // Ce qui vient d'être enregistré se dit en haut : on y remonte.
       .onChange(of: saved?.hash) { if saved != nil { withAnimation(.snappy) { list.scrollTo(Self.top, anchor: .bottom) } } }
@@ -62,6 +65,12 @@ struct ReviewView: View {
   }
 
   private static let top = "enregistré"
+
+  /// On y enregistre un commit : la branche reste lisible à côté du nom.
+  private var subtitle: String {
+    let name = folder.map { store.worktrees.name(at: $0) } ?? store.worktrees.main(project)?.name
+    return [name, changes?.branch].compactMap(\.self).joined(separator: ", ")
+  }
 
   // MARK: Relire
 

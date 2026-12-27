@@ -1,4 +1,5 @@
 import { homeOf, labelOf } from "@/app/layout";
+import type { Names } from "@/features/projects/trees";
 import type { Project, Schemas, Session } from "@/lib/api";
 import { count, percent } from "@/lib/format";
 import { t } from "@/lib/text";
@@ -17,11 +18,13 @@ export function Sessions({
   usage,
   sessions,
   projects,
+  names,
   onOpen,
 }: {
   usage: Schemas["SessionUsage"][];
   sessions: Session[] | undefined;
   projects: Project[];
+  names: Names;
   onOpen: (session: string) => void;
 }) {
   // L'agent garde les conversations des terminaux interrompus : ils ne sont plus « en cours ».
@@ -33,7 +36,7 @@ export function Sessions({
     <ul className={css.rows}>
       {rows.map(({ entry, session }) => {
         const name = session ? labelOf(session) : text.unnamed;
-        const project = session && homeOf(session, projects)?.name;
+        const project = session && (names.session(session) ?? homeOf(session, projects)?.name);
         const model = entry.model ?? `${text.model} ${text.noData}`;
         const context = entry.context_used_percent;
         return (

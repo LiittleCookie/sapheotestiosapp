@@ -6,7 +6,7 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -34,6 +34,7 @@ use crate::phone::{self, PhonePairing};
 use crate::pulse::{Pulse, Watcher};
 use crate::secrets::{self, Secrets, ServerSecrets};
 use crate::services;
+use crate::sound::{Cue, Gate, Moment, Sounds, Style};
 use crate::ssh::{self, Accepted, Credential, Ssh, Target};
 use crate::store::{AgentIdentity, Server, Step, Store};
 use crate::terminal::{Sink, Terminal};
@@ -45,6 +46,9 @@ const APPEARANCE: &str = "appearance.json";
 const AUTO_UPDATE: &str = "auto-update.json";
 /// Dernière version dont les nouveautés ont été montrées.
 const SEEN_VERSION: &str = "seen-version.json";
+const SOUNDS: &str = "sounds.json";
+/// Des changements presque simultanés, même de deux serveurs, ne font qu'un son.
+const CHIME_PAUSE: Duration = Duration::from_millis(150);
 /// Des changements rapprochés ne valent qu'une lecture.
 const PULSE_PAUSE: Duration = Duration::from_millis(250);
 /// Fenêtre sous les yeux, une fin de travail ne s'annonce qu'un instant.
@@ -69,6 +73,14 @@ pub struct Host {
     pub appear: Arc<dyn Fn(Appearance) + Send + Sync>,
     /// Montre ce que font les agents, à chaque changement.
     pub pulse: Arc<dyn Fn(Pulse) + Send + Sync>,
+    pub play: Arc<dyn Fn(Cue) + Send + Sync>,
+}
+
+/// Ce qui attend d'être entendu, et ce qui vient de l'être.
+#[derive(Default)]
+struct Chime {
+    next: Option<Moment>,
+    gate: Gate,
 }
 
 /// Ce que font les agents, et ce qui en a été montré.
@@ -92,6 +104,7 @@ pub struct Core {
     store: Store,
     connections: Mutex<HashMap<String, Connection>>,
     beat: Mutex<Beat>,
+    chime: Mutex<Chime>,
     /// Connexions SSH gardées pendant la configuration.
     setups: tokio::sync::Mutex<HashMap<String, Arc<Ssh>>>,
     terminals: Mutex<HashMap<u64, Terminal>>,
@@ -191,6 +204,17 @@ struct Appear {
 }
 
 #[derive(Deserialize)]
+struct Hear {
+    sounds: Sounds,
+}
+
+#[derive(Deserialize)]
+struct Sample {
+    style: Style,
+    moment: Moment,
+}
+
+#[derive(Deserialize)]
 struct AutoUpdate {
     enabled: bool,
 }
@@ -236,6 +260,7 @@ impl Core {
             host,
             connections: Mutex::default(),
             beat: Mutex::default(),
+            chime: Mutex::default(),
             setups: tokio::sync::Mutex::default(),
             terminals: Mutex::default(),
             next_terminal: AtomicU64::new(1),
@@ -252,6 +277,7 @@ impl Core {
                 "version": VERSION,
                 "device": self.host.device,
                 "appearance": preference::load::<Appearance>(&self.host.data.join(APPEARANCE)),
+                "sounds": self.sounds(),
                 "auto_update": preference::load::<bool>(&self.host.data.join(AUTO_UPDATE)),
                 "seen_version": preference::load::<Option<String>>(&self.host.data.join(SEEN_VERSION)),
             })),
@@ -259,6 +285,16 @@ impl Core {
                 let Appear { appearance } = args(value)?;
                 preference::save(&self.host.data.join(APPEARANCE), &appearance)?;
                 (self.host.appear)(appearance);
+                Ok(Value::Null)
+            }
+            "sounds" => {
+                let Hear { sounds } = args(value)?;
+                preference::save(&self.host.data.join(SOUNDS), &sounds)?;
+                Ok(Value::Null)
+            }
+            "sound_play" => {
+                let Sample { style, moment } = args(value)?;
+                (self.host.play)(self.sounds().sample(style, moment));
                 Ok(Value::Null)
             }
             "auto_update" => {
@@ -334,7 +370,12 @@ impl Core {
                 if !open_to_interface(&path) {
                     return Err(Failure::new("invalid_request"));
                 }
-                self.link(&server)?.request(method, &path, body.as_ref()).await
+                let message = method == Method::POST && carries_a_message(&path, body.as_ref());
+                let answer = self.link(&server)?.request(method, &path, body.as_ref()).await;
+                if message {
+                    self.ring(if answer.is_ok() { Moment::Sent } else { Moment::Error });
+                }
+                answer
             }
             "image_send" => {
                 let Picture { server, session, data } = args(value)?;
@@ -739,7 +780,12 @@ impl Core {
             let Some(core) = core.upgrade() else { return };
             match list.and_then(|list| serde_json::from_value(list).ok()) {
                 Some(list) => {
-                    let brief = core.beat(|beat| beat.watcher.read(&server, list) && beat.present);
+                    let (news, present) =
+                        core.beat(|beat| (beat.watcher.read(&server, list), beat.present));
+                    if let Some(moment) = news.moment {
+                        core.announce(moment);
+                    }
+                    let brief = news.ended && present;
                     if brief {
                         let core = Arc::downgrade(&core);
                         tokio::spawn(async move {
@@ -763,6 +809,43 @@ impl Core {
                 changed = status.changed() => if changed.is_err() { return },
             }
             tokio::time::sleep(PULSE_PAUSE).await;
+        }
+    }
+
+    // --- Sons
+
+    fn sounds(&self) -> Sounds {
+        preference::load(&self.host.data.join(SOUNDS))
+    }
+
+    /// Attend un instant ce qui change en même temps, puis ne joue que le plus pressant.
+    fn announce(self: &Arc<Self>, moment: Moment) {
+        let waiting = {
+            let mut chime = self.chime.lock().unwrap_or_else(PoisonError::into_inner);
+            let waiting = chime.next.is_some();
+            chime.next = chime.next.max(Some(moment));
+            waiting
+        };
+        if waiting {
+            return;
+        }
+        let core = Arc::downgrade(self);
+        tokio::spawn(async move {
+            tokio::time::sleep(CHIME_PAUSE).await;
+            let Some(core) = core.upgrade() else { return };
+            let next = core.chime.lock().unwrap_or_else(PoisonError::into_inner).next.take();
+            if let Some(moment) = next {
+                core.ring(moment);
+            }
+        });
+    }
+
+    fn ring(&self, moment: Moment) {
+        let Some(cue) = self.sounds().cue(moment) else { return };
+        let mut chime = self.chime.lock().unwrap_or_else(PoisonError::into_inner);
+        if chime.gate.lets(moment, Instant::now()) {
+            drop(chime);
+            (self.host.play)(cue);
         }
     }
 
@@ -895,9 +978,22 @@ impl Core {
 
 /// Routes que l'interface peut appeler. L'appairage et la mise à jour de l'agent n'en font pas
 /// partie : le premier rendrait un jeton, la seconde passe par `agent_update`.
+/// Un message écrit par l'utilisateur : dans une conversation, à la suite, ou avec une session neuve.
+fn carries_a_message(path: &str, body: Option<&Value>) -> bool {
+    let Some(rest) = path.strip_prefix("/v1/sessions") else { return false };
+    let mut parts = rest.trim_start_matches('/').split('/');
+    match (parts.next(), parts.next(), parts.next(), parts.next()) {
+        (Some(""), None, ..) => body
+            .and_then(|body| body["prompt"].as_str())
+            .is_some_and(|prompt| !prompt.trim().is_empty()),
+        (Some(_), Some("queue"), None, _) | (Some(_), Some("chat"), Some("messages"), None) => true,
+        _ => false,
+    }
+}
+
 fn open_to_interface(path: &str) -> bool {
-    // Deux routes de la famille `agent`, et elles seules.
-    if matches!(path, "/v1/agent/versions" | "/v1/agent/rollback") {
+    // Trois routes de la famille `agent`, et elles seules.
+    if matches!(path, "/v1/agent/versions" | "/v1/agent/release" | "/v1/agent/rollback") {
         return true;
     }
     let family = path.strip_prefix("/v1/").and_then(|rest| rest.split(['/', '?']).next());
@@ -983,6 +1079,24 @@ mod tests {
         for path in ["/v1/pairing", "/v1/pairing/claim", "/v1/agent/update", "/v1/", "/v1//pairing"]
         {
             assert!(!open_to_interface(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn only_a_message_is_heard_leaving() {
+        let prompt = json!({ "cwd": "/a", "prompt": "bonjour" });
+        assert!(carries_a_message("/v1/sessions/x/chat/messages", None));
+        assert!(carries_a_message("/v1/sessions/x/queue", None));
+        assert!(carries_a_message("/v1/sessions", Some(&prompt)));
+        assert!(!carries_a_message("/v1/sessions", Some(&json!({ "cwd": "/a", "prompt": " " }))));
+        assert!(!carries_a_message("/v1/sessions", None));
+        for path in [
+            "/v1/sessions/x/chat/interrupt",
+            "/v1/sessions/x/chat",
+            "/v1/sessions/x/queue/resume",
+            "/v1/routines",
+        ] {
+            assert!(!carries_a_message(path, None), "{path}");
         }
     }
 

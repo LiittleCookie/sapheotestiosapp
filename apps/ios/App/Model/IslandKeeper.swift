@@ -1,6 +1,8 @@
 import MerjaKit
 import SwiftUI
 import UIKit
+import UserNotifications
+import WidgetKit
 
 /// Tient l'activité en direct à jour : par l'app quand elle est ouverte, par le serveur le reste du temps.
 /// C'est ici que le serveur apprend où joindre l'île de cet iPhone.
@@ -13,6 +15,18 @@ final class IslandKeeper {
   private var alertToken: String?
   private var startToken: String?
   private var turn: Task<Void, Never>?
+  private var inscription: Task<Void, Never>?
+  /// Serveurs qui connaissent le choix en cours. Les autres l'apprennent à leur prochaine liaison.
+  private var told: Set<String> = []
+  /// Activités retirées d'un geste : l'app ne les relance pas d'elle-même avant le prochain retour au premier plan.
+  private var swiped: Set<String> = []
+  /// Activités à réécrire même si rien n'a changé, après un passage au premier plan.
+  private var toRedraw: Set<String> = []
+  private var wasAway = true
+  private var allowedAlerts: Bool?
+
+  /// La démonstration compte : son activité se garde comme une autre.
+  private var known: Set<String> { Set(Vault.servers.map(\.id) + [Server.demo.id]) }
 
   /// À l'ouverture : suit les activités que le serveur a pu lancer pendant que l'app était fermée.
   func start() {
@@ -22,13 +36,111 @@ final class IslandKeeper {
         await self.register()
       }
     }
-    Task { await Island.newcomers { self.watch($0) } }
-    Task { for activity in await Island.all() { watch(activity) } }
+    Task {
+      await Island.newcomers { activity in
+        self.watch(activity)
+        Task { await self.tidy() }
+      }
+    }
+    Task {
+      await tidy()
+      for activity in await Island.all() { watch(activity) }
+    }
   }
 
   func received(alertToken token: Data) {
     alertToken = token.hex
     Task { await register() }
+  }
+
+  // MARK: Passages au premier plan
+
+  func away() { wasAway = true }
+
+  func foreground() {
+    guard wasAway else { return }
+    wasAway = false
+    swiped = []
+    toRedraw = known
+    Task {
+      await askAtFirstLaunch()
+      await lookAtPermission()
+      await tidy()
+      await repair()
+    }
+  }
+
+  private func tidy() async { await inTurn { await Island.tidy(self.known) } }
+
+  /// Une activité qui ne s'ouvre pas reçoit l'état du moment, ou part si le serveur se tait.
+  private func repair() async {
+    for link in await Island.unreadable() {
+      let live = try? await Access.api(link)?.live()
+      await inTurn {
+        if let live, Vault.seal(link) != nil { await Island.update(live, link) } else { await Island.end(link) }
+      }
+    }
+  }
+
+  /// Au tout premier lancement, sans attendre qu'un serveur soit relié.
+  private func askAtFirstLaunch() async {
+    let environment = ProcessInfo.processInfo.environment
+    // Les essais ne demandent rien, sauf celui qui porte sur cette demande.
+    if environment["MERJA_TRY"] != nil, environment["MERJA_ASK"] != "1" { return }
+    guard NotifyMode.current != .never, await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined else { return }
+    _ = await AppDelegate.askPermission()
+  }
+
+  /// Le choix fait dans les réglages d'iOS a pu changer pendant que l'app était ailleurs.
+  private func lookAtPermission() async {
+    let settings = await UNUserNotificationCenter.current().notificationSettings()
+    AppModel.shared.notificationsDenied = settings.authorizationStatus == .denied
+    let allowed = Self.allows(settings.authorizationStatus)
+    guard allowed != allowedAlerts else { return }
+    allowedAlerts = allowed
+    if allowed { UIApplication.shared.registerForRemoteNotifications() }
+    await register()
+  }
+
+  private static func allows(_ status: UNAuthorizationStatus) -> Bool { status == .authorized || status == .provisional || status == .ephemeral }
+
+  // MARK: Mode de notification
+
+  /// La seule façon de changer de mode : réglages, icône de l'app, centre de contrôle. Hors ligne, le choix est
+  /// gardé et le serveur l'apprend à la liaison suivante.
+  func apply(_ mode: NotifyMode) async {
+    mode.save()
+    told = []
+    offerShortcuts()
+    ControlCenter.shared.reloadControls(ofKind: NotifyMode.control)
+    if mode == .never { await hideAll() } else if let store = AppModel.shared.store, let live = store.live {
+      toRedraw.insert(store.server.id)
+      await show(live, store.server)
+    }
+    await register()
+  }
+
+  /// Les trois modes sous un appui long sur l'icône, celui en cours coché.
+  func offerShortcuts() {
+    let current = NotifyMode.current
+    UIApplication.shared.shortcutItems = NotifyMode.allCases.map { mode in
+      UIApplicationShortcutItem(
+        type: "notify.\(mode.rawValue)", localizedTitle: mode.label, localizedSubtitle: nil,
+        icon: UIApplicationShortcutIcon(systemImageName: mode == current ? "checkmark" : mode.symbol), userInfo: nil)
+    }
+  }
+
+  /// Une liaison vient de se faire : ce serveur n'a peut-être pas encore le dernier choix.
+  func linked(_ server: Server) async {
+    guard !server.isDemo, !told.contains(server.id) else { return }
+    await inLine { await self.tell(server) }
+  }
+
+  /// L'app, réveillée par le serveur, met à jour l'activité affichée.
+  func woke(_ live: Live, _ link: String) async {
+    guard Choice.isOn(Choice.island) else { return }
+    await inTurn { await Island.update(live, link) }
+    last[link] = live
   }
 
   // MARK: Affichage
@@ -51,7 +163,8 @@ final class IslandKeeper {
   private func place(_ live: Live, _ server: Server) async {
     let link = server.id
     defer { last[link] = live }
-    guard Choice.isOn(Choice.island), await Island.isAllowed() else { return }
+    let redraw = toRedraw.remove(link) != nil
+    guard NotifyMode.current != .never, Choice.isOn(Choice.island), await Island.isAllowed() else { return }
     let isShown = await Island.isShown(link)
     if live.isQuiet {
       guard isShown, ending[link] == nil else { return }
@@ -72,8 +185,8 @@ final class IslandKeeper {
     ending[link]?.cancel()
     ending[link] = nil
     if isShown {
-      if last[link].map({ $0.isSame(as: live) }) != true { await Island.update(live, link) }
-    } else if UIApplication.shared.applicationState == .active {
+      if redraw || last[link].map({ $0.isSame(as: live) }) != true { await Island.update(live, link) }
+    } else if UIApplication.shared.applicationState == .active, !swiped.contains(link) {
       // iOS ne laisse lancer une activité que depuis une app ouverte, ou par un envoi du serveur.
       await Island.begin(live, link, pushes: !server.isDemo && !Phone.isSimulator && Phone.pushEnvironment != nil)
     }
@@ -91,24 +204,59 @@ final class IslandKeeper {
       }
     }
     Task {
+      let fate = await Island.fate(of: activity)
       // Une autre activité a pu prendre la suite : ne pas l'effacer.
-      guard await Island.hasEnded(activity), await !Island.isShown(link) else { return }
-      try? await Access.api(link)?.showing(PushActivity(startedAtMs: started))
+      guard fate != .unheard, await !Island.isShown(link) else { return }
+      if fate == .swiped { swiped.insert(link) }
+      try? await Access.api(link)?.showing(PushActivity(dismissed: fate == .swiped, startedAtMs: started))
     }
   }
 
   /// Dit à chaque serveur comment joindre cet iPhone, et pour quoi.
   func register() async {
-    guard alertToken != nil || startToken != nil, let environment = Phone.pushEnvironment, let bundle = Bundle.main.bundleIdentifier else { return }
-    let isAllowed = await Island.isAllowed()
-    let preferences = PushPreferences(
-      activity: Choice.isOn(Choice.island) && isAllowed, asks: Choice.isOn(Choice.asks), done: Choice.isOn(Choice.done), limits: Choice.isOn(Choice.limits))
-    for server in Vault.servers {
-      guard let secrets = Vault.secrets(server.id), let api = Access.api(server) else { continue }
-      try? await api.register(PushDevice(
-        alertToken: alertToken, bundle: bundle, environment: environment, preferences: preferences, sealKey: secrets.sealKey, startToken: startToken))
+    told = []
+    await inLine {
+      for server in Vault.servers { await self.tell(server) }
     }
     if let store = AppModel.shared.store { await store.read(.push) }
+  }
+
+  /// Une inscription à la fois : le dernier choix part en dernier.
+  private func inLine(_ work: @escaping () async -> Void) async {
+    let before = inscription
+    let mine = Task {
+      await before?.value
+      await work()
+    }
+    inscription = mine
+    await mine.value
+  }
+
+  private func tell(_ server: Server) async {
+    guard let secrets = Vault.secrets(server.id), let api = Access.api(server) else { return }
+    let mode = NotifyMode.current
+    do {
+      // Un serveur d'avant `push.when` ne distingue pas les modes.
+      var supportsWhen = false
+      if mode != .never { supportsWhen = try await api.health().capabilities.contains("push.when") }
+      switch mode.inscription(supportsWhen: supportsWhen) {
+      case .unregister: try await api.unregister()
+      case .register(let when):
+        guard alertToken != nil || startToken != nil, let environment = Phone.pushEnvironment, let bundle = Bundle.main.bundleIdentifier else { return }
+        // Un jeton existe même après un refus : l'agent croirait pouvoir sonner.
+        let allowed = Self.allows(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus)
+        let areActivitiesAllowed = await Island.isAllowed()
+        let preferences = PushPreferences(
+          activity: Choice.isOn(Choice.island) && areActivitiesAllowed, asks: Choice.isOn(Choice.asks), done: Choice.isOn(Choice.done),
+          limits: Choice.isOn(Choice.limits), when: when)
+        try await api.register(PushDevice(
+          alertToken: allowed ? alertToken : nil, bundle: bundle, environment: environment, preferences: preferences, sealKey: secrets.sealKey,
+          sounds: SoundSettings.current.push, startToken: startToken))
+      }
+      told.insert(server.id)
+    } catch {
+      told.remove(server.id)
+    }
   }
 }
 

@@ -54,6 +54,10 @@ ne peuvent plus être mises à jour ; avec elle, n'importe qui peut signer une v
 Sans ces réglages, le `.dmg` est produit quand même et l'app ne cherche aucune mise à jour. Une version
 compilée sans la clé doit être remplacée une fois à la main.
 
+Les mêmes agents Linux que dans l'app partent aussi dans la Release, signés par la même clé, avec `agent.json` : c'est ce que lit
+un serveur mis à jour depuis un iPhone. La clé publique et l'adresse sont inscrites dans l'agent à la compilation
+(`MERJA_UPDATE_PUBKEY`, `MERJA_AGENT_URL`). Compilé sans elles, il attend l'app Mac.
+
 Le workflow vérifie la signature avant d'écrire `latest.json`. Le passage d'une version à la
 suivante a été essayé sur un Mac, de la 0.1.0 à la 0.2.1.
 

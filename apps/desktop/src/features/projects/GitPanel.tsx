@@ -7,6 +7,7 @@ import { Button, FailureNotice, Spinner } from "@/ui";
 import { BranchName, Files, syncText, useDetail } from "./git";
 import { Graph } from "./Graph";
 import css from "./projects.module.css";
+import { useNames } from "./trees";
 
 const text = t.shell.project;
 
@@ -31,13 +32,18 @@ export function GitPanel({
 }) {
   const detail = useDetail(server, project.id, folder);
   const git = detail.data?.git ?? (folder ? null : project.git);
+  const name = useNames(server, [project.id]).folder(folder ?? project.path);
   const open = appsOf(apps.list, project);
   return (
     <div className={css.panel}>
       {git && (
         <section>
-          <BranchName git={git} />
-          <p className={css.quiet}>{syncText(git)}</p>
+          <BranchName git={git} name={name} />
+          <p className={css.quiet}>
+            {name
+              ? `${git.branch ?? text.detached}, ${syncText(git).toLowerCase()}`
+              : syncText(git)}
+          </p>
         </section>
       )}
       {open.length > 0 && (

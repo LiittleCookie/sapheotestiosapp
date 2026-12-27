@@ -58,7 +58,7 @@ private final class CarScreen {
 
   private func list() -> Car.List {
     let store = AppModel.shared.store
-    return Car.list(locked: isLocked, hasServer: store != nil, sessions: store?.sessions, failure: store?.failures[.sessions])
+    return Car.list(locked: isLocked, hasServer: store != nil, sessions: store?.sessions, failure: store?.failures[.sessions], folders: store?.folders ?? [:])
   }
 
   /// L'app iPhone n'est peut-être pas ouverte, ou rangée : la voiture relit elle-même.

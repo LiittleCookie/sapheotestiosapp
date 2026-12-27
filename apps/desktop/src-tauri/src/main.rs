@@ -3,6 +3,7 @@
 mod keychain;
 mod menu;
 mod panel;
+mod sound;
 mod tray;
 mod update;
 
@@ -138,6 +139,7 @@ fn core(
     pulses: watch::Sender<Pulse>,
 ) -> Result<Arc<Core>, Box<dyn std::error::Error>> {
     let window = app.clone();
+    let speaker = app.clone();
     let data = app.path().app_data_dir()?;
     let mut secrets: Arc<dyn Secrets> =
         Arc::new(keychain::Keychain(app.config().identifier.clone()));
@@ -164,6 +166,7 @@ fn core(
             });
         }),
         pulse: Arc::new(move |pulse| drop(pulses.send(pulse))),
+        play: Arc::new(move |cue| sound::play(&speaker, cue)),
     };
     // Le cœur lance des tâches : il lui faut l'exécuteur de Tauri.
     Ok(tauri::async_runtime::block_on(async { Core::new(host) })?)

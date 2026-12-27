@@ -1,0 +1,15 @@
+{
+ "file": {
+  "id": "consigne-3",
+  "name": "CLAUDE.md",
+  "tool": "claude",
+  "scope": "project",
+  "account_id": null,
+  "project_path": "/home/demo/projets/facturation",
+  "path": "/home/demo/projets/facturation/CLAUDE.md",
+  "size_bytes": 76,
+  "modified_at_ms": 1798156049143
+ },
+ "content": "# Facturation\n\nLes montants sont en centimes, jamais en nombres à virgule.\n",
+ "truncated": false
+}

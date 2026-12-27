@@ -1,5 +1,64 @@
 # Changelog
 
+## Unreleased
+
+## 0.7.0, 27/12/2026
+
+### Ajouté / Added
+
+- Mac et iPhone : des sons quand un message part, qu'un agent attend une réponse, termine ou s'arrête sur une erreur. Cinq styles
+  créés pour Merja, un volume, et un autre son ou aucun pour chaque moment, dans les réglages. Un seul son à la fois, jamais pour
+  un sous-agent. Sur l'iPhone, les notifications prennent le son choisi, au volume de la sonnerie. À prouver sur un vrai iPhone.
+  / Mac and iPhone: sounds when a message leaves, when an agent waits for an answer, finishes or stops on an error. Five styles
+  made for Merja, a volume, and another sound or none for each moment, in the settings. One sound at a time, never for a
+  sub-agent. On the iPhone, notifications take the chosen sound, at ringer volume. Not yet proven on a real iPhone.
+- iPhone : l'agent du serveur se met à jour depuis le téléphone, dans **Réglages**, **État du serveur**, et revient à la version
+  d'avant de la même façon. L'agent va chercher la version publiée, vérifie sa signature, redémarre, et reprend seul l'ancienne si
+  la nouvelle ne tient pas (capacité `agent.release`). À prouver avec une vraie publication.
+  / iPhone: the server's agent updates from the phone, in **Réglages** (settings), **État du serveur** (server status), and goes
+  back to the previous version the same way. The agent fetches the published version, checks its signature, restarts, and takes
+  the former one back by itself if the new one does not hold (`agent.release` capability). Not yet proven with a real release.
+- iPhone : ce qui demandait le Mac. Installer et mettre à jour les outils et les assistants, ajouter et connecter un compte ou
+  GitHub, choisir et retirer des skills, voir et connecter les serveurs MCP, lire les consignes, ajouter un projet, corriger un
+  réglage coûteux, lancer la commande d'administrateur qui manque. Les connexions sont à prouver sur un vrai iPhone.
+  / iPhone: what used to require the Mac. Install and update tools and assistants, add and sign in to an account or GitHub, choose
+  and remove skills, see and sign in to MCP servers, read instructions, add a project, fix a costly setting, run the missing
+  administrator command. Sign-ins not yet proven on a real iPhone.
+- Agent : chaque iPhone choisit le son de ses notifications (capacité `push.sounds`).
+  / Agent: each iPhone chooses the sound of its notifications (`push.sounds` capability).
+- iPhone : trois modes de notification (Toujours, App ouverte, Jamais), dans les réglages, par un appui long sur l'icône et au
+  centre de contrôle. L'autorisation d'iOS est demandée au premier lancement. À prouver sur un vrai appareil.
+  / iPhone: three notification modes (always, app open, never), in the settings, by long-pressing the icon and in Control
+  Center. The iOS permission is requested on first launch. Not yet proven on a real device.
+- Mac et iPhone : donner un nom et une note à une copie de travail, ou au dossier principal, depuis son menu. Le nom remplace la
+  branche ou le dossier sur sa ligne, ses sessions et ses apps en développement, suit un changement fait ailleurs, et
+  « Revenir au nom automatique » l'efface en gardant la note. Agent 0.6.0 ou plus récent.
+  / Mac and iPhone: give a name and a note to a working copy, or to the main folder, from its menu. The name replaces the branch or
+  the folder on its row, its sessions and its apps in development, follows a change made elsewhere, and "Revenir au nom
+  automatique" clears it while keeping the note. Agent 0.6.0 or later.
+
+### Changé / Changed
+
+- iPhone et montre : le nouveau logo remplace la goutte dans l'île, sur l'écran verrouillé, dans les widgets et dans l'app.
+  / iPhone and watch: the new logo replaces the drop in the island, on the lock screen, in the widgets and in the app.
+- iPhone : le micro reste à côté de « Mettre à la suite » et d'« Envoyer ».
+  / iPhone: the microphone stays next to "Mettre à la suite" (queue) and "Envoyer" (send).
+- Agent : l'activité en direct de l'iPhone et la montre portent le nom choisi du worktree à la place de son dossier.
+  / Agent: the iPhone's live activity and the watch carry the chosen name of the worktree instead of its folder.
+- Mac : « Retirer la copie » est dans le menu de la copie, avec « Nom et note ».
+  / Mac: "Retirer la copie" (remove the copy) is in the copy's menu, with "Nom et note" (name and note).
+
+### Corrigé / Fixed
+
+- Agent : une question part toujours en notification « urgente », même quand l'activité en direct est affichée. Avant, seule
+  l'activité changeait, et rien ne se voyait sous « Ne pas déranger ». L'activité se met à jour sans bruit : un seul son.
+  / Agent: a question is always sent as a time-sensitive notification, even while the live activity is shown. Before, only the
+  activity changed, and nothing showed under Do Not Disturb. The activity updates silently: one sound only.
+- iPhone : une activité en direct qui ne s'ouvre pas dit pourquoi, et une copie de la seule clé de scellement sert de repli au
+  Trousseau. Une seule activité par serveur, et une activité balayée n'est pas relancée aussitôt. À prouver sur un vrai appareil.
+  / iPhone: a live activity that cannot be opened says why, and a copy of the sealing key alone backs up the Keychain. One
+  activity per server, and a swiped-away activity is not restarted right away. Not yet proven on a real device.
+
 ## 0.6.0, 27/12/2026
 
 ### Ajouté / Added

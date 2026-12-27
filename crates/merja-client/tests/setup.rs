@@ -49,6 +49,7 @@ impl App {
             emit: Arc::new(move |event| sink.lock().unwrap().push(event)),
             appear: Arc::new(move |appearance| window.lock().unwrap().push(appearance)),
             pulse: Arc::new(|_| ()),
+            play: Arc::new(|_| ()),
         };
         Self { core: Core::new(host).unwrap(), secrets, events, shown, dir }
     }

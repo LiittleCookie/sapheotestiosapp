@@ -26,6 +26,7 @@ struct RootView: View {
       .modifier(WithStore(store: model.store))
     }
     .overlay(alignment: .top) { TroubleBanner() }
+    .overlay(alignment: .top) { ConfirmationBanner() }
     .task(id: phase == .active && model.isSeeking) { if phase == .active, model.isSeeking { await model.doorbell.listen() } }
     .onChange(of: model.doorbell.offers) { model.offered() }
     .task(id: phase) { if phase == .active { await model.update.look() } }
@@ -66,7 +67,7 @@ private struct Tabs: View {
   var body: some View {
     @Bindable var model = model
     TabView(selection: $model.tab) {
-      Tab("Agents", systemImage: "drop", value: AppTab.agents) { AgentsView() }
+      Tab("Agents", image: "merja.drops", value: AppTab.agents) { AgentsView() }
         .badge(store.asks.count)
       Tab("Projets", systemImage: "folder", value: AppTab.projects) { ProjectsView() }
       Tab("Relectures", systemImage: "arrow.triangle.pull", value: AppTab.pulls) { PullsView() }
@@ -136,6 +137,28 @@ struct TroubleBanner: View {
       }
     }
     .animation(.snappy, value: model.trouble)
+  }
+}
+
+/// Le mode choisi depuis l'icône de l'app, redit en haut de l'écran.
+private struct ConfirmationBanner: View {
+  @Environment(AppModel.self) private var model
+
+  var body: some View {
+    ZStack {
+      if let text = model.confirmation {
+        Text(text).font(.subheadline.weight(.semibold))
+          .padding(.horizontal, 18).padding(.vertical, 12)
+          .glassEffect(.regular, in: .capsule)
+          .transition(.move(edge: .top).combined(with: .opacity))
+          .task(id: text) {
+            AccessibilityNotification.Announcement(text).post()
+            try? await Task.sleep(for: .seconds(2.5))
+            if !Task.isCancelled { model.confirmation = nil }
+          }
+      }
+    }
+    .animation(.snappy, value: model.confirmation)
   }
 }
 

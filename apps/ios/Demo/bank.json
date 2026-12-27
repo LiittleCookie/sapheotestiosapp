@@ -1,0 +1,86 @@
+{
+ "source": "anthropics/skills",
+ "commit": "d5dd9ec672d6ca209966682e72e3fb00e5adb68f",
+ "committed_at_ms": 1798156048181,
+ "skills": [
+  {
+   "path": "skills/algorithmic-art",
+   "name": "algorithmic-art",
+   "description": "Demonstration skill for algorithmic-art.",
+   "tree": "85441ef547073b62bf89a9fa44b6f0213a52d857"
+  },
+  {
+   "path": "skills/brand-guidelines",
+   "name": "brand-guidelines",
+   "description": "Demonstration skill for brand-guidelines.",
+   "tree": "a8f438084ea2a9f3def7e7ba8185a88eb2055d6d"
+  },
+  {
+   "path": "skills/canvas-design",
+   "name": "canvas-design",
+   "description": "Demonstration skill for canvas-design.",
+   "tree": "a6ff2ce1ec05d4336a071ed5978b7558922f9f10"
+  },
+  {
+   "path": "skills/docx",
+   "name": "docx",
+   "description": "Demonstration skill for docx.",
+   "tree": "048c91e1a7a2aae13c86266ba49e625e3a9e527e"
+  },
+  {
+   "path": "skills/frontend-design",
+   "name": "frontend-design",
+   "description": "Demonstration skill. Create distinctive interfaces with a clear point of view, real content and careful typography.",
+   "tree": "18eec9c10505af2ab2e36ce873359c46e57b7330"
+  },
+  {
+   "path": "skills/internal-comms",
+   "name": "internal-comms",
+   "description": "Demonstration skill for internal-comms.",
+   "tree": "33a037dd88c7ed74a100209f77db267e33403f62"
+  },
+  {
+   "path": "skills/mcp-builder",
+   "name": "mcp-builder",
+   "description": "Demonstration skill for mcp-builder.",
+   "tree": "2f639192e2446faed4451d02c3c1d53384de5404"
+  },
+  {
+   "path": "skills/pdf",
+   "name": "pdf",
+   "description": "Demonstration skill for pdf.",
+   "tree": "29bc39d659789e0e26b0f3fc79320735d5b44dfd"
+  },
+  {
+   "path": "skills/pptx",
+   "name": "pptx",
+   "description": "Demonstration skill for pptx.",
+   "tree": "07bccaec67405172873f9837e709cad075cd4077"
+  },
+  {
+   "path": "skills/skill-creator",
+   "name": "skill-creator",
+   "description": "Demonstration skill for skill-creator.",
+   "tree": "f8fc090cb39a5c8c272d7f181570e48892eadbc0"
+  },
+  {
+   "path": "skills/theme-factory",
+   "name": "theme-factory",
+   "description": "Demonstration skill. Apply a consistent theme to slides, documents and pages.",
+   "tree": "d360fa7c2f27dbcde6418531ec1b8ffdfc1631f1"
+  },
+  {
+   "path": "skills/webapp-testing",
+   "name": "webapp-testing",
+   "description": "Demonstration skill. Drive a real browser to check a local web application.",
+   "tree": "1fc7f4984cb922e053cc261a004267bcd954b018"
+  },
+  {
+   "path": "skills/xlsx",
+   "name": "xlsx",
+   "description": "Demonstration skill for xlsx.",
+   "tree": "c51a20cbdf167394d519f95973146ae482b1ffab"
+  }
+ ],
+ "truncated": false
+}

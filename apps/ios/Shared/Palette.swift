@@ -53,19 +53,45 @@ nonisolated extension UIColor {
 }
 #endif
 
-/// Une goutte prête à tomber : la marque de Merja.
+/// La marque de Merja, deux gouttes qui fusionnent : même contour que le logo de `scripts/icons.mjs`.
 nonisolated struct DropShape: Shape {
+  /// Milieu de la grande goutte, où se posent un nombre ou un signe : écart au centre, en part du côté.
+  static let heart = CGSize(width: -0.18, height: 0.09)
+
+  /// Le logo tient dans un carré de 144 posé en (27, 30).
+  private static let start = CGPoint(x: 131.72, y: 116.55)
+  private static let curves: [[Double]] = [
+    [122.51, 124.06, 122.75, 137.34, 107.36, 148.78],
+    [96.83, 156.62, 83.44, 159.56, 70.58, 156.87],
+    [57.75, 154.17, 46.68, 146.11, 40.18, 134.72],
+    [33.7, 123.35, 32.38, 109.75, 36.56, 97.35],
+    [40.75, 84.93, 50.06, 74.9, 62.13, 69.78],
+    [79.48, 62.43, 90.56, 69.19, 101.74, 64.06],
+    [111.5, 59.59, 117.9, 48.16, 134.95, 48.68],
+    [145.86, 49.01, 155.81, 54.99, 161.21, 64.47],
+    [166.62, 73.95, 166.71, 85.56, 161.45, 95.12],
+    [153.29, 109.93, 140.05, 109.76, 131.72, 116.55],
+  ]
+
   func path(in rect: CGRect) -> Path {
     let side = min(rect.width, rect.height)
-    let box = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
-    func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: box.minX + side * x, y: box.minY + side * y) }
+    func at(_ x: Double, _ y: Double) -> CGPoint {
+      CGPoint(x: rect.midX + side * ((x - 27) / 144 - 0.5), y: rect.midY + side * ((y - 30) / 144 - 0.5))
+    }
     var path = Path()
-    path.move(to: at(0.5, 0.02))
-    path.addCurve(to: at(0.88, 0.62), control1: at(0.58, 0.18), control2: at(0.88, 0.4))
-    path.addCurve(to: at(0.5, 0.98), control1: at(0.88, 0.83), control2: at(0.71, 0.98))
-    path.addCurve(to: at(0.12, 0.62), control1: at(0.29, 0.98), control2: at(0.12, 0.83))
-    path.addCurve(to: at(0.5, 0.02), control1: at(0.12, 0.4), control2: at(0.42, 0.18))
+    path.move(to: at(Self.start.x, Self.start.y))
+    for curve in Self.curves {
+      path.addCurve(to: at(curve[4], curve[5]), control1: at(curve[0], curve[1]), control2: at(curve[2], curve[3]))
+    }
     path.closeSubpath()
     return path
+  }
+}
+
+/// Les bleus du logo, son reflet compris.
+struct LogoInk: View {
+  var body: some View {
+    LinearGradient(colors: [Color(red: 0.49, green: 0.827, blue: 0.988), Color(red: 0.145, green: 0.388, blue: 0.922)], startPoint: UnitPoint(x: -0.19, y: -0.21), endPoint: UnitPoint(x: 1.2, y: 1.18))
+      .overlay { EllipticalGradient(colors: [.white.opacity(0.55), .clear], center: UnitPoint(x: 0.3, y: 0.21), endRadiusFraction: 0.69) }
   }
 }

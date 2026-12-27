@@ -1,3 +1,4 @@
+import { useNames } from "@/features/projects/trees";
 import type { Port, Project } from "@/lib/api";
 import { useAction, useApi, useLink } from "@/lib/server";
 import { call, transport, type Failure } from "@/lib/transport";
@@ -5,9 +6,12 @@ import { call, transport, type Failure } from "@/lib/transport";
 /** Rien n'annonce qu'une app démarre ou s'arrête : tant que la fenêtre est visible, on relit. */
 const LIVE = { refetchInterval: 5000 };
 
+/** `name` : celui que l'utilisateur a choisi pour le worktree où elle tourne. */
+export type App = Port & { name?: string | undefined };
+
 export interface Apps {
   /** Vide hors ligne : rien ne dit que ces apps tournent encore. */
-  list: Port[];
+  list: App[];
   open: (port: Port) => void;
   /** Celle qui s'ouvre. */
   opening: Port | undefined;
@@ -19,12 +23,16 @@ export interface Apps {
 export function useApps(server: string): Apps {
   const online = useLink(server).state === "online";
   const { data } = useApi<Port[]>(server, "ports", "/v1/ports", LIVE);
+  const names = useNames(
+    server,
+    data?.map((port) => port.project_id),
+  );
   const action = useAction(async ({ host, port }: Port) => {
     const { url } = await call<{ url: string }>("port_open", { server, host, port });
     await (await transport()).openUrl(url);
   });
   return {
-    list: online ? (data ?? []) : [],
+    list: online ? (data ?? []).map((port) => ({ ...port, name: names.folder(port.folder) })) : [],
     open: action.mutate,
     opening: action.isPending ? action.variables : undefined,
     error: action.error,
@@ -32,12 +40,12 @@ export function useApps(server: string): Apps {
   };
 }
 
-/** Un worktree se reconnaît à sa branche, à défaut à son dossier. */
-export const placeOf = (port: Port): string =>
-  port.branch ?? port.folder.slice(port.folder.lastIndexOf("/") + 1);
+/** Un worktree se reconnaît au nom choisi, sinon à sa branche, à défaut à son dossier. */
+export const placeOf = (port: App): string =>
+  port.name ?? port.branch ?? port.folder.slice(port.folder.lastIndexOf("/") + 1);
 
 /** Le dossier principal d'abord, puis chaque worktree ; dans un même dossier, la page avant l'API. */
-export function appsOf(list: Port[], project: Project): Port[] {
+export function appsOf(list: App[], project: Project): App[] {
   const elsewhere = (port: Port) => Number(port.folder !== project.path);
   return list
     .filter((port) => port.project_id === project.id)
@@ -50,5 +58,5 @@ export function appsOf(list: Port[], project: Project): Port[] {
     );
 }
 
-export const appsIn = (list: Port[], project: Project, folder: string): Port[] =>
+export const appsIn = (list: App[], project: Project, folder: string): App[] =>
   appsOf(list, project).filter((port) => port.folder === folder);

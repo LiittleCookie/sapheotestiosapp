@@ -11,7 +11,7 @@ struct UsageView: View {
       List {
         Loaded(value: both, failure: store.failures[.usage] ?? store.failures[.accounts], retry: read) { accounts, usage in
           let quotas = Quota.read(accounts, usage, advised: Set([ToolId.claude, .codex].compactMap { store.advice(for: $0)?.accountId }), nowMs: Format.ms(.now))
-          if quotas.isEmpty { Quiet(title: "Aucun compte connecté", message: "Connectez Claude Code ou Codex depuis l’app Mac, dans Outils IA.").bare() }
+          if quotas.isEmpty { Quiet(title: "Aucun compte connecté", message: "Connectez Claude Code ou Codex dans les réglages, à la ligne Comptes.").bare() }
           ForEach([ToolId.claude, .codex], id: \.self) { tool in
             let mine = quotas.filter { $0.tool == tool }
             if !mine.isEmpty {
@@ -24,6 +24,7 @@ struct UsageView: View {
           if let most = projects.first?.tokens.fresh, projects.count > 1 {
             Section { ForEach(Array(projects.enumerated()), id: \.offset) { _, project in Share(name: project.name ?? "", tokens: project.tokens.fresh, most: most).rowCard() } } header: { SectionTitle("Par projet") }
           }
+          SavingsSection()
           if usage.indexing { Text("Le serveur relit encore l’historique : ces chiffres vont monter.").font(.footnote).foregroundStyle(Ink.soft).bare() }
         }
       }
@@ -39,7 +40,8 @@ struct UsageView: View {
   private func read() async {
     async let accounts: Void = store.read(.accounts)
     async let usage: Void = store.read(.usage)
-    _ = await (accounts, usage)
+    async let advice: Void = store.read(.advice)
+    _ = await (accounts, usage, advice)
   }
 }
 

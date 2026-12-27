@@ -3,6 +3,7 @@ import { Request } from "@/features/chat/Request";
 import { useConversation } from "@/features/chat/data";
 import { useCan } from "@/app/data";
 import { labelOf, talkerName, talkOf } from "@/app/layout";
+import { useNames } from "@/features/projects/trees";
 import type { Server } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { t } from "@/lib/text";
@@ -108,7 +109,9 @@ function Row({
 }) {
   const assistants = useCan(server.id)("chat.assistants");
   const talks = talkOf(session, assistants) === "available";
-  const folder = (session.project_path ?? session.cwd).split("/").filter(Boolean).at(-1);
+  const folder =
+    useNames(server.id).session(session) ??
+    (session.project_path ?? session.cwd).split("/").filter(Boolean).at(-1);
   // Deux sessions du même dossier portent souvent le même nom.
   const last = group === "done" || group === "recent" ? session.last_activity_ms : null;
   const state =

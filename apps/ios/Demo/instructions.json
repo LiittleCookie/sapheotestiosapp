@@ -1,0 +1,70 @@
+{
+ "files": [
+  {
+   "id": "consigne-1",
+   "name": "CLAUDE.md",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "path": "/home/demo/.claude/CLAUDE.md",
+   "size_bytes": 244,
+   "modified_at_ms": 1798156049142
+  },
+  {
+   "id": "consigne-2",
+   "name": "CLAUDE.md",
+   "tool": "claude",
+   "scope": "project",
+   "account_id": null,
+   "project_path": "/home/demo/projets/atelier-velo",
+   "path": "/home/demo/projets/atelier-velo/CLAUDE.md",
+   "size_bytes": 183,
+   "modified_at_ms": 1798156049143
+  },
+  {
+   "id": "consigne-3",
+   "name": "CLAUDE.md",
+   "tool": "claude",
+   "scope": "project",
+   "account_id": null,
+   "project_path": "/home/demo/projets/facturation",
+   "path": "/home/demo/projets/facturation/CLAUDE.md",
+   "size_bytes": 76,
+   "modified_at_ms": 1798156049143
+  },
+  {
+   "id": "consigne-4",
+   "name": "CLAUDE.md",
+   "tool": "claude",
+   "scope": "project",
+   "account_id": null,
+   "project_path": "/home/demo/projets/notes",
+   "path": "/home/demo/projets/notes/CLAUDE.md",
+   "size_bytes": 9500,
+   "modified_at_ms": 1798156049130
+  },
+  {
+   "id": "consigne-5",
+   "name": "AGENTS.md",
+   "tool": "codex",
+   "scope": "user",
+   "account_id": "codex",
+   "project_path": null,
+   "path": "/home/demo/.codex/AGENTS.md",
+   "size_bytes": 102,
+   "modified_at_ms": 1798156049142
+  },
+  {
+   "id": "consigne-6",
+   "name": "AGENTS.md",
+   "tool": "codex",
+   "scope": "project",
+   "account_id": null,
+   "project_path": "/home/demo/projets/atelier-velo",
+   "path": "/home/demo/projets/atelier-velo/AGENTS.md",
+   "size_bytes": 47,
+   "modified_at_ms": 1798156049143
+  }
+ ]
+}

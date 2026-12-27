@@ -250,8 +250,10 @@ Recherche du 24/12/2026, avant le premier code de l'app.
 - **Accueil** : une phrase, pas un tableau de bord. Ce qui attend une réponse passe avant ce qui travaille.
 - **Le geste** : autoriser à droite, refuser à gauche. Un cran haptique à 112 points marque la décision, et la carte prend
   la couleur de l'issue. Les boutons restent visibles : le geste est un raccourci, pas une devinette.
-- **La goutte** : pleine et bleue au travail, ambre quand elle attend, cochée à la fin. La même dans l'app, l'île et les
-  widgets. C'est la seule chose qui bouge d'elle-même, et seulement au travail.
+- **La marque** : le logo, aux deux gouttes qui fusionnent. Ses bleus au travail, ambre quand elle attend, cochée à la fin ; le
+  nombre ou le signe se pose dans la grande goutte. La même dans l'app, l'île, les widgets et la montre. Le système
+  n'accepte qu'un symbole dans les onglets, au centre de contrôle et sur l'écran verrouillé : `merja.drops`, tiré du même contour.
+  C'est la seule chose qui bouge d'elle-même, et seulement au travail.
 - **L'île** : fermée, la goutte et le temps ; ouverte, la demande et deux réponses. Jamais plus d'une phrase.
 - **Conversation** : les réponses de l'agent sans bulle, ses gestes réunis en une ligne qui se déplie.
 - **Verre** : barres, composeur et touches seulement. Le contenu reste sur des surfaces pleines.

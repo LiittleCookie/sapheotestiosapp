@@ -1,0 +1,21 @@
+{
+ "worktrees": [
+  {
+   "path": "/home/demo/projets/notes",
+   "branch": "main",
+   "head": "b2c9bba",
+   "main": true,
+   "ours": false,
+   "locked": false,
+   "missing": false,
+   "name": null,
+   "note": null,
+   "pull": null,
+   "changes": 1,
+   "last_activity_ms": 1798156050456,
+   "sessions": [],
+   "processes": []
+  }
+ ],
+ "pulls_known": false
+}

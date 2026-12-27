@@ -27,8 +27,9 @@ public enum Car {
   /// - Parameters:
   ///   - locked: Face ID à l'ouverture. Comme pour Siri, rien ne se lit ni ne s'envoie alors.
   ///   - sessions: `nil` tant que le serveur n'a pas répondu.
+  ///   - folders: le nom du worktree de chaque session qui en a un.
   ///   - failure: la dernière lecture a échoué : mieux vaut le dire qu'afficher une liste périmée.
-  public static func list(locked: Bool, hasServer: Bool, sessions: [Session]?, failure: Failure?) -> List {
+  public static func list(locked: Bool, hasServer: Bool, sessions: [Session]?, failure: Failure?, folders: [String: String] = [:]) -> List {
     if locked { return .notice(Notice("Merja est verrouillé par Face ID", "Rien n’est disponible en voiture")) }
     if !hasServer { return .notice(Notice("Aucun serveur relié", "Reliez-le depuis l’iPhone, à l’arrêt")) }
     if let failure { return .notice(notice(failure)) }
@@ -38,7 +39,7 @@ public enum Car {
     }
     if open.isEmpty { return .notice(Notice("Aucune conversation ouverte", "Lancez un agent depuis l’iPhone ou le Mac")) }
     return .conversations(open.prefix(most).map { session in
-      Line(id: session.id, name: session.name, detail: session.waiting ? "Vous attend" : session.working == true ? "Au travail" : session.place)
+      Line(id: session.id, name: session.name, detail: session.waiting ? "Vous attend" : session.working == true ? "Au travail" : folders[session.id] ?? session.place)
     })
   }
 

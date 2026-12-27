@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useProjects } from "@/app/data";
 import { Page, Section } from "@/app/Page";
+import { useNames } from "@/features/projects/trees";
 import type { Schemas, Session } from "@/lib/api";
 import { count } from "@/lib/format";
 import { useApi, useLink } from "@/lib/server";
@@ -31,6 +32,7 @@ export function UsageView({
 }) {
   const [period, setPeriod] = useState<Period>("7");
   const projects = useProjects(server).data ?? [];
+  const names = useNames(server);
   // Toujours 30 jours : passer à 7 est immédiat, même hors ligne.
   const usage = useApi<Schemas["Usage"]>(server, "usage", "/v1/usage?days=30");
   const accounts = useApi<Schemas["Accounts"]>(server, "accounts", "/v1/accounts");
@@ -109,6 +111,7 @@ export function UsageView({
                   usage={data.sessions}
                   sessions={sessions.data}
                   projects={projects}
+                  names={names}
                   onOpen={onOpen}
                 />
               </Section>

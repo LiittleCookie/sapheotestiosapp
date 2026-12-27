@@ -17,6 +17,7 @@ import {
 import { useEffect, useRef, type ReactNode } from "react";
 import { PortRows } from "@/features/ports/PortButton";
 import { appsOf, type Apps } from "@/features/ports/ports";
+import { useNames } from "@/features/projects/trees";
 import { group, usePulls } from "@/features/pulls/pulls";
 import { failing, useServices } from "@/features/services/services";
 import { KindIcon } from "@/features/tools/icons";
@@ -98,6 +99,7 @@ export function Sidebar({
     list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
   }, [place, sessions.length]);
   const can = useCan(server.id);
+  const names = useNames(server.id);
   const inside = new Map<string, Session[]>();
   const outside: Session[] = [];
   for (const session of sessions) {
@@ -117,6 +119,7 @@ export function Sidebar({
       key={session.id}
       server={server.id}
       session={session}
+      copy={names.session(session)}
       current={view.kind === "session" && view.id === session.id}
       known={status.state !== "offline"}
       reading={reading}
@@ -305,6 +308,7 @@ function Changes({ project }: { project: Project }) {
 function SessionRow({
   server,
   session,
+  copy,
   current,
   known,
   reading,
@@ -318,6 +322,8 @@ function SessionRow({
 }: {
   server: string;
   session: Session;
+  /** Nom choisi pour le dossier où elle travaille. */
+  copy: string | undefined;
   current: boolean;
   /** Faux hors ligne : l'activité affichée date d'avant la coupure. */
   known: boolean;
@@ -358,7 +364,10 @@ function SessionRow({
           onClick={onShow}
         >
           <KindIcon of={session} />
-          <span className={css.name}>{labelOf(session)}</span>
+          <span className={css.name}>
+            {labelOf(session)}
+            {copy && <small>{copy}</small>}
+          </span>
           {agent && agent !== labelOf(session) && (
             <span className="visually-hidden">, {agent}</span>
           )}

@@ -5,6 +5,8 @@ import SwiftUI
 struct TerminalScreen: View {
   @Environment(ServerStore.self) private var store
   var session: Session
+  /// La liaison d'un écran qui tape lui aussi dans ce terminal.
+  var given: TerminalLink?
   @State private var link: TerminalLink?
   @AppStorage("terminalFont") private var fontSize = 12.0
   @State private var pinchedFrom: Double?
@@ -22,7 +24,7 @@ struct TerminalScreen: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(SwiftUI.Color(uiColor: Ink.terminalBack))
-    .onAppear { if link == nil { link = TerminalLink(session.id, api: store.api) } }
+    .onAppear { if link == nil { link = given ?? TerminalLink(session.id, api: store.api) } }
   }
 
   /// Écarter les doigts agrandit le texte, un cran à la fois.

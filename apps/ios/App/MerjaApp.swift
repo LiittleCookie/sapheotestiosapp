@@ -20,7 +20,9 @@ struct MerjaApp: App {
       case .active:
         model.store?.start()
         model.takePending()
+        IslandKeeper.shared.foreground()
       case .background:
+        IslandKeeper.shared.away()
         model.store?.stop()
         // Siri apprend les noms des sessions ouvertes.
         MerjaShortcuts.updateAppShortcutParameters()

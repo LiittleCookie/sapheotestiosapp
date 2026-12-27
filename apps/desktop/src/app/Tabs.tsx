@@ -1,6 +1,7 @@
 import { X } from "@phosphor-icons/react";
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { KindIcon } from "@/features/tools/icons";
+import type { Names } from "@/features/projects/trees";
 import type { Project, Session } from "@/lib/api";
 import { t } from "@/lib/text";
 import { Drop } from "@/ui/Water";
@@ -12,12 +13,14 @@ const text = t.shell.session;
 export function Tabs({
   sessions,
   projects,
+  names,
   current,
   onSelect,
   onClose,
 }: {
   sessions: Session[];
   projects: Project[];
+  names: Names;
   current: string | undefined;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
@@ -52,10 +55,10 @@ export function Tabs({
       >
         <Drop selector="[data-selected]" />
         {sessions.map((session) => {
-          const project = homeOf(session, projects);
+          const place = names.session(session) ?? homeOf(session, projects)?.name;
           // Le nom de l'agent reconnu, quand l'onglet ne le dit pas déjà.
           const agent = isVisitor(session) ? session.agent?.name : undefined;
-          const detail = [agent !== labelOf(session) && agent, project?.name].filter(Boolean);
+          const detail = [agent !== labelOf(session) && agent, place].filter(Boolean);
           return (
             <div
               key={session.id}

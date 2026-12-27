@@ -33,6 +33,7 @@ use crate::ports::Ports;
 use crate::prompts::Prompts;
 use crate::push::{self, Push};
 use crate::queue::{self, Lines};
+use crate::release::Releases;
 use crate::routines::{self, Routines};
 use crate::service::{self, Service};
 use crate::sessions::Sessions;
@@ -47,7 +48,7 @@ use crate::voice::Dictation;
 use crate::{aiconfig, git, github, handover, history, legacy, library, needs, process, team};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CAPABILITIES: [&str; 62] = [
+const CAPABILITIES: [&str; 64] = [
     "sessions",
     "sessions.reopen",
     "sessions.account",
@@ -101,6 +102,8 @@ const CAPABILITIES: [&str; 62] = [
     "devices.phones",
     "live",
     "push",
+    "push.when",
+    "push.sounds",
     "agent.update",
     "agent.rollback",
     "voice",
@@ -142,6 +145,8 @@ pub struct App {
     pub history: history::State,
     pub library: library::Store,
     pub updates: Updates,
+    /// Version publiée de l'agent.
+    pub releases: Releases,
     pub ports: Ports,
     pub live: Board,
     pub push: Push,
@@ -200,6 +205,7 @@ impl App {
             history: history::State::default(),
             library: library::Store::new(&paths),
             updates: Updates::new(&paths),
+            releases: Releases::new(),
             ports: Ports::default(),
             live: Board::default(),
             push: Push::load(&paths)?,
@@ -237,6 +243,12 @@ impl App {
         Ok(app)
     }
 
+    fn capabilities(&self) -> Vec<String> {
+        // Sans adresse ni clé inscrites, l'agent ne peut pas aller chercher sa mise à jour.
+        let release = self.releases.known_source().then_some("agent.release");
+        CAPABILITIES.into_iter().chain(release).map(str::to_owned).collect()
+    }
+
     pub async fn health(&self) -> Health {
         let tmux = self.sessions.tmux();
         let running = match tmux {
@@ -247,7 +259,7 @@ impl App {
             version: VERSION.to_owned(),
             build_id: self.build_id.clone(),
             api: API_VERSION.to_owned(),
-            capabilities: CAPABILITIES.map(str::to_owned).into(),
+            capabilities: self.capabilities(),
             started_at_ms: self.started_at_ms,
             uptime_s: self.started.elapsed().as_secs(),
             host: system::host(),

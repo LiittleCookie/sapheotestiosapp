@@ -32,7 +32,7 @@ enum Resume {
     content.title = unsure ? "Envoi incertain" : "Message non envoyé"
     content.subtitle = name
     content.body = "« \(text) »\n\(unsure ? "Vérifiez la conversation avant de renvoyer" : outcome.words). Le texte est gardé dans Merja."
-    content.sound = .default
+    content.sound = SoundSettings.current.notification(.error)
     content.threadIdentifier = link
     content.userInfo = ["link": link, "session": session, "name": name, "failed": true]
     // Après un envoi incertain, rien ne se renvoie d'un geste.

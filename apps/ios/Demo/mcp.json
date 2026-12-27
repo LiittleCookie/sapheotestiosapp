@@ -1,0 +1,141 @@
+{
+ "servers": [
+  {
+   "name": "agenda-atelier",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "transport": "stdio",
+   "command": "npx",
+   "hidden_args": 2,
+   "origin": null,
+   "env_names": [
+    "AGENDA_TOKEN",
+    "AGENDA_URL"
+   ],
+   "header_names": [],
+   "enabled": null,
+   "source_path": "/home/demo/.claude.json"
+  },
+  {
+   "name": "documentation",
+   "tool": "claude",
+   "scope": "user",
+   "account_id": "claude",
+   "project_path": null,
+   "transport": "http",
+   "command": null,
+   "hidden_args": 0,
+   "origin": "https://docs.example.com",
+   "env_names": [],
+   "header_names": [
+    "Authorization"
+   ],
+   "enabled": null,
+   "source_path": "/home/demo/.claude.json"
+  },
+  {
+   "name": "base-reservations",
+   "tool": "claude",
+   "scope": "project",
+   "account_id": "claude",
+   "project_path": "/home/demo/projets/atelier-velo",
+   "transport": "stdio",
+   "command": "uvx",
+   "hidden_args": 2,
+   "origin": null,
+   "env_names": [],
+   "header_names": [],
+   "enabled": true,
+   "source_path": "/home/demo/projets/atelier-velo/.mcp.json"
+  },
+  {
+   "name": "envoi-courriels",
+   "tool": "claude",
+   "scope": "project",
+   "account_id": "claude",
+   "project_path": "/home/demo/projets/atelier-velo",
+   "transport": "http",
+   "command": null,
+   "hidden_args": 0,
+   "origin": "https://courriel.example.com",
+   "env_names": [],
+   "header_names": [],
+   "enabled": false,
+   "source_path": "/home/demo/projets/atelier-velo/.mcp.json"
+  },
+  {
+   "name": "exports-comptables",
+   "tool": "claude",
+   "scope": "project",
+   "account_id": "claude",
+   "project_path": "/home/demo/projets/facturation",
+   "transport": "stdio",
+   "command": "python3",
+   "hidden_args": 2,
+   "origin": null,
+   "env_names": [
+    "EXPORT_DOSSIER"
+   ],
+   "header_names": [],
+   "enabled": null,
+   "source_path": "/home/demo/projets/facturation/.mcp.json"
+  },
+  {
+   "name": "apercu-local",
+   "tool": "claude",
+   "scope": "local",
+   "account_id": "claude",
+   "project_path": "/home/demo/projets/atelier-velo",
+   "transport": "stdio",
+   "command": "node",
+   "hidden_args": 1,
+   "origin": null,
+   "env_names": [],
+   "header_names": [],
+   "enabled": null,
+   "source_path": "/home/demo/.claude.json"
+  },
+  {
+   "name": "ancien-wiki",
+   "tool": "codex",
+   "scope": "user",
+   "account_id": "codex",
+   "project_path": null,
+   "transport": "stdio",
+   "command": "wiki-mcp",
+   "hidden_args": 0,
+   "origin": null,
+   "env_names": [],
+   "header_names": [],
+   "enabled": false,
+   "source_path": "/home/demo/.codex/config.toml"
+  },
+  {
+   "name": "recherche",
+   "tool": "codex",
+   "scope": "user",
+   "account_id": "codex",
+   "project_path": null,
+   "transport": "http",
+   "command": null,
+   "hidden_args": 0,
+   "origin": "https://recherche.example.com",
+   "env_names": [
+    "RECHERCHE_TOKEN"
+   ],
+   "header_names": [
+    "Authorization"
+   ],
+   "enabled": null,
+   "source_path": "/home/demo/.codex/config.toml"
+  }
+ ],
+ "problems": [
+  {
+   "path": "/home/demo/projets/notes/.codex/config.toml",
+   "message": "TOML invalide (ligne 1, colonne 23)"
+  }
+ ]
+}

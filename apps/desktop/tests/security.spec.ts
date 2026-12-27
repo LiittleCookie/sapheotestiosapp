@@ -62,6 +62,8 @@ test.describe("serveur que l'on administre", () => {
     expect(rules).not.toContain("5432");
 
     await page.getByRole("button", { name: "Continuer", exact: true }).click();
+    // Sans attendre l'étape suivante, le second clic retomberait sur le même bouton.
+    await page.getByRole("heading", { name: "Préparez vos outils IA" }).waitFor();
     await page.getByRole("button", { name: /^(Passer cette étape|Continuer)$/ }).click();
     await page.getByRole("button", { name: "Lancer la vérification" }).click();
     await page.getByRole("button", { name: "Ouvrir Merja" }).click();

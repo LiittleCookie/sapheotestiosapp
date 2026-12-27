@@ -49,6 +49,12 @@ and sends notifications by itself. It starts again with the server if the latter
 The Mac app installs the agent it carries. If it is older than the one on the server, it replaces it and the iPhone loses
 live tracking and notifications: keep both apps on the same version.
 
+**Updating the agent without the Mac.** *Réglages → État du serveur* (settings, server status) shows the agent's version and the
+published one. "Installer la version …" (install) asks for your consent, then the agent downloads it by itself, checks its
+signature and restarts. Sessions keep running. If the new version does not hold, the former one comes back by itself and the
+screen gives the reason. "Revenir à la version …" (go back) takes the previous one. The agent must have been published with this
+ability (`agent.release`): an older one is updated one last time from the Mac. Not yet proven with a real release.
+
 To do without the Mac from the start, [install the agent by hand](agent.md#commands), then run `merja-agent pair`.
 
 « Essayer la démonstration » opens the app on recorded data, without a server.
@@ -64,7 +70,27 @@ To do without the Mac from the start, [install the agent by hand](agent.md#comma
 | **Relectures** | pull requests: checks, files, discussion, review, merge, review by an AI; GitHub issues |
 | **Consommation** | what each account has left, recommended account, tokens per day and per project |
 
-Installing a tool, signing in to an account or protecting the server still happens on the Mac.
+### Prepare the server without the Mac
+
+In **Réglages** (settings):
+
+- **Outils IA** (AI tools): install Claude Code, Codex or another vendor's assistant, update them, let the server do it, approve
+  new folders in advance. A failure shows its last lines. If the server lacks a program, the command to run is shown, and a
+  terminal opens for you to type your password.
+- **Comptes** (accounts): add an account, sign in, renew a sign-in about to expire.
+- **Skills**: the recommended ones, the banks, a pasted GitHub address; what a skill contains before installing it, then update
+  or remove it. [Same rules as on the Mac](app.md#skills).
+- **MCP et consignes** (MCP and instructions): the state of each MCP server and its sign-in, and the content of `CLAUDE.md` and
+  `AGENTS.md`.
+
+**Projets** (projects), **Ajouter un projet** (add a project) copies a repository or creates one. **Relectures** (reviews)
+installs GitHub's tool and signs it in. **Consommation** (usage) points out costly settings and removes them.
+
+Signing in happens in a real terminal on the server. Merja reads the address and the code shown there to turn them into buttons:
+open the page in Safari, copy the code, paste the answer. It keeps none of them. The terminal closes with the screen.
+
+Still on the Mac: the first installation over SSH, protecting the server, which is checked by a new SSH connection, and the code
+that links a new iPhone (or `merja-agent pair`).
 
 **Conversation or terminal.** The button at the top of the session switches between them, and the choice is kept for each session. It
 also appears for an agent started by hand or by another program: [the same rules as on the Mac](app.md#chat-or-terminal).
@@ -85,6 +111,9 @@ it, iPhone on or off. Tap "…" on a request to edit it, send it now or remove i
 **A copy, or a team.** In a new session, "Façon de travailler" (way of working) gives the agent its own copy of the project, or
 lets it lead other agents that each have theirs: [as on the Mac](app.md#work-in-a-copy-or-as-a-team). The project page lists
 the team under the one that leads it. To remove a copy, swipe it left.
+"Nom et note" (name and note), in the same place or with a long press, gives it a name that replaces its branch or folder, on its
+sessions too. The long press offers "Revenir au nom automatique" (back to the automatic name):
+[the same rules as on the Mac](app.md#work-in-a-copy-or-as-a-team).
 
 **Review and commit.** A session's "…" menu and the project page show what the agent changed, file by file. Ask for a fix,
 or choose the files, write a message and commit: [the same rules as on the Mac](app.md#review-and-commit). For a working
@@ -127,7 +156,7 @@ These screens need an agent as recent as the app. They follow the Mac's rules.
 - **[Rewind](app.md#rewind).** The "…" menu of a Claude Code or Codex session, or a long press on one of your requests. You
   see what will change before you confirm, and the rewind can be undone.
 - **[Issues](app.md#issues).** In Relectures (reviews), *Tickets* tab, those assigned to you first. *Confier à un agent* (hand
-  to an agent) opens a session in a copy of the project. GitHub is signed in from the Mac.
+  to an agent) opens a session in a copy of the project. GitHub is signed in from this tab.
 
 ## Hands-free and Siri
 
@@ -166,6 +195,37 @@ going back cancels it. The buttons do the same.
 - *Réglages → Protection* adds Face ID before allowing. Approval then happens in the app only: the island and
   the widget keep nothing but the refusal, and notifications open the session.
 
+## Being notified
+
+On first launch, iOS asks to allow notifications. If refused, a line at the top of the Agents screen says so, with a button
+to the iOS settings; it can be closed. *Réglages → Être prévenu* also reports urgent (time-sensitive) notifications and
+Live Activities turned off in iOS.
+
+The mode comes first:
+
+| Mode | What you get |
+|---|---|
+| **Toujours** (always) | notifications and Live Activity, even with the app closed |
+| **App ouverte** (app open) | while the app is on screen or in the background; the server wakes it and it writes the notification. iOS may delay that wake, and does not wake a closed app. Agent with `push.when`; an older agent only tells you while the app is on screen |
+| **Jamais** (never) | no notification and no activity, on any server; the filters are hidden |
+
+It can also be changed by long-pressing the app icon, or with a Control Center button that moves to the next mode. If a
+server is unreachable, the choice is kept and passed on at the next connection.
+
+## Sounds
+
+Four moments can be heard: your message has left, an agent is waiting for your answer, an agent has finished, an error or a
+limit. *Réglages → Être prévenu → Sons* (sounds) mutes everything, sets the volume and picks one of five styles, the same as
+on the [Mac](app.md#sounds). Each moment can take the sound of another style, or none. A choice is heard right away, and each
+moment can be listened to on its own, even with sounds muted.
+
+- **App on screen.** Sounds follow the silent switch and mix with music. One only when several sessions change together, the
+  question first. Nothing when opening or coming back to the app, for a new session, for a sub-agent, or during dictation or
+  hands-free. A notification from the server on screen adds no second sound.
+- **App in the background or closed.** The notification carries the chosen sound, at the iPhone's ringer volume; silent mode
+  mutes everything. Merja's volume does not count, except at zero, which makes notifications silent. A session still working
+  never rings. Agent with `push.sounds`; an older agent keeps the iOS sound.
+
 ## Dynamic Island, Lock Screen and widgets
 
 A single Live Activity sums up the whole server: the most important session, its step, its time and the waiting
@@ -174,6 +234,11 @@ request. It offers the short answers. With the phone locked, iOS asks for Face I
 - App open: it keeps the activity up to date itself.
 - App closed: your server writes it, provided it has the [push key](#pushes-from-the-server).
 - An activity lives eight hours at most; Merja starts another one before that if an agent is still working.
+- One activity per server: duplicates, and those of a removed server, end when the app opens. Once swiped away, it does not
+  come back before you next return to the app.
+- If the island cannot open its content, it says why and what to do. For that case the app keeps, next to the Keychain, a
+  copy of the sealing key only (never the access token) in the folder shared with its extensions, excluded from backups.
+  *Réglages → Envois du serveur* shows which way the last read went.
 
 There are also two widgets (agents, account limits), a “Nouvelle session” button for Control Center, and Siri
 shortcuts: « Que font mes agents dans Merja ». To send a request by voice, see
@@ -338,7 +403,12 @@ and a half, `charge-*.log` what kept the Mac busy.
   to mobile data. In the simulator, the connection goes through an address in the same range.
 - Real pushes through Apple: island with the app closed, notifications, restart before eight hours.
 - Face ID, haptics, gestures and smoothness under a real finger.
-- Keychain shared between the app and its extensions, which requires a signed app.
+- Keychain shared between the app and its extensions, which requires a signed app, and the fallback copy of the key.
+- Notification modes: background wake, notification written by the app, icon shortcuts, Control Center button, permission
+  request on first launch.
+- Sounds: playback, volume, the silent switch, mixing with music, silence during dictation or hands-free, and the sound of a
+  notification sent by Apple or written by the app.
+- Duplicate or swiped-away activities, on a real iPhone.
 - An app in development opened on a real iPhone, on mobile data, with a heavy project. In the simulator, the page goes
   through a fake agent.
 - Dictation: the microphone, the iPhone's own recognition and a real service. The simulator plays a sample dictation.

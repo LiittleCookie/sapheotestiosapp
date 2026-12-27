@@ -52,6 +52,10 @@ enum Sheet: Identifiable, Hashable {
   let news = News()
   /// Ce qui vient d'échouer, à dire en bas de l'écran.
   var trouble: Failure?
+  /// Ce qui vient d'être fait hors de l'écran, confirmé en haut le temps de le lire.
+  var confirmation: String?
+  /// iOS refuse les notifications de Merja.
+  var notificationsDenied = false
   /// L'app est verrouillée tant que Face ID n'a pas répondu.
   var isLocked = Choice.isOn(LockChoice.key, default: false)
 

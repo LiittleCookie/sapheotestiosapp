@@ -50,6 +50,12 @@ envoie lui-même les notifications. Il redémarre avec le serveur si celui-ci ga
 L'app Mac installe l'agent qu'elle contient. Si elle est plus ancienne que celui du serveur, elle le remplace et l'iPhone
 perd le suivi en direct et les notifications : gardez les deux apps dans la même version.
 
+**Mettre l'agent à jour sans le Mac.** *Réglages → État du serveur* montre la version de l'agent et celle qui est publiée.
+« Installer la version … » demande votre accord, puis l'agent la télécharge lui-même, vérifie sa signature et redémarre. Les
+sessions continuent. Si la nouvelle version ne tient pas, l'ancienne revient seule et l'écran donne la raison. « Revenir à la
+version … » reprend celle d'avant. Il faut un agent publié avec cette possibilité (`agent.release`) : un agent plus ancien se met
+à jour une dernière fois depuis le Mac. À prouver avec une vraie publication.
+
 Pour se passer du Mac dès le départ, [installez l'agent à la main](agent.md#commandes), puis `merja-agent pair`.
 
 « Essayer la démonstration » ouvre l'app sur des données enregistrées, sans serveur.
@@ -65,7 +71,26 @@ Pour se passer du Mac dès le départ, [installez l'agent à la main](agent.md#c
 | **Relectures** | pull requests : vérifications, fichiers, discussion, avis, fusion, relecture par une IA ; tickets GitHub |
 | **Consommation** | ce qui reste à chaque compte, compte conseillé, jetons par jour et par projet |
 
-Installer un outil, connecter un compte ou protéger le serveur se fait toujours depuis le Mac.
+### Préparer le serveur sans le Mac
+
+Dans **Réglages** :
+
+- **Outils IA** : installer Claude Code, Codex ou un assistant d'un autre éditeur, les mettre à jour, laisser le serveur s'en
+  charger, approuver d'office les nouveaux dossiers. Un échec montre ses dernières lignes. S'il manque un programme au serveur,
+  la commande à lancer s'affiche, et un terminal s'ouvre pour y taper votre mot de passe.
+- **Comptes** : ajouter un compte, le connecter, renouveler une connexion qui expire.
+- **Skills** : les conseillées, les banques, une adresse GitHub collée ; ce qu'une skill contient avant de l'installer, puis la
+  mettre à jour ou la retirer. [Mêmes règles que sur le Mac](app.md#skills).
+- **MCP et consignes** : l'état de chaque serveur MCP et sa connexion, et la lecture des `CLAUDE.md` et `AGENTS.md`.
+
+**Projets**, **Ajouter un projet** copie un dépôt ou en crée un. **Relectures** installe l'outil de GitHub et le connecte.
+**Consommation** signale les réglages qui coûtent cher et les retire.
+
+Une connexion se fait dans un vrai terminal du serveur. Merja y lit l'adresse et le code affichés pour en faire des boutons :
+ouvrir la page dans Safari, copier le code, coller la réponse. Il n'en garde rien. Le terminal se ferme avec l'écran.
+
+Restent au Mac : la première installation par SSH, la protection du serveur, qui se vérifie par une nouvelle connexion SSH, et
+le code qui relie un nouvel iPhone (ou `merja-agent pair`).
 
 **Conversation ou terminal.** Le bouton en haut de la session passe de l'un à l'autre, et le choix est retenu pour chaque session.
 Il apparaît aussi pour un agent lancé à la main ou par un autre programme :
@@ -80,13 +105,15 @@ l'oublie.
 défaut, l'iPhone transcrit lui-même, sans rien envoyer à Apple. Pour mieux reconnaître les mots techniques, choisissez un
 service dans **Réglages**, **Dictée** : [les mêmes que sur le Mac](app.md#dicter-un-message), avec un réglage partagé.
 
-**Mettre à la suite.** Quand l'agent travaille, le bouton au bout du champ garde votre demande pour après. Votre serveur
+**Mettre à la suite.** Quand l'agent travaille, un bouton à côté du micro garde votre demande pour après. Votre serveur
 l'enverra, iPhone éteint ou non. Touchez « … » sur une demande pour la modifier, l'envoyer maintenant ou la retirer :
 [les mêmes règles que sur le Mac](app.md#mettre-des-demandes-à-la-suite).
 
 **Une copie, ou une équipe.** Dans une nouvelle session, « Façon de travailler » donne à l'agent sa propre copie du projet, ou
 le laisse diriger d'autres agents qui ont chacun la leur : [comme sur le Mac](app.md#travailler-dans-une-copie-ou-en-équipe).
 La page du projet range l'équipe sous celle qui la dirige. Pour retirer une copie, glissez-la vers la gauche.
+« Nom et note », au même endroit ou d'un appui long, lui donne un nom qui remplace sa branche ou son dossier, sur ses sessions aussi.
+L'appui long propose de « Revenir au nom automatique » : [les mêmes règles que sur le Mac](app.md#travailler-dans-une-copie-ou-en-équipe).
 
 **Relire et enregistrer.** Le menu « … » d'une session et la page du projet montrent ce que l'agent a changé, fichier par
 fichier. Demandez une correction, ou choisissez les fichiers, écrivez un message et enregistrez :
@@ -130,7 +157,7 @@ Ces écrans demandent un agent aussi récent que l'app. Ils suivent les règles 
 - **[Retour en arrière](app.md#revenir-en-arrière).** Menu « … » d'une session Claude Code ou Codex, ou appui long sur une de
   vos demandes. Vous voyez ce qui changera avant de confirmer, et le retour s'annule.
 - **[Tickets](app.md#tickets).** Dans Relectures, onglet *Tickets*, ceux qui vous sont confiés d'abord. *Confier à un agent*
-  ouvre une session dans une copie du projet. GitHub se connecte depuis le Mac.
+  ouvre une session dans une copie du projet. GitHub se connecte depuis cet onglet.
 
 ## Mains libres et Siri
 
@@ -168,6 +195,37 @@ sent sous le doigt quand le geste devient décidé ; revenir en arrière l'annul
 - *Réglages → Protection* ajoute Face ID avant d'autoriser. L'autorisation se donne alors dans l'app seulement :
   l'île et le widget ne gardent que le refus, et les notifications ouvrent la session.
 
+## Être prévenu
+
+Au premier lancement, iOS demande l'autorisation des notifications. Refusée, une ligne le rappelle en tête de l'écran
+Agents, avec un bouton vers les réglages d'iOS ; elle se ferme. *Réglages → Être prévenu* signale aussi les notifications
+urgentes et les activités en direct coupées dans iOS.
+
+Le mode se choisit en premier :
+
+| Mode | Ce que vous recevez |
+|---|---|
+| **Toujours** | notifications et activité en direct, même app fermée |
+| **App ouverte** | tant que l'app est à l'écran ou en arrière-plan ; le serveur la réveille et elle écrit la notification. iOS peut retarder ce réveil, et ne réveille pas une app fermée. Agent avec `push.when` ; un agent plus ancien ne prévient que quand l'app est à l'écran |
+| **Jamais** | ni notification ni activité, sur aucun serveur ; les filtres sont masqués |
+
+Il se change aussi par un appui long sur l'icône de l'app, ou par un bouton du centre de contrôle qui passe au mode
+suivant. Serveur injoignable, le choix est gardé et lui est transmis à la liaison suivante.
+
+## Sons
+
+Quatre moments s'entendent : votre message est parti, un agent attend votre réponse, un agent a terminé, une erreur ou une
+limite. *Réglages → Être prévenu → Sons* coupe tout, règle le volume et choisit l'un des cinq styles, les mêmes que sur le
+[Mac](app.md#sons). Chaque moment peut prendre le son d'un autre style, ou aucun. Un choix se fait entendre aussitôt, et
+chaque moment s'écoute à part, sons coupés compris.
+
+- **App à l'écran.** Les sons suivent le bouton silencieux et se mélangent à la musique. Un seul quand plusieurs sessions
+  changent ensemble, la question d'abord. Rien à l'ouverture ni au retour dans l'app, pour une session neuve, pour un
+  sous-agent, ni pendant une dictée ou les mains libres. Une notification du serveur affiché n'ajoute pas un second son.
+- **App en arrière-plan ou fermée.** La notification porte le son choisi, au volume de la sonnerie de l'iPhone ; le mode
+  silencieux coupe tout. Le volume de Merja ne compte pas, sauf à zéro, qui rend les notifications muettes. Une session en
+  cours ne sonne jamais. Agent avec `push.sounds` ; un agent plus ancien garde le son d'iOS.
+
 ## Dynamic Island, écran verrouillé et widgets
 
 Une seule activité en direct résume tout le serveur : la session la plus importante, son étape, son temps et la
@@ -176,6 +234,11 @@ demande qui attend. Elle propose les réponses courtes. Téléphone verrouillé,
 - App ouverte : elle la tient à jour elle-même.
 - App fermée : c'est votre serveur qui l'écrit, à condition d'avoir la [clé d'envoi](#envois-du-serveur).
 - Une activité vit au plus huit heures ; Merja en relance une avant, si un agent travaille encore.
+- Une seule activité par serveur : les doublons et celles d'un serveur retiré se terminent quand l'app s'ouvre. Retirée
+  d'un geste, elle ne revient pas avant votre prochain retour dans l'app.
+- Si l'île ne peut pas ouvrir son contenu, elle dit pourquoi et quoi faire. L'app garde pour cela, à côté du Trousseau,
+  une copie de la seule clé de scellement (jamais le jeton d'accès) dans le dossier partagé avec ses extensions, exclue
+  des sauvegardes. *Réglages → Envois du serveur* dit par où la dernière lecture est passée.
 
 Il y a aussi deux widgets (agents, limites des comptes), un bouton « Nouvelle session » pour le centre de
 contrôle, et des raccourcis Siri : « Que font mes agents dans Merja ». Pour envoyer une demande à la voix, voir
@@ -342,7 +405,12 @@ s'est figé plus d'une seconde et demie, `charge-*.log` ce qui occupait le Mac.
   au réseau mobile. Dans le simulateur, la liaison passe par une adresse de la même plage.
 - Envois réels par Apple : île app fermée, notifications, relance avant huit heures.
 - Face ID, retour haptique, gestes et fluidité sous un vrai doigt.
-- Trousseau partagé entre l'app et ses extensions, qui demande une app signée.
+- Trousseau partagé entre l'app et ses extensions, qui demande une app signée, et la copie de secours de la clé.
+- Modes de notification : réveil en arrière-plan, notification écrite par l'app, raccourcis de l'icône, bouton du centre de
+  contrôle, demande d'autorisation au premier lancement.
+- Sons : l'écoute, le volume, le bouton silencieux, le mélange avec la musique, le silence pendant une dictée ou les mains
+  libres, et le son d'une notification envoyée par Apple ou écrite par l'app.
+- Activités en double ou balayées, sur un vrai iPhone.
 - Une app en développement ouverte sur un vrai iPhone, en réseau mobile, avec un gros projet. Dans le simulateur, la page
   passe par un faux agent.
 - Dictée : le micro, la reconnaissance de l'iPhone et un vrai service. Le simulateur joue une dictée d'exemple.

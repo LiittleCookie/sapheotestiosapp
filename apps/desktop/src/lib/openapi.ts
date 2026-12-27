@@ -91,6 +91,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Version publiée de l'agent, à comparer à celle qui tourne ici. Relue toutes les dix minutes au plus. */
+        get: operations["get_agent_release"];
+        put?: never;
+        /**
+         * Installe la version publiée : l'agent la télécharge, vérifie sa signature, puis redémarre, et revient en
+         *     arrière si l'essai échoue. Se suit par `GET /v1/agent/update`.
+         */
+        post: operations["post_agent_release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent/rollback": {
         parameters: {
             query?: never;
@@ -1807,6 +1828,15 @@ export interface components {
             build_id: string;
             version: string;
         };
+        /** @description Version de l'agent publiée pour tous. Capacité `agent.release`. */
+        AgentRelease: {
+            /** Format: int64 */
+            checked_at_ms?: number | null;
+            /** @description Elle est plus récente que celle qui tourne ici. `null` : inconnu. */
+            update_available?: boolean | null;
+            /** @description `null` : la version publiée n'a pas pu être lue. */
+            version?: string | null;
+        };
         /** @description Versions de l'agent sur ce serveur. */
         AgentVersions: {
             current: components["schemas"]["AgentBuild"];
@@ -2689,7 +2719,7 @@ export interface components {
              */
             agents: number;
             assistant?: string | null;
-            /** @description Nom du dossier de travail. */
+            /** @description Nom choisi du worktree, sinon celui du dossier de travail. */
             folder?: string | null;
             kind: components["schemas"]["SessionKind"];
             mood: components["schemas"]["LiveMood"];
@@ -3141,6 +3171,8 @@ export interface components {
         };
         /** @description Activité affichée par l'appareil : `PUT /v1/push/activity`. Sans jeton : elle est terminée. */
         PushActivity: {
+            /** @description L'utilisateur l'a retirée d'un geste : l'agent n'en lance plus avant que l'app en montre une nouvelle. */
+            dismissed?: boolean;
             /**
              * Format: int64
              * @description Début de l'activité : iOS les arrête toutes après huit heures.
@@ -3158,6 +3190,7 @@ export interface components {
             preferences?: components["schemas"]["PushPreferences"];
             /** @description Clé AES de 256 bits créée par l'appareil, en base64. */
             seal_key: string;
+            sounds?: components["schemas"]["PushSounds"] | null;
             /** @description Jeton qui permet de lancer une activité app fermée. */
             start_token?: string | null;
         };
@@ -3210,6 +3243,29 @@ export interface components {
              * @default true
              */
             limits: boolean;
+            /**
+             * @description Capacité `push.when`.
+             * @default always
+             */
+            when: components["schemas"]["PushWhen"];
+        };
+        /** @description Son de chaque notification : un fichier livré avec l'app, ou `null` pour une notification muette. */
+        PushSounds: {
+            /**
+             * @description Une question ou une autorisation attend.
+             * @default null
+             */
+            asks: string | null;
+            /**
+             * @description Un agent a fini.
+             * @default null
+             */
+            done: string | null;
+            /**
+             * @description Un compte a atteint sa limite.
+             * @default null
+             */
+            error: string | null;
         };
         PushStatus: {
             /** @description L'agent connaît le jeton d'une activité affichée par cet appareil. */
@@ -3219,6 +3275,11 @@ export interface components {
             /** @description Cet appareil est inscrit. */
             registered: boolean;
         };
+        /**
+         * @description Quand l'appareil veut être prévenu. Ne plus l'être du tout : `DELETE /v1/push/device`.
+         * @enum {string}
+         */
+        PushWhen: "always" | "running";
         QuestionOption: {
             description?: string | null;
             label: string;
@@ -4099,6 +4160,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_agent_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRelease"];
+                };
+            };
+        };
+    };
+    post_agent_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
             };
         };
     };

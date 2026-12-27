@@ -1,9 +1,10 @@
 import { ArrowLeft } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { useCan, useHome, useProjects } from "@/app/data";
-import type { View } from "@/app/layout";
+import { homeOf, type View } from "@/app/layout";
 import { Page, Section } from "@/app/Page";
 import { useUnready } from "@/app/Unready";
+import { useNames, type Names } from "@/features/projects/trees";
 import { toolName } from "@/features/usage/Limits";
 import { nameOf } from "@/features/usage/quotas";
 import { useAccounts } from "@/features/tools/signIn";
@@ -22,11 +23,20 @@ const text = t.routines;
 
 type Routine = Schemas["Routine"];
 
-/** Dossier d'une tâche : le nom du projet, sinon son chemin. */
-function placeOf(routine: Routine, projects: Project[], home: string | undefined): string {
+/** Dossier d'une tâche : le nom choisi pour ce worktree, celui du projet, sinon son chemin. */
+function placeOf(
+  routine: Routine,
+  projects: Project[],
+  names: Names,
+  home: string | undefined,
+): string {
   const path = routine.project_path ?? routine.cwd;
   if (path === home) return text.home;
-  return projects.find((project) => project.path === path)?.name ?? tilde(path, home);
+  return (
+    names.folder(routine.cwd) ??
+    projects.find((project) => project.path === path)?.name ??
+    tilde(path, home)
+  );
 }
 
 /** « tous les jours à 09:00, prochain passage demain à 09:00, atelier ». */
@@ -62,6 +72,10 @@ export function RoutinesView({ server, onShow }: { server: string; onShow: (view
   );
   const [opened, setOpened] = useState<string>();
   const list = routines.data ?? [];
+  const names = useNames(
+    server,
+    list.map((item) => homeOf(item, projects)?.id),
+  );
   const routine = list.find((item) => item.id === opened);
 
   // Le retour à la liste rend le focus à la ligne d'où l'on vient.
@@ -97,7 +111,7 @@ export function RoutinesView({ server, onShow }: { server: string; onShow: (view
           key={routine.id}
           server={server}
           routine={routine}
-          place={placeOf(routine, projects, home)}
+          place={placeOf(routine, projects, names, home)}
           onBack={() => setOpened(undefined)}
           onEdit={() => setForm({ routine })}
           onShow={onShow}
@@ -143,7 +157,9 @@ export function RoutinesView({ server, onShow }: { server: string; onShow: (view
               <li key={item.id} data-off={!item.enabled || undefined}>
                 <button type="button" id={`routine-${item.id}`} onClick={() => setOpened(item.id)}>
                   <strong>{item.name}</strong>
-                  <span>{[...summary(item), placeOf(item, projects, home)].join(" · ")}</span>
+                  <span>
+                    {[...summary(item), placeOf(item, projects, names, home)].join(" · ")}
+                  </span>
                   {run && (
                     <span data-tone={toneOf(run)}>
                       {outcomeText(run)}, {moment(run.at_ms)}

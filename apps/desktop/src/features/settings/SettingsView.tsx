@@ -7,6 +7,7 @@ import { PromptSettings } from "@/features/prompts/PromptSettings";
 import type { Preset } from "@/features/routines/plan";
 import { ProtectionPanel } from "@/features/security/ProtectionPanel";
 import { NeedsNotice } from "@/features/tools/NeedsNotice";
+import { SoundSetting } from "@/features/sounds/SoundSetting";
 import { ToolList } from "@/features/tools/ToolList";
 import { VoiceSetting } from "@/features/voice/VoiceSetting";
 import type { Appearance, AppState, Schemas, Security, Server } from "@/lib/api";
@@ -42,6 +43,7 @@ export function SettingsView({
       <Section title={text.appearance}>
         <Look />
       </Section>
+      <SoundSetting />
       <Section title={text.server}>
         <ServerName key={server.name} server={server} />
         <Health server={server} />

@@ -1,0 +1,15 @@
+{
+ "file": {
+  "id": "consigne-6",
+  "name": "AGENTS.md",
+  "tool": "codex",
+  "scope": "project",
+  "account_id": null,
+  "project_path": "/home/demo/projets/atelier-velo",
+  "path": "/home/demo/projets/atelier-velo/AGENTS.md",
+  "size_bytes": 47,
+  "modified_at_ms": 1798156049143
+ },
+ "content": "# Atelier vélo\n\nMêmes règles que CLAUDE.md.\n",
+ "truncated": false
+}

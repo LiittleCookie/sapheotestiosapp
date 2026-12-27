@@ -24,7 +24,7 @@ const PAIRING_PEERS: usize = 32;
 /// Contrôle de secours, si la liste des appareils est modifiée hors de l'agent.
 const REVOCATION_CHECK: Duration = Duration::from_secs(60);
 /// Écart minimal entre deux enregistrements de la dernière visite.
-const SEEN_INTERVAL_MS: i64 = 60_000;
+pub const SEEN_INTERVAL_MS: i64 = 60_000;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Record {

@@ -60,12 +60,12 @@ struct AgentsWidgetView: View {
 
   @ViewBuilder private var content: some View {
     switch family {
-    case .accessoryInline: Label(live?.headline ?? "Serveur injoignable", systemImage: "drop.fill")
+    case .accessoryInline: Label(live?.headline ?? "Serveur injoignable", image: "merja.drops")
     case .accessoryCircular:
       ZStack {
         AccessoryWidgetBackground()
         VStack(spacing: 0) {
-          Image(systemName: live?.mood == .asking ? "questionmark" : "drop.fill").font(.caption.weight(.bold))
+          (live?.mood == .asking ? Image(systemName: "questionmark") : Image("merja.drops")).font(.caption.weight(.bold))
           Text(live.map { "\($0.waiting > 0 ? $0.waiting : $0.working)" } ?? "?").font(.title3.weight(.semibold)).monospacedDigit()
         }
       }

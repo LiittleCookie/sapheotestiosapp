@@ -43,7 +43,7 @@ pub struct Live {
 pub struct LiveLine {
     pub session: String,
     pub name: String,
-    /// Nom du dossier de travail.
+    /// Nom choisi du worktree, sinon celui du dossier de travail.
     pub folder: Option<String>,
     pub kind: SessionKind,
     pub assistant: Option<String>,

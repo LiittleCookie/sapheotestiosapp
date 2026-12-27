@@ -1,6 +1,7 @@
 //! Ce que font les agents, condensé pour un écran de téléphone, une île ou une notification.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use merja_protocol::chat::{
@@ -9,10 +10,12 @@ use merja_protocol::chat::{
 use merja_protocol::live::{
     Live, LiveAsk, LiveAskContent, LiveLine, LiveMood, LiveStep, LiveTasks,
 };
+use merja_protocol::projects::WorktreeLabel;
 use merja_protocol::sessions::{Session, SessionKind, SessionState};
 
 use crate::app::App;
 use crate::chat::Position;
+use crate::git;
 use crate::system;
 use crate::util::{cut, now_ms};
 
@@ -48,6 +51,8 @@ pub struct Reading {
     pub live: Live,
     /// Toutes les demandes en attente, de la plus ancienne à la plus récente.
     pub asks: Vec<LiveAsk>,
+    /// Sessions menées par une autre : elles se montrent, mais ne font pas de bruit.
+    pub led: HashSet<String>,
 }
 
 #[derive(Debug, Default)]
@@ -180,14 +185,32 @@ impl Board {
         }
         let mut memos = self.memos.lock().unwrap_or_else(PoisonError::into_inner);
         memos.retain(|id, _| sessions.iter().any(|session| session.id == *id));
-        assemble(&sessions, &mut memos, asks, system::hostname(), now_ms())
+        let names = chosen(&sessions, &app.labels.worktrees());
+        assemble(&sessions, &mut memos, asks, &names, system::hostname(), now_ms())
     }
+}
+
+/// Nom choisi du dossier de travail de chaque session, par session.
+fn chosen(
+    sessions: &[Session],
+    labels: &BTreeMap<PathBuf, WorktreeLabel>,
+) -> HashMap<String, String> {
+    if labels.is_empty() {
+        return HashMap::new();
+    }
+    let name = |session: &Session| {
+        let cwd = Path::new(&session.cwd).canonicalize().ok()?;
+        let name = labels.get(git::top(&cwd)?)?.name.clone()?;
+        Some((session.id.clone(), name))
+    };
+    sessions.iter().filter_map(name).collect()
 }
 
 fn assemble(
     sessions: &[Session],
     memos: &mut HashMap<String, Memo>,
     mut asks: Vec<LiveAsk>,
+    names: &HashMap<String, String>,
     server: String,
     now: i64,
 ) -> Reading {
@@ -196,13 +219,11 @@ fn assemble(
         let memo = memos.entry(session.id.clone()).or_default();
         let Some(mood) = memo.settle(mood(session), now) else { continue };
         let active = matches!(mood, LiveMood::Working | LiveMood::Asking);
-        // Une copie de travail porte le nom de son projet.
-        let folder = session
-            .project_path
-            .as_ref()
-            .unwrap_or(&session.cwd)
-            .rsplit('/')
-            .find(|part| !part.is_empty());
+        // Sans nom choisi, une copie de travail porte celui de son projet.
+        let folder = names.get(&session.id).map(String::as_str).or_else(|| {
+            let path = session.project_path.as_ref().unwrap_or(&session.cwd);
+            path.rsplit('/').find(|part| !part.is_empty())
+        });
         let running = session.agents.iter().filter(|agent| agent.state == ToolState::Running);
         // Lancé à la main dans un terminal, un agent se montre comme les autres.
         let (kind, assistant) = match session.agent.as_ref().map(|agent| agent.tool.as_str()) {
@@ -239,7 +260,8 @@ fn assemble(
     }
     let live =
         Live { at_ms: now, server, working, waiting, lines, more, ask: asks.first().cloned() };
-    Reading { live, asks }
+    let led = sessions.iter().filter(|session| session.lead.is_some());
+    Reading { live, asks, led: led.map(|session| session.id.clone()).collect() }
 }
 
 fn count(value: usize) -> u32 {
@@ -399,7 +421,34 @@ mod tests {
     }
 
     fn read(sessions: &[Session], memos: &mut HashMap<String, Memo>, now: i64) -> Live {
-        assemble(sessions, memos, Vec::new(), "vps".into(), now).live
+        assemble(sessions, memos, Vec::new(), &HashMap::new(), "vps".into(), now).live
+    }
+
+    #[test]
+    fn a_chosen_name_replaces_the_folder_of_its_own_worktree_only() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path().canonicalize().unwrap();
+        let (project, nested) = (home.join("boutique"), home.join("boutique/.copies/essai"));
+        for folder in [&project, &nested] {
+            std::fs::create_dir_all(folder.join("src")).unwrap();
+            std::fs::create_dir_all(folder.join(".git")).unwrap();
+        }
+        let at = |id: &str, folder: &Path| Session {
+            cwd: folder.join("src").to_string_lossy().into_owned(),
+            project_path: None,
+            ..session(id, true, false)
+        };
+        let sessions = [at("a", &project), at("b", &nested)];
+        let label = |name: Option<&str>| WorktreeLabel { name: name.map(Into::into), note: None };
+        let labels = BTreeMap::from([(project, label(Some("En ligne"))), (nested, label(None))]);
+
+        let names = chosen(&sessions, &labels);
+        assert_eq!(names, HashMap::from([("a".to_owned(), "En ligne".to_owned())]));
+        let live =
+            assemble(&sessions, &mut HashMap::new(), Vec::new(), &names, "vps".into(), 10_000).live;
+        let folder =
+            |id: &str| live.lines.iter().find(|line| line.session == id).unwrap().folder.as_deref();
+        assert_eq!((folder("a"), folder("b")), (Some("En ligne"), Some("src")));
     }
 
     #[test]

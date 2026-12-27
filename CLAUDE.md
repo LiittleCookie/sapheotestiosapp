@@ -12,6 +12,7 @@ cargo test --workspace                # vrais tmux et git, homes jetables, cront
 scripts/build-tmux.sh && scripts/build-agent.sh
 ./target/debug/merja-agent openapi > api/openapi.json   # après tout changement de l'API, puis npm run types
 scripts/test-release.sh               # versions, signature des mises à jour, choix du mode Apple
+node scripts/sounds.mjs               # après un changement de scripts/sounds, réécrit sounds/*.wav pour les deux apps
 node scripts/licenses.mjs             # après tout changement de dépendance, réécrit THIRD-PARTY-LICENSES.txt
 node scripts/icons.mjs                # redessine le logo et les icônes du Mac, de l'iPhone et de la montre
 
@@ -49,7 +50,7 @@ une machine partagée. Les autres tests lisent un faux système par `MERJA_SYSTE
   `sockets.rs` : ports ouverts, lus dans `/proc` ; `ports.rs` : apps en développement. `security.rs` : protection du serveur, et `security/apply.sh` que l'utilisateur lance avec `sudo`. `github/` : pull requests par `gh`, dont le jeton n'est jamais lu (`gh.js` le remplace dans la démo : jamais le vrai dans un test). `upkeep.rs` : installation et mise à jour des outils, automatique ou non. `aiconfig/health.rs` : état MCP.
 - `crates/merja-client` : cœur de l'app sans Tauri. `core.rs` commandes, `ssh.rs`, `install.rs`,
   `link.rs` liaison, `forward.rs` app du serveur ouverte dans le navigateur du Mac, `terminal.rs` reprise, `offers/` offres de VPS (catalogue daté), `services/` état des fournisseurs (pages de statut), `web.rs` lecture de ces pages publiques,
-  `pulse.rs` et `glyph.rs` icône de la barre de menus. `dev/` et `examples/bridge.rs` : VPS simulé, jamais livré.
+  `pulse.rs` et `glyph.rs` icône de la barre de menus, `sound.rs` sons : `pulse.rs` dit quel moment, la coque joue. `dev/` et `examples/bridge.rs` : VPS simulé, jamais livré.
   `dev/claude.js` y joue Claude Code : les messages « question », « autorisation », « plan » et
   « limite » les déclenchent ; `~/.demo/ask-folder` lui fait demander l'approbation du dossier.
 - `apps/desktop/src` : `app/` fenêtre, `features/` écrans, `ui/` composants, `lib/fr/` tous les textes.

@@ -46,7 +46,7 @@ struct SearchResultsList: View {
   private var local: [Session] {
     let parts = words.split(separator: " ")
     return (store.sessions ?? []).filter { session in
-      let text = "\(session.name) \(session.place) \(session.title ?? "") \(session.toolLabel(store.assistants))"
+      let text = "\(session.name) \(session.place) \(store.worktrees.name(of: session) ?? "") \(session.title ?? "") \(session.toolLabel(store.assistants))"
       return parts.allSatisfy { text.localizedStandardContains($0) }
     }
   }
@@ -95,6 +95,7 @@ struct SearchResultsList: View {
   }
 
   private func place(_ found: FoundConversation) -> String {
+    if let name = found.folder.flatMap(store.worktrees.name(at:)) { return name }
     let folder = found.projectPath ?? found.folder
     return store.projects?.first { $0.path == folder }?.name ?? folder.map { Format.name(of: $0) } ?? "dossier indisponible"
   }

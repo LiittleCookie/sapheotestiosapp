@@ -458,7 +458,7 @@ function converse() {
         out(key === "\r" ? "\n  " : key);
       } else if (dialog) dialog.key(key);
       else if (key === "\x1b") interrupt();
-      else if (working) continue;
+      // Comme la vraie commande : un message envoyé pendant qu'elle travaille attend son tour.
       else if (key === "\r" || key === "\n") submit();
       else if (key === "\x7f") {
         if (typed) out("\b \b");

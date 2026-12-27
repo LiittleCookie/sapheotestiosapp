@@ -357,6 +357,12 @@ sous-agents l'occupent (`agents`), même sans lecteur. `merja-client/pulse.rs` e
 barre de menus : une question passe avant un travail, un travail avant une fin. Une liaison perdue n'annonce
 jamais une fin.
 
+**Sons.** `pulse.rs` compare deux lectures d'une session déjà connue et rend le moment le plus pressant : question, erreur,
+fin. Une session menée par une autre reste muette. Le départ d'un message vient de la commande `api`, seul passage de
+l'interface vers l'agent. `sound.rs` attend 150 ms ce qui change en même temps, écarte les rafales et choisit le fichier ; la
+coque le joue avec `NSSound`. Les fichiers de `sounds/` sortent de `scripts/sounds.mjs`, une synthèse sans aléa que la CI
+refait octet par octet. L'iPhone nomme les siens à l'agent (`PushDevice.sounds`), qui les recopie dans l'envoi.
+
 ### 3.9 Bibliothèque de skills
 
 Des dépôts GitHub publics contiennent des skills. L'agent en garde un dépôt nu par source (Git, pas
@@ -436,6 +442,15 @@ lue en entier est marquée partielle : aucun client ne propose de l'accepter san
 - `plan.rs` décide, sans horloge ni réseau. Une demande réglée en moins de 3 s ne prévient personne, un travail de
   moins de 20 s ne lance pas d'activité, l'avancement part au plus toutes les 15 s, une demande tout de suite. Une
   activité est entretenue toutes les 8 min et remplacée avant la limite de huit heures d'iOS.
+- Une demande passe toujours par une notification « time-sensitive », activité affichée ou non : elle seule se montre
+  malgré « Ne pas déranger », et elle porte les boutons. L'activité se met alors à jour sans bruit, pour ne sonner qu'une
+  fois. Si iOS refuse les notifications, l'activité sonne à sa place.
+- Une session menée par une autre se montre, sans son.
+- Mode « app ouverte » (`PushWhen::Running`) : rien de visible ne part, l'agent réveille l'app (`content-available`), qui
+  écrit la notification elle-même. iOS ne réveille pas une app que l'utilisateur a fermée, et choisit son moment pour les
+  autres : une question peut arriver en retard. Restée muette cinq minutes, l'app est tenue pour fermée et son activité est
+  retirée.
+- Activité balayée : l'app le dit, ou Apple refuse le jeton. L'agent n'en lance plus avant que l'app en montre une.
 - `seal.rs` chiffre en AES-256-GCM, avec une clé par iPhone, créée par lui et reçue par la liaison épinglée.
 - `apns.rs` signe (ES256) et envoie en HTTP/2, vers Apple seulement. De la réponse, il ne garde que la raison d'un
   refus. Un jeton refusé comme périmé est oublié.
@@ -516,6 +531,10 @@ conséquence est écrite dans la documentation : la clé vient du compte qui a s
   `branch.<nom>.merjacopy` dans la configuration du dépôt : elle seule peut être supprimée, une fois réunie.
 - `fresh` part de la branche principale du dépôt distant, relue juste avant, et refuse un nom déjà pris. Sans lui, une copie part du
   dernier commit local, comme avant.
+- Nom et note : `labels.rs` les garde dans `~/.config/merja/projects.json`, clé `worktrees`, par chemin réel. D'autres programmes lisent
+  ce fichier : ni son emplacement ni sa forme ne changent sans prévenir. Les apps lisent les noms par `GET …/worktrees`, seulement pour
+  les projets qui ont une session, une app ouverte ou leur écran affiché (l'agent y lit Git et GitHub), et les relisent à l'événement
+  `projects`. L'agent les pose lui-même dans `LiveLine.folder`, que l'activité en direct reçoit app fermée.
 - Retirer ne perd rien : refus si une session y est ouverte, si un programme y travaille, même lancé hors de Merja, si du travail n'est pas enregistré ou si des commits ne sont sur
   aucune branche.
 - Une équipe passe par un serveur MCP propre à la session qui dirige (`team.rs`) : `merja-agent team`, lancé par l'outil,
@@ -698,6 +717,7 @@ Règles de stabilité :
 | `GET /v1/push`, `PUT, DELETE /v1/push/key` | envois vers l'iPhone : état ; clé d'envoi, jamais relue |
 | `PUT, DELETE /v1/push/device`, `PUT /v1/push/activity`, `POST /v1/push/test` | inscrire l'iPhone qui appelle, dire où joindre son île, essayer |
 | `POST /v1/agent/update`, `GET /v1/agent/update` | envoi d'un binaire, suivi |
+| `GET /v1/agent/release`, `POST /v1/agent/release` | version publiée ; aller la chercher et l'installer |
 | `GET /v1/agent/versions`, `POST /v1/agent/rollback` | version en service et précédente ; y revenir |
 
 **Flux terminal.** Trames binaires pour les données (type, numéro de séquence, octets), trames JSON
@@ -856,6 +876,12 @@ Mesuré sur le serveur de test : 3 secondes pour une mise à jour, 19 pour le re
 plante. Les terminaux restent ouverts dans les deux cas (**constaté**).
 
 Pas de signature en plus du SHA-256 : envoyer un binaire exige un jeton, qui donne déjà un terminal.
+
+**Agent, sans le Mac** (`release.rs`). `POST /v1/agent/release` fait aller l'agent chercher lui-même la version publiée, puis la
+confie à la même bascule surveillée. Ce binaire-là vient d'Internet : sa signature, faite par la clé de l'app Mac, couvre les
+octets, la version et l'architecture, et rien d'autre n'est cru dans `agent.json`. Une version ancienne resservie sous un numéro
+récent est refusée. Seulement par `https`, redirections comprises. L'adresse et la clé publique sont inscrites à la compilation ;
+sans elles, la capacité `agent.release` manque et l'agent attend l'app Mac.
 
 **App.** Updater Tauri, signature obligatoire. Vérification au démarrage, toutes les demi-heures et au
 retour dans la fenêtre après une veille ; petite fenêtre « Nouvelle mise à jour disponible », installation au

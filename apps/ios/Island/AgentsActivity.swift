@@ -37,7 +37,7 @@ struct AgentsActivity: Widget {
                 Text(live.caption).font(.subheadline.weight(.medium)).lineLimit(1).truncationMode(.middle)
                 Lines(live: live, link: link, limit: live.leading?.tasks == nil ? 2 : 1, countsRest: false)
               }
-            } else { Text("Ouvrez l’app pour actualiser").font(.subheadline).foregroundStyle(.secondary) }
+            } else { Text(state.trouble ?? "").font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
           }
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, 4).padding(.top, 2)
@@ -248,14 +248,14 @@ private struct LockScreen: View {
 
   var body: some View {
     let live = state.live
-    if family == .small { Small(live: live) } else {
+    if family == .small { Small(live: live, trouble: state.trouble) } else {
       VStack(alignment: .leading, spacing: 8) {
         HStack(spacing: 10) {
           DropMark(mood: live?.mood ?? .unknown, count: live?.working ?? 0, size: 30)
           VStack(alignment: .leading, spacing: 1) {
             Text(live?.leading?.name ?? "Merja").font(.headline).lineLimit(1)
-            Text(isStale ? "Dernier état connu, \(Format.when(ms: state.at * 1000))" : live?.caption ?? "Ouvrez l’app pour actualiser")
-              .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(state.trouble ?? (isStale ? "Dernier état connu, \(Format.when(ms: state.at * 1000))" : live?.caption ?? ""))
+              .font(.caption).foregroundStyle(.secondary).lineLimit(state.trouble == nil ? 1 : 2)
           }
           Spacer(minLength: 4)
           if let line = live?.leading, !isStale { Gauge(line: line) }
@@ -273,12 +273,13 @@ private struct LockScreen: View {
 
 private struct Small: View {
   var live: Live?
+  var trouble: String?
   var body: some View {
     HStack(spacing: 8) {
       DropMark(mood: live?.mood ?? .unknown, count: live?.working ?? 0, size: 26)
       VStack(alignment: .leading, spacing: 0) {
         Text(live?.leading?.name ?? "Merja").font(.headline).lineLimit(1)
-        Text(live?.ask?.content.title ?? live?.caption ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+        Text(live?.ask?.content.title ?? live?.caption ?? trouble ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(2)
       }
       Spacer(minLength: 0)
     }

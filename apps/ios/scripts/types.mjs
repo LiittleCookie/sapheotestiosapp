@@ -13,12 +13,14 @@ const { schemas } = JSON.parse(readFileSync(`${root}/api/openapi.json`, "utf8"))
 const roots = [
   "Health", "Live", "Session", "CreateSession", "RenameSession", "SwitchAccount", "Chat", "ChatCommand",
   "SendMessage", "SavedImage", "Queue", "AddToQueue", "SetQueue", "ChatReply", "ServerMessage", "ClientMessage", "Event", "Project", "ProjectDetail",
-  "RemovedCopy", "Changes", "CommitChanges", "Graph", "Branch", "Pulls", "PullDetail", "ReviewPull", "MergePull", "Merged", "Usage", "Accounts",
+  "RemovedCopy", "Worktrees", "WorktreeLabel", "Changes", "CommitChanges", "Graph", "Branch", "Pulls", "PullDetail", "ReviewPull", "MergePull", "Merged", "Usage", "Accounts",
   "Tool", "Assistant", "Job", "Device", "ClaimPairing", "DeviceCredentials", "ErrorBody", "PushStatus",
   "PushKey", "PushDevice", "PushActivity", "PushOutcome", "VoiceStatus", "SetVoice", "Transcript", "Port",
   "Routine", "RoutineSettings", "SavedPrompt", "PromptSettings", "Points", "PointDetail", "Restored", "SearchResults",
   "OpenConversation", "Digest", "Issues", "IssueDetail", "StartIssue",
-  "AddAccount", "RenameAccount", "SavedFile",
+  "AddAccount", "RenameAccount", "SavedFile", "AgentVersions", "AgentRelease", "UpdateStatus",
+  "ScreenText", "AutoUpdate", "TrustFolders", "McpServers", "McpCheck", "McpLogin", "Skills", "Library", "BankContent", "SkillPreview", "InstallSkill",
+  "InstalledSkill", "Instructions", "InstructionContent", "CreateProject", "CreatedProject", "Roots", "Needs", "Advice",
 ];
 
 /** Noms déjà pris par Swift ou SwiftUI. */

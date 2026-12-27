@@ -17,6 +17,7 @@ use tokio::net::UnixStream;
 use crate::error::{ApiError, ApiResult};
 use crate::legacy;
 use crate::paths::Paths;
+use crate::release::Releases;
 use crate::run;
 use crate::service::Service;
 use crate::util::{
@@ -94,6 +95,29 @@ impl Updates {
         if !digest.eq_ignore_ascii_case(sha256) {
             return Err(ApiError::invalid("checksum_mismatch", "the binary is damaged"));
         }
+        self.install(paths, service, binary, &digest).await
+    }
+
+    /// Va chercher la version publiée, et l'installe comme un binaire envoyé.
+    pub async fn install_release(
+        &self,
+        paths: &Paths,
+        service: &Service,
+        releases: &Releases,
+        version: &str,
+    ) -> ApiResult<UpdateStatus> {
+        let _receiving = self.begin()?;
+        let binary = releases.fetch(paths, version).await?;
+        self.install(paths, service, &binary, &sha256_hex(&binary)).await
+    }
+
+    async fn install(
+        &self,
+        paths: &Paths,
+        service: &Service,
+        binary: &[u8],
+        digest: &str,
+    ) -> ApiResult<UpdateStatus> {
         let current = active(paths).ok_or_else(|| {
             ApiError::conflict("not_installed", "the running agent was not installed by Merja")
         })?;
@@ -101,7 +125,7 @@ impl Updates {
             return Err(ApiError::conflict("already_installed", "this build is already running"));
         }
         let failed = |error| ApiError::internal("the binary could not be stored", error);
-        let folder = store(paths, binary, &digest).map_err(failed)?;
+        let folder = store(paths, binary, digest).map_err(failed)?;
         let check = self_check(&folder.join(BINARY)).await;
         let check = check.map_err(|reason| {
             let _ = std::fs::remove_dir_all(&folder);

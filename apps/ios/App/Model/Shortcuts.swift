@@ -135,7 +135,7 @@ struct MerjaShortcuts: AppShortcutsProvider {
       intent: LastReplyIntent(),
       phrases: ["Dernière réponse de \(.applicationName)", "Que répond \(.applicationName)", "Dernière réponse de \(\.$session) dans \(.applicationName)"],
       shortTitle: "Dernière réponse", systemImageName: "text.bubble")
-    AppShortcut(intent: AgentsStatusIntent(), phrases: ["Que font mes agents dans \(.applicationName)", "État de \(.applicationName)"], shortTitle: "État des agents", systemImageName: "drop")
+    AppShortcut(intent: AgentsStatusIntent(), phrases: ["Que font mes agents dans \(.applicationName)", "État de \(.applicationName)"], shortTitle: "État des agents", systemImageName: "list.bullet")
     AppShortcut(intent: StartSessionIntent(), phrases: ["Nouvelle session \(.applicationName)", "Lancer un agent avec \(.applicationName)"], shortTitle: "Nouvelle session", systemImageName: "plus")
     AppShortcut(intent: OpenSessionIntent(), phrases: ["Ouvrir \(\.$target) dans \(.applicationName)"], shortTitle: "Ouvrir une session", systemImageName: "bubble.left")
   }

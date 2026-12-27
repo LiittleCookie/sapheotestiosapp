@@ -2,7 +2,7 @@ import { AppWindow, ArrowUpRight, BracketsCurly } from "@phosphor-icons/react";
 import type { Port } from "@/lib/api";
 import { t } from "@/lib/text";
 import { Button, Spinner } from "@/ui";
-import { placeOf, type Apps } from "./ports";
+import { placeOf, type App, type Apps } from "./ports";
 import css from "./ports.module.css";
 
 const text = t.shell.ports;
@@ -21,7 +21,7 @@ export function PortIcon({ port }: { port: Port }) {
 }
 
 /** Le numéro du port : l'app s'ouvre dans le navigateur par défaut. */
-export function PortButtons({ apps, list }: { apps: Apps; list: Port[] }) {
+export function PortButtons({ apps, list }: { apps: Apps; list: App[] }) {
   if (list.length === 0) return null;
   return (
     <span className={css.buttons}>
@@ -49,7 +49,7 @@ export function PortRows({
   className = "",
 }: {
   apps: Apps;
-  list: Port[];
+  list: App[];
   className?: string;
 }) {
   if (list.length === 0) return null;

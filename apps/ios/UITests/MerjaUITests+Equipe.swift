@@ -45,7 +45,7 @@ extension MerjaUITests {
     // Une session y travaille encore : l'agent refuse, et l'écran dit pourquoi.
     let copy = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '/home/demo/copies/'")).firstMatch
     for _ in 0..<8 where !(copy.exists && copy.isHittable) { app.swipeUp() }
-    copy.press(forDuration: 1)
+    tap({ copy.press(forDuration: 1) }, "le menu de la copie") { app.buttons["Retirer"].exists }
     app.buttons["Retirer"].tap()
     expect(app.buttons["Retirer la copie"], "la confirmation")
     settle()
@@ -53,5 +53,31 @@ extension MerjaUITests {
     app.buttons["Retirer la copie"].tap()
     expect(find("Une session est ouverte dans cette copie"), "le refus expliqué")
     shoot("94 copie gardée")
+  }
+
+  /// Un nom donné à une copie se lit sur sa ligne et sur sa session, puis le nom automatique revient.
+  func test2NomDeCopie() {
+    openDemo()
+    show("atelier-velo")
+    let copy = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '/home/demo/copies/'")).firstMatch
+    for _ in 0..<8 where !(copy.exists && copy.isHittable) { app.swipeUp() }
+    tap({ copy.press(forDuration: 1) }, "le menu de la copie") { app.buttons["Nom et note"].exists }
+    expect(app.buttons["Nom et note"], "le menu de la copie")
+    app.buttons["Nom et note"].tap()
+    let field = app.textFields["Nom"]
+    expect(field, "le nom à écrire")
+    field.tap()
+    field.typeText("Vitrine")
+    settle()
+    shoot("95 nom et note")
+    app.buttons["Enregistrer"].tap()
+    expect(app.staticTexts["Vitrine"], "le nom sur la ligne de la copie")
+    shoot("96 copie nommée")
+    for _ in 0..<8 where !find("atelier-velo, Vitrine").exists { app.swipeDown() }
+    expect(find("atelier-velo, Vitrine"), "le nom sur sa session")
+    for _ in 0..<8 where !(copy.exists && copy.isHittable) { app.swipeUp() }
+    tap({ copy.press(forDuration: 1) }, "le menu de la copie nommée") { app.buttons["Revenir au nom automatique"].exists }
+    app.buttons["Revenir au nom automatique"].tap()
+    XCTAssertTrue(app.staticTexts["Vitrine"].waitForNonExistence(timeout: 12 * Self.patience), "le nom automatique")
   }
 }

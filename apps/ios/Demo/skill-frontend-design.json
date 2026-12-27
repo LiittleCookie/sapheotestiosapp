@@ -1,0 +1,19 @@
+{
+ "source": "anthropics/skills",
+ "commit": "d5dd9ec672d6ca209966682e72e3fb00e5adb68f",
+ "path": "skills/frontend-design",
+ "name": "frontend-design",
+ "description": "Demonstration skill. Create distinctive interfaces with a clear point of view, real content and careful typography.",
+ "tree": "18eec9c10505af2ab2e36ce873359c46e57b7330",
+ "content": "---\nname: frontend-design\ndescription: Demonstration skill. Create distinctive interfaces with a clear point of view, real content and careful typography.\n---\n\n# frontend-design\n\nContenu de démonstration.\n",
+ "truncated": false,
+ "files": [
+  {
+   "path": "SKILL.md",
+   "size_bytes": 206,
+   "program": false
+  }
+ ],
+ "warnings": [],
+ "license": "Apache 2.0"
+}

@@ -22,7 +22,7 @@ nonisolated final class WatchDesk: NSObject, WCSessionDelegate, Sendable {
   func state() async -> WristState {
     guard let server = current else { return WristState() }
     guard let api = Access.api(server) else { return WristState(server: server.id, trouble: Failure("unauthorized").what) }
-    do { return try await WristState.read(api, server: server.id, guarded: Choice.asksFace) } catch {
+    do { return try await WristState.read(api, server: server.id, guarded: Choice.asksFace, folders: Snapshot.folders(server.id)) } catch {
       return WristState(server: server.id, trouble: (error as? Failure ?? .offline).what)
     }
   }

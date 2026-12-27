@@ -95,7 +95,8 @@ test("une session dans sa copie, puis une équipe, sans toucher au dossier du pr
   await expect(nav.getByRole("button", { name: /^Page d’été/ })).toHaveCount(0);
   expect(existsSync(copy)).toBe(true);
   await nav.getByRole("button", { name: /^atelier-velo/ }).click();
-  await page.getByRole("button", { name: "Retirer la copie page-d-ete" }).click();
+  await page.getByRole("button", { name: "Actions de la copie page-d-ete" }).click();
+  await page.getByRole("menuitem", { name: "Retirer la copie" }).click();
   const removal = page.getByRole("dialog", { name: "Retirer la copie « page-d-ete » ?" });
   await removal.getByRole("button", { name: "Retirer la copie" }).click();
   await expect(removal.getByRole("alert")).toBeVisible();
@@ -103,7 +104,7 @@ test("une session dans sa copie, puis une équipe, sans toucher au dossier du pr
   git(copy, "clean", "-fdq");
   await removal.getByRole("button", { name: "Retirer la copie" }).click();
   await expect(removal).toBeHidden();
-  await expect(page.getByRole("button", { name: "Retirer la copie page-d-ete" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Actions de la copie page-d-ete" })).toHaveCount(0);
   expect(readdirSync(copies)).not.toContain("atelier-velo-page-d-ete");
   await shot("copies-7-projet");
 });

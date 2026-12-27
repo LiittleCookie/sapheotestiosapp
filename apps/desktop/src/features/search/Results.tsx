@@ -1,4 +1,5 @@
 import { Command } from "cmdk";
+import type { Names } from "@/features/projects/trees";
 import { KindIcon } from "@/features/tools/icons";
 import type { Project } from "@/lib/api";
 import { date } from "@/lib/format";
@@ -22,10 +23,12 @@ const tail = (before: string) => {
 export function Results({
   search,
   projects,
+  names,
   onSelect,
 }: {
   search: ReturnType<typeof useSearch>;
   projects: Project[];
+  names: Names;
   onSelect: (found: Found) => void;
 }) {
   const { data, error, pending } = search;
@@ -55,6 +58,7 @@ export function Results({
               key={`${found.kind} ${found.account_id} ${found.conversation_id}`}
               found={found}
               projects={projects}
+              names={names}
               onSelect={() => onSelect(found)}
             />
           ))}
@@ -72,15 +76,18 @@ export function Results({
 function Row({
   found,
   projects,
+  names,
   onSelect,
 }: {
   found: Found;
   projects: Project[];
+  names: Names;
   onSelect: () => void;
 }) {
   const [hit] = found.hits;
   const folder = found.project_path ?? found.folder;
   const where =
+    names.folder(found.folder ?? "") ??
     projects.find(({ path }) => path === folder)?.name ??
     folder?.split("/").filter(Boolean).at(-1) ??
     text.unknownProject;

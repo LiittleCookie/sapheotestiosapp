@@ -1,0 +1,15 @@
+{
+ "file": {
+  "id": "consigne-5",
+  "name": "AGENTS.md",
+  "tool": "codex",
+  "scope": "user",
+  "account_id": "codex",
+  "project_path": null,
+  "path": "/home/demo/.codex/AGENTS.md",
+  "size_bytes": 102,
+  "modified_at_ms": 1798156049142
+ },
+ "content": "# Consignes pour Codex\n\n- Proposer un plan avant toute modification.\n- Garder les changements petits.\n",
+ "truncated": false
+}

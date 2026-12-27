@@ -25,7 +25,7 @@ struct SiteView: View {
       }
       .overlay(alignment: .top) { if browser.isLoading { LoadingLine(value: browser.progress) } }
       .background(Ink.page)
-      .navigationTitle(visit.site.place).navigationSubtitle("\(visit.site.program), port \(String(visit.site.port))")
+      .navigationTitle(visit.store.worktrees.place(of: visit.site)).navigationSubtitle("\(visit.site.program), port \(String(visit.site.port))")
       .toolbarTitleDisplayMode(.inline)
       .toolbar { toolbar }
     }
@@ -47,7 +47,7 @@ struct SiteView: View {
     if visit.pages.count > 1 {
       ToolbarItem(placement: .topBarTrailing) {
         Menu("Autres apps du projet", systemImage: "square.on.square") {
-          Picker("App", selection: $visit.site) { ForEach(visit.pages, id: \.port) { Text("\($0.place), \(String($0.port))").tag($0) } }
+          Picker("App", selection: $visit.site) { ForEach(visit.pages, id: \.port) { Text("\(visit.store.worktrees.place(of: $0)), \(String($0.port))").tag($0) } }
         }
       }
     }
@@ -100,13 +100,14 @@ private struct LoadingLine: View {
 }
 
 struct SiteRow: View {
+  @Environment(ServerStore.self) private var store
   var site: Site
 
   var body: some View {
     HStack(spacing: 12) {
       Image(systemName: site.page ? "macwindow" : "curlybraces").foregroundStyle(Ink.soft).frame(width: 24)
       VStack(alignment: .leading, spacing: 1) {
-        Text(site.place).font(.body).lineLimit(1).truncationMode(.middle)
+        Text(store.worktrees.place(of: site)).font(.body).lineLimit(1).truncationMode(.middle)
         Text(site.page ? site.program : "\(site.program), sans page d’accueil").font(.caption).foregroundStyle(Ink.soft).lineLimit(1)
       }
       Spacer(minLength: 8)
@@ -118,7 +119,7 @@ struct SiteRow: View {
   }
 }
 
-extension Site {
-  /// Une copie de travail se reconnaît à sa branche, à défaut à son dossier.
-  var place: String { branch ?? Format.name(of: folder) }
+extension WorktreeNames {
+  /// Une copie de travail se reconnaît à son nom, à défaut à sa branche, puis à son dossier.
+  func place(of site: Site) -> String { name(at: site.folder) ?? site.branch ?? Format.name(of: site.folder) }
 }

@@ -72,6 +72,47 @@ const logo = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" v
 </svg>
 `;
 
+/** Le logo en symbole d'iOS, pour les places où le système n'accepte que cela : centre de contrôle, écran verrouillé, onglets.
+ *  Repères du modèle d'Apple, dans les trois tailles : la ligne de base, et le haut des capitales 70 plus haut. */
+const symbol = () => {
+  const left = 260;
+  const sizes = [
+    ["S", 146, 0.63],
+    ["M", 346, 0.8],
+    ["L", 546, 1.02],
+  ];
+  const line = (id, at) => `    <path id="${id}" d="M18,${at} l764,0" />`;
+  const margin = (id, at, base) => `    <path id="${id}" d="M${at.toFixed(2)},${base - 90} l0,104" />`;
+  const guides = sizes.flatMap(([size, base, scale]) => [
+    line(`Capline-${size}`, base - 70),
+    line(`Baseline-${size}`, base),
+    margin(`left-margin-Regular-${size}`, left - 6, base),
+    margin(`right-margin-Regular-${size}`, left + 132 * scale + 6, base),
+  ]);
+  const glyphs = sizes.map(([size, base, scale]) => {
+    const shape = moved(DROPS, ([x, y]) => [left + (x - 33.2) * scale, base - 35 + (y - 103.5) * scale]);
+    return `    <g id="Regular-${size}"><path d="${shape}" /></g>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="800" height="600">
+  <g id="Notes" font-family="sans-serif" font-size="13">
+    <text id="template-version" x="785" y="575" text-anchor="end">Template v.3.0</text>
+  </g>
+  <g id="Guides" stroke="rgb(39,170,225)" stroke-width="0.5">
+${guides.join("\n")}
+  </g>
+  <g id="Symbols">
+${glyphs.join("\n")}
+  </g>
+</svg>
+`;
+};
+
+/** Le même contour, chaque point déplacé : un symbole ne garde pas les transformations. */
+function moved(shape, move) {
+  return shape.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => move([Number(x), Number(y)]).map((value) => value.toFixed(2)).join(" "));
+}
+
 /** La forme au milieu d'une icône de 1024, `scale` fois plus grande. */
 const centered = (scale, [x, y] = MIDDLE, shape = drops) =>
   `<g transform="translate(${512 - x * scale} ${512 - y * scale}) scale(${scale})">
@@ -102,6 +143,7 @@ const full = (paper, ink = BLUE, shine = SHINE) => `<svg xmlns="http://www.w3.or
 </svg>`;
 
 writeFileSync(join(root, "docs/images/logo.svg"), logo);
+writeFileSync(join(root, "apps/ios/Shared/Marks.xcassets/merja.drops.symbolset/merja.svg"), symbol());
 writeFileSync(join(mac, "icon.svg"), tile(centered(4)));
 
 /** Images d'un `.icns` : un nom de quatre lettres, une longueur en-tête compris, puis les données. */

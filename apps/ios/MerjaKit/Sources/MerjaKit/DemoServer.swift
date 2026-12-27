@@ -6,7 +6,7 @@ import Foundation
 public actor DemoServer: Wire {
   private let folder: URL
   /// Durée d'une étape. Zéro pour les tests.
-  private let pace: Duration
+  let pace: Duration
   private let shift: Int
   var sessions: [Session] = []
   var chats: [String: Chat] = [:]
@@ -18,6 +18,8 @@ public actor DemoServer: Wire {
   /// Copies de travail ouvertes pendant la visite, et celles qui ont été retirées.
   private var copies: [Worktree] = []
   private var removed: Set<String> = []
+  /// Noms et notes donnés pendant la visite, par dossier.
+  private var labels: [String: WorktreeLabel] = [:]
   /// Ce qui a été enregistré pendant la visite, et le dernier commit.
   private var saved: Set<String> = []
   private var commit: GitCommit?
@@ -33,6 +35,8 @@ public actor DemoServer: Wire {
   var points: [String: [RestorePoint]] = [:]
   var taken: [Int: String] = [:]
   var count = 0
+  var agent = DemoAgent()
+  var desk = DemoDesk()
   private var started = false
 
   public init(folder: URL, pace: Duration = .milliseconds(900), now: Date = .now) {
@@ -202,8 +206,11 @@ public actor DemoServer: Wire {
 
   func announce(_ topic: Topic, _ id: String? = nil) {
     let event = ServerEvent.changed(.init(id: id, topic: topic))
-    guard let data = try? MerjaAPI.encoder.encode(event) else { return }
-    for listener in listeners.values { listener.yield(.text(String(decoding: data, as: UTF8.self))) }
+    if let data = try? MerjaAPI.encoder.encode(event) { broadcast(data) }
+  }
+
+  func broadcast(_ event: Data) {
+    for listener in listeners.values { listener.yield(.text(String(decoding: event, as: UTF8.self))) }
   }
 
   private func finish(_ id: String, _ text: String) {
@@ -323,7 +330,7 @@ public actor DemoServer: Wire {
         tasks = LiveTasks(current: list.first { $0.state == .active }?.label, done: list.count { $0.state == .done }, total: list.count)
       }
       return LiveLine(
-        agents: session.agents.count { $0.state == .running }, folder: session.place, kind: session.kind, mood: mood,
+        agents: session.agents.count { $0.state == .running }, folder: chosenName(of: session) ?? session.place, kind: session.kind, mood: mood,
         name: session.name, session: session.id, sinceMs: since[session.id] ?? now, step: mood == .done ? nil : step[session.id],
         tasks: tasks, workedMs: mood == .done ? 48_000 : nil)
     }
@@ -369,7 +376,7 @@ public actor DemoServer: Wire {
     func body<T: Decodable>(_ type: T.Type) throws -> T { try MerjaAPI.decode(type, from: request.body ?? Data()) }
     let path = request.path.split(separator: "/").dropFirst().map { String($0).removingPercentEncoding ?? String($0) }
     let id = path.count > 1 ? path[1] : ""
-    if let data = try features(request, path) { return data }
+    if let data = try features(request, path) ?? agentAnswer(request, path) ?? deskAnswer(request, path) { return data }
 
     switch (request.method, path.first ?? "", path.count) {
     case ("GET", "sessions", 1): return try answer(sessions)
@@ -378,19 +385,32 @@ public actor DemoServer: Wire {
     case ("POST", "sessions", 1): return try answer(open(body(CreateSession.self)))
     case (_, "sessions", _): return try session(request, id, Array(path.dropFirst(2)))
     case ("GET", "projects", 1):
-      guard let commit else { return try recorded("projects") }
-      var projects = try load("projects", [Project].self)
+      guard commit != nil || !desk.projects.isEmpty else { return try recorded("projects") }
+      var projects = try load("projects", [Project].self) + desk.projects
+      guard let commit else { return try answer(projects) }
       for index in projects.indices where projects[index].name == "atelier-velo" { projects[index].git = try summary(projects[index].git, commit) }
       return try answer(projects)
     case ("GET", "projects", 2):
       var project = try load("project-\(id.dropFirst(7))", ProjectDetail.self)
-      project.worktrees += copies.filter { $0.path.hasPrefix("\(Self.shelf)/\(project.name)-") }
+      project.worktrees += opened(in: project.name)
       project.worktrees.removeAll { removed.contains($0.path) }
       if let commit, project.name == "atelier-velo" {
         project.git = try summary(project.git, commit)
         project.files.removeAll { saved.contains($0.path) }
       }
       return try answer(project)
+    case ("GET", "projects", 3) where path[2] == "worktrees": return try answer(worktrees(id))
+    case ("PUT", "projects", 4) where path[2] == "worktrees" && path[3] == "label":
+      let folder = request.query["path"] ?? ""
+      guard try worktrees(id).worktrees.contains(where: { $0.path == folder }) else { throw Failure("copy_not_found") }
+      let wanted = try body(WorktreeLabel.self)
+      func kept(_ text: String?) -> String? {
+        let written = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return written.isEmpty ? nil : written
+      }
+      labels[folder] = WorktreeLabel(name: kept(wanted.name), note: kept(wanted.note))
+      announce(.projects)
+      return Data()
     case ("DELETE", "projects", 3):
       let copy = request.query["path"] ?? ""
       guard !sessions.contains(where: { $0.isInside(copy) }) else { throw Failure("copy_in_use") }
@@ -436,7 +456,7 @@ public actor DemoServer: Wire {
       accounts.detected.removeAll { $0.configDir == folder }
       declared = accounts
       announce(.accounts)
-      return try answer(account)
+      return try answer(accounts)
     case ("PATCH", "accounts", 2):
       var accounts = try accounts()
       guard let index = accounts.accounts.firstIndex(where: { $0.id == id }) else { throw Failure("account_not_found") }
@@ -492,8 +512,11 @@ public actor DemoServer: Wire {
     case ("DELETE", nil, _):
       sessions.remove(at: index)
       chats[id] = nil
+      desk.doors[id] = nil
       announce(.sessions, id)
       return Data()
+    case ("GET", "screen", _):
+      return try answer(ScreenText(alternate: false, cols: 60, cursorVisible: true, cursorX: 0, cursorY: 0, history: 0, position: 0, rows: 32, text: doorScreen(id) ?? ""))
     case ("PATCH", nil, _):
       // `null` rend le titre automatique : ici, le nom de l'outil.
       sessions[index].name = try body(RenameSession.self).name ?? sessions[index].toolName
@@ -583,6 +606,29 @@ public actor DemoServer: Wire {
 
   // MARK: Copies et équipe
 
+  /// Comme l'agent : l'état en cours porte le nom choisi du dossier de travail.
+  private func chosenName(of session: Session) -> String? {
+    labels.filter { session.isInside($0.key) }.max { $0.key.count < $1.key.count }?.value.name
+  }
+
+  private func opened(in project: String) -> [Worktree] { copies.filter { $0.path.hasPrefix("\(Self.shelf)/\(project)-") } }
+
+  /// Ceux de l'enregistrement, avec ce que la visite a ouvert, retiré et nommé.
+  private func worktrees(_ id: String) throws -> Worktrees {
+    let name = String(id.dropFirst(7))
+    var found = try load("worktrees-\(name)", Worktrees.self)
+    found.worktrees += opened(in: name).map { WorktreeDetail(branch: $0.branch, main: false, path: $0.path, ours: true) }
+    found.worktrees.removeAll { removed.contains($0.path) }
+    let paths = found.worktrees.map(\.path)
+    for index in found.worktrees.indices {
+      let path = found.worktrees[index].path
+      // La session va au dossier le plus profond qui la contient.
+      found.worktrees[index].sessions = sessions.filter { session in paths.filter(session.isInside).max { $0.count < $1.count } == path }.map(\.id)
+      if let label = labels[path] { (found.worktrees[index].name, found.worktrees[index].note) = (label.name, label.note) }
+    }
+    return found
+  }
+
   private static let shelf = "/home/demo/worktrees"
 
   /// Donne à la session sa copie du projet où elle devait s'ouvrir. Rend la branche.
@@ -638,6 +684,16 @@ public actor DemoServer: Wire {
     return accounts
   }
 
+  func isCodex(account id: String) -> Bool { (try? accounts())?.accounts.contains { $0.id == id && $0.tool == .codex } ?? false }
+
+  func connect(account id: String) {
+    guard var accounts = try? accounts(), let index = accounts.accounts.firstIndex(where: { $0.id == id }) else { return }
+    accounts.accounts[index].login = .loggedIn
+    accounts.accounts[index].loginExpiresAtMs = now + 30 * 86_400_000
+    declared = accounts
+    announce(.accounts)
+  }
+
   private func usage() throws -> Usage {
     var usage = try load("usage", Usage.self)
     if var second = usage.accounts.first(where: { $0.tool == .claude }) {
@@ -684,6 +740,7 @@ public actor DemoServer: Wire {
 
   /// Ce que montrerait le terminal, à la largeur de cet écran.
   private func screen(_ id: String, _ columns: Int) -> String {
+    if let door = doorScreen(id) { return door.replacing("\n", with: "\r\n") }
     struct Screen: Decodable { var screen: Data }
     guard let chat = chats[id] else {
       return (try? load("screen-\(id)", Screen.self).screen).map { String(decoding: $0, as: UTF8.self) + " " } ?? Self.shell
@@ -725,7 +782,10 @@ public actor DemoServer: Wire {
   private func type(_ id: String, _ data: Data, _ output: AsyncStream<WireMessage>.Continuation) {
     func write(_ text: String) { output.yield(.data(TerminalFrame(kind: .output, position: 0, bytes: Data(text.utf8)).encoded)) }
     let text = String(decoding: data, as: UTF8.self)
-    if text == "\r" {
+    if text == "\r", desk.doors[id] != nil {
+      openDoor(id)
+      write("\r\nConnexion réussie\r\n")
+    } else if text == "\r" {
       let line = typed[id] ?? ""
       typed[id] = ""
       let next = chats[id] == nil ? Self.shell : Self.prompt

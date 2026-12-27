@@ -68,17 +68,16 @@ struct Composer: View {
             .padding(.leading, 18).padding(.vertical, 13)
             .frame(minHeight: 50)
             .accessibilityLabel("Message à \(session.toolName)")
-          // Un seul bouton dans le champ : la dictée quand il est vide, la suite quand il y a de quoi attendre.
+          // La suite s'ajoute quand il y a de quoi attendre ; le micro reste, et le texte dicté complète le brouillon.
           if follows, !isEmpty {
-            Button { queue() } label: { Image(systemName: "text.append").font(.body.weight(.medium)).frame(width: 48, height: 50).contentShape(.rect) }
+            Button { queue() } label: { Image(systemName: "text.append").font(.body.weight(.medium)).frame(width: 44, height: 50).contentShape(.rect) }
               .buttonStyle(.plain).disabled(isBlocked || isUploading).accessibilityLabel("Mettre à la suite")
-          } else {
-            Button {
-              isWriting = false
-              dictation.start(store, write: add)
-            } label: { Image(systemName: "mic").font(.body.weight(.medium)).frame(width: 48, height: 50).contentShape(.rect) }
-              .buttonStyle(.plain).disabled(isBlocked).accessibilityLabel("Dicter un message")
           }
+          Button {
+            isWriting = false
+            dictation.start(store, write: add)
+          } label: { Image(systemName: "mic").font(.body.weight(.medium)).frame(width: follows && !isEmpty ? 44 : 48, height: 50).contentShape(.rect) }
+            .buttonStyle(.plain).disabled(isBlocked).accessibilityLabel("Dicter un message")
         }
       }
       .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 25))

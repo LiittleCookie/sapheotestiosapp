@@ -27,6 +27,20 @@ grep -E "(error|warning): " "$log" | grep -v "SourcePackages/\|couldn’t be ope
 grep -E "^[0-9]+\.\s+(While|for)|Program crashed" "$log" | sort -u | cut -c1-400 | head -10 || true
 if [ "$status" -ne 0 ]; then tail -20 "$log"; exit "$status"; fi
 
+# Une notification et l'app cherchent chaque son par son nom, à la racine de l'app.
+if [ "$mode" != montre ]; then
+  products=build/derived/Build/Products
+  built="$products/Debug-iphonesimulator/Merja.app"
+  [ "$mode" = iphone ] && built="$products/Release-iphoneos/Merja.app"
+  count=0
+  for sound in ../../sounds/*.wav; do
+    [ -f "$built/${sound##*/}" ] || { echo "Son absent de l'app : $built/${sound##*/}" >&2; exit 1; }
+    count=$((count + 1))
+  done
+  [ "$count" -eq 20 ] || { echo "20 sons attendus, $count trouvés" >&2; exit 1; }
+  echo "Sons embarqués : $count"
+fi
+
 # Une app iPhone qui part sans sa montre ne se remarque qu'une fois installée.
 if [ "$mode" = iphone ]; then
   app=build/derived/Build/Products/Release-iphoneos/Merja.app

@@ -204,6 +204,48 @@
         ]
       }
     },
+    "/v1/agent/release": {
+      "get": {
+        "summary": "Version publiée de l'agent, à comparer à celle qui tourne ici. Relue toutes les dix minutes au plus.",
+        "operationId": "get_agent_release",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRelease"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Installe la version publiée : l'agent la télécharge, vérifie sa signature, puis redémarre, et revient en\narrière si l'essai échoue. Se suit par `GET /v1/agent/update`.",
+        "operationId": "post_agent_release",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/agent/rollback": {
       "post": {
         "summary": "Revient à la version précédente. Même surveillance qu'une mise à jour, dont il partage le suivi.",
@@ -4192,6 +4234,33 @@
           }
         }
       },
+      "AgentRelease": {
+        "type": "object",
+        "description": "Version de l'agent publiée pour tous. Capacité `agent.release`.",
+        "properties": {
+          "checked_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "update_available": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Elle est plus récente que celle qui tourne ici. `null` : inconnu."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` : la version publiée n'a pas pu être lue."
+          }
+        }
+      },
       "AgentVersions": {
         "type": "object",
         "description": "Versions de l'agent sur ce serveur.",
@@ -7233,7 +7302,7 @@
               "string",
               "null"
             ],
-            "description": "Nom du dossier de travail."
+            "description": "Nom choisi du worktree, sinon celui du dossier de travail."
           },
           "kind": {
             "$ref": "#/components/schemas/SessionKind"
@@ -8666,6 +8735,10 @@
           "started_at_ms"
         ],
         "properties": {
+          "dismissed": {
+            "type": "boolean",
+            "description": "L'utilisateur l'a retirée d'un geste : l'agent n'en lance plus avant que l'app en montre une nouvelle."
+          },
           "started_at_ms": {
             "type": "integer",
             "format": "int64",
@@ -8708,6 +8781,17 @@
           "seal_key": {
             "type": "string",
             "description": "Clé AES de 256 bits créée par l'appareil, en base64."
+          },
+          "sounds": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PushSounds",
+                "description": "Absent : le son d'iOS, comme avant la capacité `push.sounds`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "start_token": {
             "type": [
@@ -8811,6 +8895,41 @@
             "type": "boolean",
             "description": "Un compte a atteint sa limite.",
             "default": true
+          },
+          "when": {
+            "$ref": "#/components/schemas/PushWhen",
+            "description": "Capacité `push.when`.",
+            "default": "always"
+          }
+        }
+      },
+      "PushSounds": {
+        "type": "object",
+        "description": "Son de chaque notification : un fichier livré avec l'app, ou `null` pour une notification muette.",
+        "properties": {
+          "asks": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Une question ou une autorisation attend.",
+            "default": null
+          },
+          "done": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Un agent a fini.",
+            "default": null
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Un compte a atteint sa limite.",
+            "default": null
           }
         }
       },
@@ -8851,6 +8970,14 @@
             "description": "Cet appareil est inscrit."
           }
         }
+      },
+      "PushWhen": {
+        "type": "string",
+        "description": "Quand l'appareil veut être prévenu. Ne plus l'être du tout : `DELETE /v1/push/device`.",
+        "enum": [
+          "always",
+          "running"
+        ]
       },
       "QuestionOption": {
         "type": "object",

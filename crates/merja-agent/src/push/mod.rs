@@ -15,7 +15,7 @@ use std::time::Duration;
 use merja_protocol::live::Live;
 use merja_protocol::push::{
     PushActivity, PushDevice, PushEnvironment, PushKey, PushKeyInfo, PushOutcome, PushPreferences,
-    PushStatus,
+    PushSounds, PushStatus,
 };
 use merja_protocol::system::Event;
 use serde::{Deserialize, Serialize};
@@ -24,7 +24,7 @@ use tokio::sync::Notify;
 use tokio::sync::broadcast::error::RecvError;
 
 use self::apns::{Apns, Kind, Message, Refusal, Signer};
-use self::plan::{DISMISS_MS, Memory, Note, Reach, STALE_MS, Step};
+use self::plan::{DISMISS_MS, Memory, News, Note, Reach, STALE_MS, Step};
 use crate::app::App;
 use crate::error::{ApiError, ApiResult};
 use crate::live::Reading;
@@ -49,7 +49,12 @@ struct Saved {
     start_token: Option<String>,
     preferences: PushPreferences,
     #[serde(default)]
+    sounds: Option<PushSounds>,
+    #[serde(default)]
     activity: Option<Shown>,
+    /// L'utilisateur a retiré la dernière activité : ne pas la lui remettre sous les yeux.
+    #[serde(default)]
+    dismissed: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -99,6 +104,12 @@ fn hexadecimal(token: &str) -> bool {
 fn bundle_id(text: &str) -> bool {
     let allowed = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'.' || byte == b'-';
     (3..=155).contains(&text.len()) && text.bytes().all(allowed)
+}
+
+/// Nom d'un fichier de l'app, jamais un chemin.
+fn sound_file(name: &str) -> bool {
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_');
+    (1..=64).contains(&name.len()) && !name.starts_with('.') && name.bytes().all(plain)
 }
 
 impl Push {
@@ -163,9 +174,11 @@ impl Push {
 
     pub fn register(&self, device: &str, request: PushDevice) -> ApiResult<()> {
         let tokens = [&request.alert_token, &request.start_token];
+        let sounds = request.sounds.iter().flat_map(|own| [&own.asks, &own.done, &own.error]);
         if !bundle_id(&request.bundle)
             || seal::key(&request.seal_key).is_none()
             || tokens.into_iter().flatten().any(|token| !hexadecimal(token))
+            || sounds.flatten().any(|name| !sound_file(name))
         {
             return Err(ApiError::invalid("bad_push_device", "malformed registration"));
         }
@@ -177,6 +190,7 @@ impl Push {
                     && before.bundle == request.bundle
                     && before.seal_key == request.seal_key
             });
+            let dismissed = same.as_ref().is_some_and(|before| before.dismissed);
             let saved = Saved {
                 environment: request.environment,
                 bundle: request.bundle,
@@ -184,7 +198,9 @@ impl Push {
                 alert_token: request.alert_token,
                 start_token: request.start_token,
                 preferences: request.preferences,
+                sounds: request.sounds,
                 activity: same.and_then(|before| before.activity),
+                dismissed,
             };
             book.devices.insert(device.to_owned(), saved);
         })
@@ -194,11 +210,14 @@ impl Push {
         if activity.token.as_deref().is_some_and(|token| !hexadecimal(token)) {
             return Err(ApiError::invalid("bad_push_device", "malformed token"));
         }
+        let swept = activity.token.is_none() && activity.dismissed;
         let shown = activity
             .token
             .map(|token| Shown { token, started_at_ms: activity.started_at_ms.min(now_ms()) });
         let known = self.change(|book| {
             let saved = book.devices.get_mut(device)?;
+            // Une activité que l'agent a lui-même terminée n'a pas été balayée, quoi qu'en dise iOS.
+            saved.dismissed = swept && (saved.activity.is_some() || saved.dismissed);
             let before = std::mem::replace(&mut saved.activity, shown);
             let token = |shown: &Option<Shown>| shown.as_ref().map(|shown| shown.token.clone());
             Some(token(&before) != token(&saved.activity))
@@ -221,13 +240,11 @@ impl Push {
     pub async fn test(&self, device: &str) -> ApiResult<PushOutcome> {
         let saved = lock(&self.book).devices.get(device).cloned().ok_or_else(unregistered)?;
         let token = saved.alert_token.clone().ok_or_else(unregistered)?;
-        let body = json!({
-            "aps": {
-                "alert": { "title-loc-key": "push.test.title", "loc-key": "push.test.body" },
-                "sound": "default",
-            },
-            "link": device,
+        let mut aps = json!({
+            "alert": { "title-loc-key": "push.test.title", "loc-key": "push.test.body" },
         });
+        ring(&mut aps, saved.sound(&News { note: Note::Asks, silent: false }));
+        let body = json!({ "aps": aps, "link": device });
         let message = saved.message(token, Kind::Alert, 10, now_ms() + ALERT_KEPT_MS, body);
         self.send(device, &message).await;
         lock(&self.tracks).get(device).and_then(|track| track.last.clone()).ok_or_else(unregistered)
@@ -263,7 +280,8 @@ impl Push {
                     saved.start_token = None;
                 }
                 if saved.activity.as_ref().is_some_and(|shown| shown.token == message.token) {
-                    saved.activity = None;
+                    // Apple ne connaît plus un jeton que personne n'a rendu : l'activité a été balayée, app fermée.
+                    (saved.activity, saved.dismissed) = (None, true);
                 }
             };
             // Déjà journalisé par `change` : l'envoi suivant échouera de la même façon.
@@ -279,13 +297,15 @@ impl Push {
         with(lock(&self.tracks).entry(device.to_owned()).or_default())
     }
 
-    async fn deliver(&self, reading: &Reading, now: i64) {
+    async fn deliver(&self, reading: &Reading, seen: &HashMap<String, i64>, now: i64) {
         let devices: Vec<(String, Saved)> = {
             let book = lock(&self.book);
             book.devices.iter().map(|(id, saved)| (id.clone(), saved.clone())).collect()
         };
         for (id, saved) in devices {
-            let steps = self.track(&id, |track| track.memory.next(reading, saved.reach(), now));
+            let steps = self.track(&id, |track| {
+                track.memory.next(reading, saved.reach(seen.get(&id).copied()), now)
+            });
             for step in steps {
                 let ends = matches!(step, Step::End { .. });
                 let stamp = self.track(&id, |track| {
@@ -317,7 +337,9 @@ impl Push {
             let ready = running.push.ready().await;
             if ready {
                 let reading = running.live.read(&running).await;
-                running.push.deliver(&reading, now_ms()).await;
+                let devices = running.devices.list(None).into_iter();
+                let seen = devices.filter_map(|device| Some((device.id, device.last_seen_ms?)));
+                running.push.deliver(&reading, &seen.collect(), now_ms()).await;
             }
             let changed = async {
                 running.push.changed.notified().await;
@@ -331,12 +353,14 @@ impl Push {
     }
 }
 
-/// Attend un changement des sessions ou d'un fil.
+/// Attend un changement des sessions, d'un fil, ou du nom d'un dossier de travail.
 async fn moved(events: &mut tokio::sync::broadcast::Receiver<Event>) {
     use merja_protocol::system::Topic;
     loop {
         match events.recv().await {
-            Ok(Event::Changed { topic: Topic::Sessions | Topic::Chat, .. })
+            Ok(Event::Changed {
+                topic: Topic::Sessions | Topic::Chat | Topic::Projects, ..
+            })
             | Err(RecvError::Lagged(_)) => return,
             Ok(_) => {}
             Err(RecvError::Closed) => return std::future::pending().await,
@@ -353,13 +377,35 @@ fn words(note: &Note) -> &'static str {
     }
 }
 
+/// Sans son choisi, la clé manque : la notification s'affiche sans bruit.
+fn ring(alert: &mut Value, sound: Option<&str>) {
+    if let Some(sound) = sound {
+        alert["sound"] = json!(sound);
+    }
+}
+
 impl Saved {
-    fn reach(&self) -> Reach {
+    /// « En cours » ne sonne jamais, quel que soit le choix de l'iPhone.
+    fn sound(&self, News { note, silent }: &News) -> Option<&str> {
+        if *silent || *note == Note::Working {
+            return None;
+        }
+        let Some(own) = &self.sounds else { return Some("default") };
+        match note {
+            Note::Asks => own.asks.as_deref(),
+            Note::Done(_) => own.done.as_deref(),
+            Note::Limited(_) => own.error.as_deref(),
+            Note::Working => None,
+        }
+    }
+
+    fn reach(&self, seen_ms: Option<i64>) -> Reach {
         Reach {
             preferences: self.preferences,
             alerts: self.alert_token.is_some(),
-            start: self.start_token.is_some(),
+            start: self.start_token.is_some() && !self.dismissed,
             activity: self.activity.as_ref().map(|shown| shown.started_at_ms),
+            seen_ms,
         }
     }
 
@@ -396,16 +442,23 @@ impl Saved {
         let key = seal::key(&self.seal_key).ok_or_else(|| io::Error::other("bad seal key"))?;
         let sealed = seal::seal(&key, &seal::fit(live))?;
         let state = || json!({ "link": device, "at": now / 1000, "sealed": sealed });
-        let heading = |note: &Note| {
-            let word = words(note);
+        let heading = |news: &News| {
+            let word = words(&news.note);
             let mut alert = json!({
                 "title": { "loc-key": format!("push.{word}.title") },
                 "body": { "loc-key": format!("push.{word}.body") },
             });
-            if *note != Note::Working {
-                alert["sound"] = json!("default");
-            }
+            ring(&mut alert, self.sound(news));
             alert
+        };
+        // De quoi écrire la nouvelle sur l'iPhone, avec l'état chiffré.
+        let told = |aps: Value, note: &Note| {
+            let mut body =
+                json!({ "aps": aps, "link": device, "note": words(note), "sealed": sealed });
+            if let Note::Done(name) | Note::Limited(name) = note {
+                body["about"] = json!(seal::seal(&key, name.as_bytes()).unwrap_or_default());
+            }
+            body
         };
         let activity = |token: String, urgent: bool, aps: Value| {
             let priority = if urgent { 10 } else { 5 };
@@ -448,29 +501,32 @@ impl Saved {
                 });
                 activity(token, true, aps)
             }),
-            Step::Alert(note) => self.alert_token.clone().map(|token| {
+            Step::Alert(news) => self.alert_token.clone().map(|token| {
+                let note = &news.note;
                 let word = words(note);
                 let mut aps = json!({
                     "alert": {
                         "title-loc-key": format!("push.{word}.title"),
                         "loc-key": format!("push.{word}.body"),
                     },
-                    "sound": "default",
                     "mutable-content": 1,
                     "thread-id": device,
                 });
+                ring(&mut aps, self.sound(news));
                 if *note == Note::Asks {
                     aps["interruption-level"] = json!("time-sensitive");
                 }
-                let mut body =
-                    json!({ "aps": aps, "link": device, "note": word, "sealed": sealed });
-                if let Note::Done(name) | Note::Limited(name) = note {
-                    let name = seal::seal(&key, name.as_bytes()).unwrap_or_default();
-                    body["about"] = json!(name);
-                }
+                let body = told(aps, note);
                 let mut message = self.message(token, Kind::Alert, 10, now + ALERT_KEPT_MS, body);
                 message.collapse = (*note == Note::Asks).then(|| format!("ask-{device}"));
                 message
+            }),
+            Step::Wake(news) => self.alert_token.clone().map(|token| {
+                let mut body = told(json!({ "content-available": 1 }), &news.note);
+                if news.silent {
+                    body["silent"] = json!(true);
+                }
+                self.message(token, Kind::Background, 5, now + ALERT_KEPT_MS, body)
             }),
             Step::Withdraw(requests) => self.alert_token.clone().map(|token| {
                 let aps = json!({ "content-available": 1 });
@@ -494,6 +550,7 @@ mod tests {
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
     use merja_protocol::live::{LiveAsk, LiveAskContent, LiveLine, LiveMood};
+    use merja_protocol::push::PushWhen;
     use merja_protocol::sessions::SessionKind;
 
     fn device() -> PushDevice {
@@ -504,6 +561,7 @@ mod tests {
             alert_token: Some("aa".into()),
             start_token: Some("bb".into()),
             preferences: PushPreferences::default(),
+            sounds: None,
         }
     }
 
@@ -537,7 +595,7 @@ mod tests {
             more: 0,
             ask: Some(ask.clone()),
         };
-        Reading { live, asks: vec![ask] }
+        Reading { live, asks: vec![ask], led: std::collections::HashSet::new() }
     }
 
     async fn push(apple: &Arc<Apple>) -> (tempfile::TempDir, Push) {
@@ -552,17 +610,25 @@ mod tests {
         let apple = Arc::new(Apple::default());
         let (_dir, push) = push(&apple).await;
         push.register("phone", device()).unwrap();
-        push.deliver(&asking(), 10_000).await;
-        push.show_activity("phone", PushActivity { token: Some("cc".into()), started_at_ms: 0 })
-            .unwrap();
-        push.deliver(&asking(), 12_000).await;
+        push.deliver(&asking(), &HashMap::new(), 10_000).await;
+        push.show_activity(
+            "phone",
+            PushActivity { token: Some("cc".into()), started_at_ms: 0, dismissed: false },
+        )
+        .unwrap();
+        push.deliver(&asking(), &HashMap::new(), 12_000).await;
         let received = apple.received.lock().unwrap().clone();
         let paths: Vec<&str> = received.iter().map(|one| one.path.as_str()).collect();
-        assert_eq!(paths, ["/3/device/bb", "/3/device/cc"]);
+        assert_eq!(paths, ["/3/device/bb", "/3/device/aa", "/3/device/cc"]);
+        // La notification sonne et perce « Ne pas déranger » ; l'activité lancée avec elle se tait.
+        let alert = &received[1].body["aps"];
+        assert_eq!(alert["interruption-level"], "time-sensitive");
+        assert_eq!(alert["sound"], "default");
+        assert!(received[0].body["aps"]["alert"].get("sound").is_none());
         let aps = &received[0].body["aps"];
         assert_eq!((&aps["event"], &aps["input-push-token"]), (&json!("start"), &json!(1)));
         assert_eq!(aps["alert"]["title"]["loc-key"], "push.ask.title");
-        assert_eq!(received[1].body["aps"]["event"], "update");
+        assert_eq!(received[2].body["aps"]["event"], "update");
         for one in &received {
             let text = one.body.to_string();
             assert!(!text.contains("secr") && !text.contains("vps"), "{text}");
@@ -571,23 +637,126 @@ mod tests {
         assert!(push.status("phone").last.unwrap().accepted);
     }
 
+    #[test]
+    fn each_notification_rings_as_chosen() {
+        let saved = |sounds| {
+            let device = device();
+            Saved {
+                environment: device.environment,
+                bundle: device.bundle,
+                seal_key: device.seal_key,
+                alert_token: device.alert_token,
+                start_token: device.start_token,
+                preferences: device.preferences,
+                sounds,
+                activity: Some(Shown { token: "cc".into(), started_at_ms: 0 }),
+                dismissed: false,
+            }
+        };
+        let heard = |saved: &Saved, note: Note, silent: bool| -> Vec<Value> {
+            let news = News { note, silent };
+            let steps = [
+                Step::Alert(news.clone()),
+                Step::Start(news.clone()),
+                Step::Update { urgent: true, note: Some(news) },
+            ];
+            let sound = |step: &Step| {
+                let body =
+                    saved.compose("phone", step, &asking().live, 0, 1).unwrap().unwrap().body;
+                let aps = &body["aps"];
+                aps.get("sound").or_else(|| aps["alert"].get("sound")).cloned().unwrap_or_default()
+            };
+            steps.iter().map(sound).collect()
+        };
+        let all = |sound: Value| vec![sound; 3];
+        // Un iPhone qui n'a rien choisi garde le son d'iOS.
+        let before = saved(None);
+        assert_eq!(heard(&before, Note::Asks, false), all(json!("default")));
+        assert_eq!(heard(&before, Note::Working, false), all(Value::Null));
+        let chosen = saved(Some(PushSounds {
+            asks: Some("water-asks.wav".into()),
+            done: None,
+            error: Some("velvet-error.wav".into()),
+        }));
+        assert_eq!(heard(&chosen, Note::Asks, false), all(json!("water-asks.wav")));
+        assert_eq!(
+            heard(&chosen, Note::Limited("a".into()), false),
+            all(json!("velvet-error.wav"))
+        );
+        assert_eq!(heard(&chosen, Note::Done("a".into()), false), all(Value::Null));
+        assert_eq!(heard(&chosen, Note::Working, false), all(Value::Null));
+        // Une session menée par une autre se montre, sans bruit.
+        assert_eq!(heard(&chosen, Note::Asks, true), all(Value::Null));
+        assert_eq!(heard(&before, Note::Done("a".into()), true), all(Value::Null));
+    }
+
     #[tokio::test]
     async fn a_dead_token_is_forgotten_and_alerts_take_over() {
         let apple = Arc::new(Apple::default());
         *apple.answers.lock().unwrap() = vec![(410, "ExpiredToken")];
         let (_dir, push) = push(&apple).await;
         push.register("phone", PushDevice { start_token: None, ..device() }).unwrap();
-        push.show_activity("phone", PushActivity { token: Some("cc".into()), started_at_ms: 0 })
-            .unwrap();
-        push.deliver(&asking(), 1_000).await;
+        push.show_activity(
+            "phone",
+            PushActivity { token: Some("cc".into()), started_at_ms: 0, dismissed: false },
+        )
+        .unwrap();
+        push.deliver(&asking(), &HashMap::new(), 1_000).await;
         let status = push.status("phone");
         assert!(status.registered && !status.activity);
         assert_eq!(status.last.unwrap().reason.as_deref(), Some("ExpiredToken"));
-        push.deliver(&asking(), 5_000).await;
+        push.deliver(&asking(), &HashMap::new(), 5_000).await;
         let received = apple.received.lock().unwrap().clone();
         assert_eq!(received[1].path, "/3/device/aa");
         assert_eq!(received[1].body["aps"]["interruption-level"], "time-sensitive");
         assert_eq!(received[1].headers["apns-push-type"], "alert");
+    }
+
+    #[tokio::test]
+    async fn an_activity_swept_away_stays_away_until_the_app_shows_one() {
+        let apple = Arc::new(Apple::default());
+        *apple.answers.lock().unwrap() = vec![(410, "ExpiredToken")];
+        let (_dir, push) = push(&apple).await;
+        push.register("phone", device()).unwrap();
+        let shown = |token: Option<&str>, dismissed| PushActivity {
+            token: token.map(str::to_owned),
+            started_at_ms: 0,
+            dismissed,
+        };
+        let starts = || lock(&push.book).devices["phone"].reach(None).start;
+        push.show_activity("phone", shown(Some("cc"), false)).unwrap();
+        assert!(starts());
+        // App fermée : seul le refus d'Apple le dit.
+        push.deliver(&asking(), &HashMap::new(), 1_000).await;
+        assert!(!starts());
+        // Un réveil de l'app la réinscrit sans rien montrer.
+        push.register("phone", device()).unwrap();
+        assert!(!starts());
+        push.show_activity("phone", shown(Some("dd"), false)).unwrap();
+        assert!(starts());
+        push.show_activity("phone", shown(None, true)).unwrap();
+        assert!(!starts());
+        // Finie d'elle-même, la suivante a le droit de venir, même si iOS n'a dit que sa disparition.
+        push.show_activity("phone", shown(None, false)).unwrap();
+        assert!(starts());
+        push.show_activity("phone", shown(None, true)).unwrap();
+        assert!(starts());
+    }
+
+    #[tokio::test]
+    async fn an_open_app_is_woken_and_nothing_is_shown_for_it() {
+        let apple = Arc::new(Apple::default());
+        let (_dir, push) = push(&apple).await;
+        let preferences = PushPreferences { when: PushWhen::Running, ..PushPreferences::default() };
+        push.register("phone", PushDevice { preferences, ..device() }).unwrap();
+        push.deliver(&asking(), &HashMap::new(), 10_000).await;
+        let received = apple.received.lock().unwrap().clone();
+        assert_eq!(received.len(), 1);
+        assert_eq!(received[0].path, "/3/device/aa");
+        assert_eq!(received[0].headers["apns-push-type"], "background");
+        assert_eq!(received[0].body["aps"], json!({ "content-available": 1 }));
+        assert_eq!(received[0].body["note"], "ask");
+        assert!(received[0].body["sealed"].is_string());
     }
 
     #[tokio::test]
@@ -598,7 +767,10 @@ mod tests {
         assert!(refused(PushDevice { seal_key: "court".into(), ..device() }));
         assert!(refused(PushDevice { alert_token: Some("../x".into()), ..device() }));
         assert!(refused(PushDevice { bundle: "a b".into(), ..device() }));
-        let activity = || PushActivity { token: Some("cc".into()), started_at_ms: 0 };
+        let sounds = PushSounds { done: Some("../x.wav".into()), ..PushSounds::default() };
+        assert!(refused(PushDevice { sounds: Some(sounds), ..device() }));
+        let activity =
+            || PushActivity { token: Some("cc".into()), started_at_ms: 0, dismissed: false };
         assert!(push.show_activity("phone", activity()).is_err());
 
         push.set_key(key()).await.unwrap();

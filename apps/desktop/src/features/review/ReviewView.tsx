@@ -6,6 +6,7 @@ import { Page, Section } from "@/app/Page";
 import { addDraft } from "@/features/chat/Composer";
 import { Diff, Sums } from "@/features/chat/Diff";
 import { Kind } from "@/features/projects/git";
+import { useNames } from "@/features/projects/trees";
 import type { Project, Schemas, Session } from "@/lib/api";
 import { api, useAction } from "@/lib/server";
 import { t } from "@/lib/text";
@@ -38,6 +39,8 @@ export function ReviewView({
   /** Montre la conversation de la session, un brouillon prêt. */
   onAsk: (session: string) => void;
 }) {
+  const name = useNames(server, [project.id]).folder(folder ?? project.path);
+  const where = [project.name, name].filter(Boolean).join(", ");
   const place = folder ? `?folder=${encodeURIComponent(folder)}` : "";
   const path = `/v1/projects/${project.id}`;
   // Hors du cache commun : un fichier ne doit pas changer sous les yeux de qui le lit.
@@ -79,10 +82,10 @@ export function ReviewView({
         <p className={css.where}>
           {changes.branch ? (
             <>
-              {text.where(project.name)} <code>{changes.branch}</code>
+              {text.where(where)} <code>{changes.branch}</code>
             </>
           ) : (
-            text.detached(project.name)
+            text.detached(where)
           )}
         </p>
       )}
