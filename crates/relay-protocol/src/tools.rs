@@ -94,7 +94,7 @@ pub struct AddAccount {
     pub config_dir: Option<String>,
 }
 
-/// `PATCH /v1/accounts/{id}` : nom affiché d'un compte ajouté (capacité `accounts.rename`).
+/// `PATCH /v1/accounts/{id}` : nom affiché d'un compte, celui d'origine compris (capacité `accounts.rename`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct RenameAccount {
     pub label: String,

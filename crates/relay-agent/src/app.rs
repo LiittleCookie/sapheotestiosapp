@@ -41,13 +41,13 @@ use crate::tmux::server::Tmux;
 use crate::tools::Latest;
 use crate::update::Updates;
 use crate::upkeep::{self, Busy};
-use crate::usage::UsageIndex;
+use crate::usage::{self, UsageIndex};
 use crate::util::{now_ms, path_id, sha256_hex};
 use crate::voice::Dictation;
 use crate::{aiconfig, git, github, handover, history, library, needs, process, team};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CAPABILITIES: [&str; 44] = [
+const CAPABILITIES: [&str; 46] = [
     "sessions",
     "sessions.reopen",
     "sessions.account",
@@ -74,7 +74,9 @@ const CAPABILITIES: [&str; 44] = [
     "auto_update",
     "mcp_health",
     "accounts",
+    "accounts.rename",
     "usage",
+    "usage.limits",
     "usage.projects",
     "config.mcp",
     "config.skills",
@@ -559,6 +561,27 @@ impl App {
         aiconfig::Sources { home: self.paths.home.clone(), accounts: self.accounts(), projects }
     }
 
+    /// Relève les limites des comptes Claude connectés, tous à la fois et sans les attendre.
+    pub fn read_limits(self: &Arc<Self>, reached: bool) {
+        for account in self.accounts() {
+            if account.tool != ToolId::Claude || !self.usage.begin_reading(&account, reached) {
+                continue;
+            }
+            let app = Arc::clone(self);
+            tokio::spawn(async move {
+                let home = &app.paths.home;
+                let readings = if app.logins.logged_out(&account, home).await {
+                    None
+                } else {
+                    usage::read_limits(&account, home, &app.paths.state()).await
+                };
+                if app.usage.end_reading(&account, readings) {
+                    app.events.changed(Topic::Usage, None);
+                }
+            });
+        }
+    }
+
     /// Relit les journaux si la dernière lecture date.
     pub async fn refresh_usage(&self) {
         let last = self.usage_read_at_ms.load(Ordering::Relaxed);
@@ -584,6 +607,7 @@ impl App {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 if let Some(app) = app.upgrade() {
                     app.usage_read_at_ms.store(0, Ordering::Relaxed);
+                    app.read_limits(true);
                 }
             }
         }

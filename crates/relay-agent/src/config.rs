@@ -1,5 +1,6 @@
 //! Réglages de l'agent, dans `~/.config/relay/config.json`.
 
+use std::collections::BTreeMap;
 use std::io;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
@@ -21,6 +22,8 @@ pub struct Settings {
     pub roots: Option<Vec<PathBuf>>,
     /// Comptes ajoutés, en plus du compte par défaut de chaque CLI.
     pub accounts: Vec<SavedAccount>,
+    /// Noms choisis pour les comptes d'origine, par identifiant.
+    pub default_labels: BTreeMap<String, String>,
     /// Mettre à jour les outils dès qu'aucune session ne s'en sert.
     pub auto_update: bool,
     /// Approuver sans demander les dossiers ouverts depuis Relay.
@@ -42,6 +45,7 @@ impl Default for Settings {
             tailscale: true,
             roots: None,
             accounts: Vec::new(),
+            default_labels: BTreeMap::new(),
             auto_update: false,
             trust_folders: false,
         }

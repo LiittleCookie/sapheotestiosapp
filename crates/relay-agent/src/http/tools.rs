@@ -2,7 +2,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use relay_protocol::sessions::Session;
 use relay_protocol::system::{Job, Topic};
-use relay_protocol::tools::{Accounts, AddAccount, AutoUpdate, Tool, ToolId};
+use relay_protocol::tools::{Accounts, AddAccount, AutoUpdate, RenameAccount, Tool, ToolId};
 use relay_protocol::usage::Usage;
 use serde::Deserialize;
 
@@ -98,6 +98,18 @@ pub async fn add_account(
     Ok((StatusCode::CREATED, accounts(State(app)).await))
 }
 
+/// Change le nom affiché d'un compte.
+#[utoipa::path(patch, path = "/v1/accounts/{id}", params(("id" = String, Path)), request_body = RenameAccount, responses((status = 200, body = Accounts)), security(("token" = [])))]
+pub async fn rename_account(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Json(request): Json<RenameAccount>,
+) -> ApiResult<axum::Json<Accounts>> {
+    accounts::rename(&app.config, &app.paths.home, &id, &request.label)?;
+    app.events.changed(Topic::Accounts, None);
+    Ok(accounts(State(app)).await)
+}
+
 /// Oublie un compte. Son dossier reste sur le disque.
 #[utoipa::path(delete, path = "/v1/accounts/{id}", params(("id" = String, Path)), responses((status = 204)), security(("token" = [])))]
 pub async fn forget_account(State(app): Shared, Path(id): Path<String>) -> ApiResult<StatusCode> {
@@ -133,4 +145,12 @@ pub async fn usage(State(app): Shared, Query(query): Query<UsageQuery>) -> axum:
     let days = query.days.unwrap_or(7);
     let projects = app.known_projects().await;
     axum::Json(app.usage.usage(days, &app.sessions.links(), &app.accounts(), &projects))
+}
+
+/// Demande à chaque compte Claude ses limites. La réponse part aussitôt ; un événement d'usage
+/// annonce l'arrivée des chiffres.
+#[utoipa::path(post, path = "/v1/usage/limits", responses((status = 202)), security(("token" = [])))]
+pub async fn read_limits(State(app): Shared) -> StatusCode {
+    app.read_limits(false);
+    StatusCode::ACCEPTED
 }

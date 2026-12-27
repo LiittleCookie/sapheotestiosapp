@@ -754,6 +754,93 @@ async fn logins_and_mcp_servers_say_when_to_sign_in_again() {
     terminal.until("mcp login --no-browser -- agenda").await;
 }
 
+/// Les limites se relèvent sans session : la demande n'attend pas la CLI, et un seul relevé court à
+/// la fois par compte.
+#[tokio::test(flavor = "multi_thread")]
+async fn limits_are_read_without_a_session_and_without_waiting() {
+    let mut home = Home::new();
+    home.script(
+        "claude",
+        r#"case "$1 $2" in
+"--version ") echo "2.1.0 (Claude Code)" ;;
+"auth status") echo '{"loggedIn":true}' ;;
+"-p /usage")
+  echo "$*|${CLAUDE_CONFIG_DIR##*/}|${PWD##*/}|$(ls -A | wc -l)" >> "$HOME/releves"
+  while [ ! -e "$HOME/pret" ]; do sleep 0.05; done
+  echo '{"is_error":false,"result":"Current session: 12% used\\nCurrent week (Opus): 4% used\\nCurrent week (all models): 34% used"}' ;;
+esac"#,
+    );
+    for name in [".claude/projects", ".claude-pro/projects"] {
+        std::fs::create_dir_all(home.root().join(name)).unwrap();
+    }
+    let client = home.start().await;
+    let health = client.get("/v1/health").await;
+    let capabilities = health["capabilities"].as_array().unwrap();
+    for wanted in ["usage.limits", "accounts.rename"] {
+        assert!(capabilities.contains(&json!(wanted)), "{wanted}");
+    }
+
+    // La détection suffit à l'ajout.
+    let detected = client.get("/v1/accounts").await["detected"][0].clone();
+    let (status, known) = client.call(Method::POST, "/v1/accounts", Some(detected)).await;
+    assert_eq!((status, &known["detected"]), (StatusCode::CREATED, &json!([])), "{known}");
+    let added = known["accounts"].as_array().unwrap().iter().find(|a| a["default"] == false);
+    let added = added.unwrap()["id"].as_str().unwrap().to_owned();
+
+    // Renommer, le compte d'origine compris.
+    for id in ["claude", &added] {
+        let path = format!("/v1/accounts/{id}");
+        let (status, known) =
+            client.call(Method::PATCH, &path, Some(json!({ "label": " Maison " }))).await;
+        assert_eq!(status, StatusCode::OK, "{known}");
+        let mut accounts = known["accounts"].as_array().unwrap().iter();
+        assert_eq!(accounts.find(|a| a["id"] == id).unwrap()["label"], "Maison");
+        let (status, body) = client.call(Method::PATCH, &path, Some(json!({ "label": " " }))).await;
+        assert_eq!(
+            (status, &body["error"]["code"]),
+            (StatusCode::UNPROCESSABLE_ENTITY, &json!("invalid_label"))
+        );
+    }
+
+    let asked = Instant::now();
+    for _ in 0..3 {
+        let (status, _) = client.call(Method::POST, "/v1/usage/limits", None).await;
+        assert_eq!(status, StatusCode::ACCEPTED);
+    }
+    let usage = client.get("/v1/usage").await;
+    assert!(asked.elapsed() < Duration::from_secs(10), "{:?}", asked.elapsed());
+    assert_eq!(usage["accounts"][0]["rate_limits"], Value::Null);
+    let started = || std::fs::read_to_string(home.root().join("releves")).unwrap_or_default();
+    let both = async {
+        while started().lines().count() < 2 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    // Les deux comptes sont lus en même temps : aucun n'a encore répondu.
+    tokio::time::timeout(Duration::from_secs(20), both).await.expect("relevés");
+    client.call(Method::POST, "/v1/usage/limits", None).await;
+
+    std::fs::write(home.root().join("pret"), "").unwrap();
+    let read = |usage: &Value| {
+        usage["accounts"].as_array().unwrap().iter().all(|a| !a["rate_limits"].is_null())
+    };
+    let usage = eventually(&client, "/v1/usage", read).await;
+    let limits = &usage["accounts"][0]["rate_limits"];
+    assert_eq!(limits["limits"][0]["used_percent"], 12.0);
+    assert_eq!(limits["limits"][1]["used_percent"], 34.0);
+    assert_eq!(limits["model_limits"][0]["model"], "Opus");
+    // Un relevé récent n'est pas refait.
+    client.call(Method::POST, "/v1/usage/limits", None).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let mut calls: Vec<String> = started().lines().map(str::to_owned).collect();
+    calls.sort();
+    let arguments = "-p /usage --output-format json --no-session-persistence";
+    let mut expected =
+        [format!("{arguments}||usage-cwd|0"), format!("{arguments}|.claude-pro|usage-cwd|0")];
+    expected.sort();
+    assert_eq!(calls, expected);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn projects_tools_and_configuration_are_served() {
     let mut home = Home::new();

@@ -84,6 +84,46 @@
             "token": []
           }
         ]
+      },
+      "patch": {
+        "summary": "Change le nom affiché d'un compte.",
+        "operationId": "patch_accounts_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accounts"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
       }
     },
     "/v1/accounts/{id}/login": {
@@ -3702,6 +3742,20 @@
               }
             }
           }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/usage/limits": {
+      "post": {
+        "summary": "Demande à chaque compte Claude ses limites. La réponse part aussitôt ; un événement d'usage\nannonce l'arrivée des chiffres.",
+        "operationId": "post_usage_limits",
+        "responses": {
+          "202": {}
         },
         "security": [
           {
@@ -7396,6 +7450,37 @@
           }
         }
       },
+      "ModelRateLimit": {
+        "type": "object",
+        "description": "Limite hebdomadaire propre à un modèle.",
+        "required": [
+          "model",
+          "window_minutes",
+          "used_percent"
+        ],
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Nom du modèle, tel que l'outil l'écrit."
+          },
+          "resets_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "used_percent": {
+            "type": "number",
+            "format": "double"
+          },
+          "window_minutes": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Need": {
         "type": "string",
         "description": "Ce qui manque au serveur et que seul un administrateur peut ajouter.",
@@ -8752,11 +8837,20 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RateLimit"
-            }
+            },
+            "description": "Limites générales : au plus une par durée."
+          },
+          "model_limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelRateLimit"
+            },
+            "description": "Rangées à part : les apps reconnaissent les limites générales à leur durée."
           },
           "observed_at_ms": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Heure du plus ancien chiffre présent ici."
           },
           "source": {
             "$ref": "#/components/schemas/UsageSource"
@@ -8788,6 +8882,18 @@
               "null"
             ],
             "description": "Branche gardée : ses commits ne sont pas tous ailleurs, ou Relay ne l'a pas créée."
+          }
+        }
+      },
+      "RenameAccount": {
+        "type": "object",
+        "description": "`PATCH /v1/accounts/{id}` : nom affiché d'un compte, celui d'origine compris (capacité `accounts.rename`).",
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
           }
         }
       },
