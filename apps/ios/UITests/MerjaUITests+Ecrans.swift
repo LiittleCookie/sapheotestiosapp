@@ -51,7 +51,8 @@ extension MerjaUITests {
     settle()
     shoot("18 réglages")
     for (row, name) in [("État du serveur", "24 état du serveur"), ("Outils IA", "25 outils"), ("Dictée", "25 réglage de la dictée"), ("Appareils autorisés", "26 appareils")] {
-      app.buttons[row].firstMatch.tap()
+      // Une ligne peut porter une valeur : « État du serveur, Version 0.7.0 disponible ».
+      app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch.tap()
       settle(1.2)
       shoot(name)
       app.navigationBars.buttons.element(boundBy: 0).tap()
