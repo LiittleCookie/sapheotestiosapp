@@ -104,7 +104,8 @@ le défilement et la sélection natifs dans xterm.js et permet plusieurs apparei
 - tmux répond déjà aux questions que les programmes posent au terminal. L'agent les retire du flux :
   sans cela, xterm.js y répondrait une seconde fois et des caractères parasites apparaîtraient.
 - L'agent n'envoie que des séquences complètes, jamais un caractère coupé en deux.
-- Taille : le dernier appareil actif impose la sienne. Débit : chaque client lit à son rythme dans la
+- Taille : le dernier appareil actif impose la sienne, sans descendre sous le minimum de la session. Quand un client plus petit
+  part, la taille d'avant revient. Débit : chaque client lit à son rythme dans la
   même mémoire. Trop en retard, il reçoit un nouvel instantané ; la mémoire ne grossit pas.
 
 L'agent utilise le tmux 3.8a statique qu'il embarque, et celui du système (3.2 au minimum) seulement si
@@ -119,6 +120,18 @@ remplacé au premier démarrage de l'agent où il n'y en a plus.
 Un tmux arrêté pendant que son lecteur ne lit plus ne se termine jamais : il coupe chaque demande et bloque
 toute nouvelle session (**constaté** en 3.4, 3.5a et 3.8a). L'agent le reconnaît à deux refus du même
 processus à une seconde d'écart, puis le tue. Ses sessions étaient déjà fermées.
+
+**Agent reconnu** (`present.rs`). Toutes les secondes, l'agent cherche sous chaque terminal un processus d'outil IA, quelle que
+soit la façon dont il a été lancé. Claude Code note son état dans `<compte>/sessions/<pid>.json` ; l'heure de départ du processus écarte
+un fichier laissé par un ancien du même numéro. Codex et Gemini se lisent dans leurs journaux ouverts et leur heure de départ, Vibe
+dans le verrou de sa conversation. Deux conversations possibles : l'agent le dit (`ambiguous`) et n'en choisit aucune. `CLAUDE_CONFIG_DIR`
+et `CODEX_HOME` donnent le compte ; les autres variables du processus ne sont ni gardées ni montrées. `kind` ne change jamais.
+
+**Sans flux** (`tmux/screen.rs`). `GET …/screen` rend l'écran en texte, filtré de toute séquence autre que les couleurs. `POST …/input`
+joue des étapes dans l'ordre ; le texte passe par l'entrée standard de tmux, jamais par ses arguments.
+
+**Première demande.** `prompt` entre dans les demandes à la suite (3.16) et part quand l'outil est prêt. Elle n'est jamais un argument
+du programme : la liste des processus est lisible par tous.
 
 **Limite réelle.** Un redémarrage du VPS ferme les processus, donc les sessions tmux. L'agent garde
 leur nom, leur dossier et l'identifiant de conversation. L'app les montre « interrompues » et
@@ -227,6 +240,9 @@ décharger avant la copie, en l'archivant puis en la désarchivant : le journal 
 - Pour obtenir les limites Claude, les sessions lancées par Relay reçoivent une statusline via
   `claude --settings`, sans modifier les réglages de l'utilisateur. Elle enregistre les chiffres,
   puis affiche la statusline habituelle de l'utilisateur s'il en a une (**constaté**).
+- Sans session ouverte, `usage/survey.rs` lance `claude -p /usage` avec le dossier du compte, depuis un dossier vide, à la demande
+  (`POST /v1/usage/limits`) et après une limite atteinte. Un relevé par compte à la fois, gardé cinq minutes. Entre lui et la
+  statusline, le plus récent gagne, fenêtre par fenêtre (**constaté** avec Claude Code 2.1.358, compte d'équipe compris).
 - Chaque chiffre porte sa source et son heure de relevé. L'app écrit « relevé il y a 12 min »,
   pas « en direct ».
 - Relay lance Claude avec un identifiant de session choisi (`--session-id`), ce qui relie le
@@ -293,6 +309,16 @@ relais, `relay-agent codex-bridge`, lancé dans le panneau tmux : il transmet to
 note l'identifiant de la conversation affichée dans `state/codex/<session>.link`. Il vit avec le
 terminal, pas avec l'agent. S'il ne peut pas servir, Codex est lancé seul et le chat attend le premier
 message.
+
+**Agents lancés hors de Relay, Vibe et Gemini** (`outside.rs`, `reader.rs`, `dialog.rs`). Sans hook ni service, le fil vient du journal de
+l'outil, l'attente de ce qu'il note, et la demande de l'écran : l'appel encore ouvert que l'écran cite, sinon la question affichée. Une
+réponse relit l'écran avant chaque touche et ne part que si le même dialogue y est encore. Un écran lu pendant une attente ne vaut
+que pour elle. Ce que Relay ne reconnaît pas est montré avec `terminal: true`, jamais caché, et se règle au terminal. Un message est
+refusé dès que l'outil attend, même avant que la demande soit lisible.
+
+**Fichiers joints** (`files.rs`). Même principe que les images, pour tout type, 100 Mo au plus. Le message porte leurs chemins.
+Claude Code reçoit au lancement le droit de lire ce seul dossier : il ne demande pas à ouvrir ce que l'utilisateur vient de joindre
+(**constaté** avec Claude Code et Codex).
 
 **Images** (`images.rs`). L'app dépose l'image sur le serveur dès qu'elle est jointe, puis le message ne cite que
 son identifiant : le chemin n'est jamais choisi par l'app. Le type se lit dans les octets, 5 Mo au plus. Claude Code
@@ -481,7 +507,9 @@ conséquence est écrite dans la documentation : la clé vient du compte qui a s
 - Une copie est un `git worktree` ordinaire dans `~/worktrees` (`git/copies.rs`). Une session y garde `project_path`, le même
   dossier dans le dépôt principal : c'est lui qui la range sous son projet. Une branche créée par Relay porte la marque
   `branch.<nom>.relaycopy` dans la configuration du dépôt : elle seule peut être supprimée, une fois réunie.
-- Retirer ne perd rien : refus si une session y est ouverte, si du travail n'est pas enregistré ou si des commits ne sont sur
+- `fresh` part de la branche principale du dépôt distant, relue juste avant, et refuse un nom déjà pris. Sans lui, une copie part du
+  dernier commit local, comme avant.
+- Retirer ne perd rien : refus si une session y est ouverte, si un programme y travaille, même lancé hors de Relay, si du travail n'est pas enregistré ou si des commits ne sont sur
   aucune branche.
 - Une équipe passe par un serveur MCP propre à la session qui dirige (`team.rs`) : `relay-agent team`, lancé par l'outil,
   relaie chaque appel à l'agent par sa socket locale. Cinq outils : `start_agent`, `list_agents`, `read_agent`,
@@ -605,11 +633,12 @@ Règles de stabilité :
 |---|---|
 | `GET /v1/health` | version, uptime, CPU, RAM, disque, `capabilities` |
 | `GET /v1/events` (WS) | changements : sessions, projets, conso, jobs, mise à jour |
-| `GET, POST /v1/sessions` | lister, créer (`shell`, `claude`, `codex`, `assistant` ; dossier ; compte ; copie de travail ; équipe) |
+| `GET, POST /v1/sessions` | lister, créer (`shell`, `claude`, `codex`, `assistant` ; dossier ; compte ; copie de travail ; équipe ; première demande, mode, modèle, effort) |
 | `GET, PATCH, DELETE /v1/sessions/{id}` | détail, renommer, fermer |
 | `POST /v1/sessions/{id}/reopen` | rouvrir une session interrompue, ou dont l'outil est quitté et le shell au repos |
 | `POST /v1/sessions/{id}/account` | continuer la même conversation sous un autre compte du même outil |
 | `GET /v1/sessions/{id}/stream?since=` (WS) | terminal |
+| `GET /v1/sessions/{id}/screen?colors=&history=`, `POST …/input`, `PUT …/size` | lire l'écran, saisir, fixer une taille minimale, sans WebSocket |
 | `GET /v1/sessions/{id}/chat?epoch=&since=&before=` | fil du mode chat, ou seulement sa suite |
 | `GET /v1/sessions/{id}/chat/agents/{agent}` | fil d'un sous-agent |
 | `POST /v1/sessions/{id}/chat/messages`, `/chat/interrupt` | envoyer un message, arrêter |
@@ -617,12 +646,14 @@ Règles de stabilité :
 | `POST /v1/sessions/{id}/chat/requests/{request}` | répondre à une question, une autorisation, un plan ou un dossier à approuver |
 | `GET, PUT /v1/folders/trust` | approuver sans demander les dossiers ouverts depuis Relay |
 | `POST /v1/sessions/{id}/images` | déposer une image, pour un message ou un terminal |
+| `POST /v1/sessions/{id}/files?name=` | déposer un fichier de tout type, pour un message |
 | `GET, PUT, DELETE /v1/voice` | service de dictée : lire, essayer puis garder, oublier |
 | `POST /v1/voice/transcript` | transcrire un enregistrement |
 | `GET /v1/sessions/{id}/chat/commands` | commandes « / » de l'outil |
 | `GET, PUT /v1/roots` | dossiers racines |
 | `GET, POST /v1/projects` | lister ; créer ou cloner |
 | `GET /v1/projects/{id}?folder=` | statut Git et worktrees ; `folder` : depuis une copie de travail |
+| `GET /v1/projects/{id}/worktrees`, `PUT …/worktrees/label?path=`, `PUT /v1/projects/{id}/color` | tous les worktrees ; nom et note ; couleur du projet |
 | `DELETE /v1/projects/{id}/copies?path=` | retirer une copie de travail ; rend sa branche si elle est gardée |
 | `GET /v1/projects/{id}/changes?folder=` | fichiers pas encore enregistrés, avec leur contenu et leur empreinte |
 | `POST /v1/projects/{id}/commit?folder=` | enregistrer les fichiers relus ; refusé si l'un d'eux a changé |
@@ -644,9 +675,10 @@ Règles de stabilité :
 | `POST /v1/tools/{tool}/install`, `/update?close_sessions=` | renvoie un `job` ; `close_sessions` ferme puis rouvre les sessions concernées |
 | `GET, PUT /v1/tools/auto-update` | mise à jour sans intervention |
 | `GET /v1/assistants`, `POST /v1/assistants/{id}/install`, `/update?close_sessions=` | outils des autres éditeurs |
-| `GET, POST /v1/accounts`, `DELETE /v1/accounts/{id}` | comptes ; supprimer oublie le compte sans effacer ses fichiers |
+| `GET, POST /v1/accounts`, `PATCH, DELETE /v1/accounts/{id}` | comptes ; renommer ; supprimer oublie le compte sans effacer ses fichiers |
 | `POST /v1/accounts/{id}/login` | ouvre un terminal sur la commande de connexion |
 | `GET /v1/usage?days=` | conso par compte, par terminal et par projet, avec source et heure |
+| `POST /v1/usage/limits` | relever les limites des comptes Claude, sans attendre |
 | `GET /v1/config/mcp`, `/skills`, `/instructions`, `/instructions/{id}` | lecture, filtrable par projet |
 | `GET, POST /v1/config/mcp/health`, `POST /v1/config/mcp/login` | état réel des serveurs MCP, nouvelle vérification ; reconnexion dans un terminal |
 | `GET /v1/library`, `/library/bank`, `/library/skill` | catalogue et skills installées ; contenu d'une banque ; aperçu |
@@ -659,6 +691,7 @@ Règles de stabilité :
 | `GET /v1/push`, `PUT, DELETE /v1/push/key` | envois vers l'iPhone : état ; clé d'envoi, jamais relue |
 | `PUT, DELETE /v1/push/device`, `PUT /v1/push/activity`, `POST /v1/push/test` | inscrire l'iPhone qui appelle, dire où joindre son île, essayer |
 | `POST /v1/agent/update`, `GET /v1/agent/update` | envoi d'un binaire, suivi |
+| `GET /v1/agent/versions`, `POST /v1/agent/rollback` | version en service et précédente ; y revenir |
 
 **Flux terminal.** Trames binaires pour les données (type, numéro de séquence, octets), trames JSON
 pour le contrôle. Serveur : `hello`, `snapshot`, `resized`, `ended`. Client : `resize`, `theme` ; la
@@ -801,7 +834,9 @@ ils ne prouveraient rien pour un utilisateur ordinaire.
 
 ## 9. Mises à jour
 
-**Agent.** L'app compare sa version embarquée à celle du VPS et propose la mise à jour.
+**Agent.** L'app compare sa version embarquée à celle du VPS et propose la mise à jour. Aucune version n'est remplacée sans accord,
+installation comprise : `install` refuse si une autre est en place, sauf avec `--replace`. `versions.json` retient la précédente, à
+laquelle `POST /v1/agent/rollback` revient par la même bascule surveillée.
 
 1. Envoi du binaire, contrôle SHA-256, essai à blanc (`relay-agent self-check`).
 2. L'**ancien** binaire lance un superviseur dans une unité systemd temporaire. C'est lui qui
@@ -903,11 +938,13 @@ liaison avec chacun. Changer de serveur remonte l'écran entier : rien d'un serv
 | Siri sur un vrai iPhone, verrouillé compris | premier iPhone | commandes à déverrouillage |
 | Le groupe d'apps partage le Trousseau avec les extensions | premier iPhone signé | groupe de Trousseau déclaré |
 | Signature et envoi à TestFlight par `ios-release.yml` | premier lancement du workflow | Xcode Cloud, qui marche |
+| Conversation avec un vrai compte Gemini (journaux enregistrés seulement ; Gemini CLI 0.74.1 refuse désormais les comptes personnels Google) | premier compte accepté | terminal seul |
 | Conversation continuée entre deux vrais abonnements, après une vraie limite atteinte (essayé avec les vrais outils face à un modèle simulé) | premier essai avec deux comptes | reprendre dans une nouvelle conversation |
 
 Limites connues du chat avec Codex :
 
-- relancé à la main dans le shell, Codex n'est pas suivi : il faut le quitter, puis rouvrir la session ;
+- relancé à la main dans le shell, Codex est suivi par son journal et piloté au clavier. Passer par `/resume` à une conversation déjà
+  chargée ailleurs ne se voit qu'au premier message ;
 - la commande de reprise que Codex affiche en quittant vise la socket du relais, supprimée avec lui ;
 - vérifié avec Codex 0.180.0 seulement ; un changement de conversation par une voie que Codex n'annonce
   pas aujourd'hui ne serait pas vu.

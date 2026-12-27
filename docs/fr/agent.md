@@ -26,7 +26,8 @@ scripts/build-agent.sh     # dist/agent/{x86_64,aarch64}
 | `relay-agent openapi` | description de l'API |
 
 Le jeton n'est affiché qu'une fois : seule son empreinte est conservée. Relancer `install` est sans
-danger, les terminaux restent ouverts et un nouvel appareil est autorisé.
+danger, les terminaux restent ouverts et un nouvel appareil est autorisé. Si une autre version est en place, `install`
+refuse et ne touche à rien : `--replace` donne l'accord.
 
 ## Fichiers
 
@@ -34,8 +35,8 @@ danger, les terminaux restent ouverts et un nouvel appareil est autorisé.
 |---|---|
 | `~/.local/bin/relay-agent` | lien vers la version active |
 | `~/.local/share/relay/` | versions installées, tmux embarqué |
-| `~/.local/state/relay/` | sessions, demandes à la suite (`queue.json`), tâches programmées (`routines.json`), demandes enregistrées (`prompts.json`), tickets confiés (`issues.json`), états à restaurer (`points/`), relevés de consommation, sockets |
-| `~/.config/relay/` | `config.json`, certificat, empreintes des jetons, service de dictée et sa clé (`voice.json`) |
+| `~/.local/state/relay/` | sessions, demandes à la suite (`queue.json`), tâches programmées (`routines.json`), demandes enregistrées (`prompts.json`), tickets confiés (`issues.json`), fichiers joints (`files/`), versions (`versions.json`), états à restaurer (`points/`), relevés de consommation, sockets |
+| `~/.config/relay/` | `config.json`, noms, notes et couleurs des projets et worktrees (`projects.json`), certificat, empreintes des jetons, service de dictée et sa clé (`voice.json`) |
 | `~/.config/systemd/user/relay-{agent,tmux}.service` | les deux services |
 
 Réglages de `config.json`, tous facultatifs : `port` (7410), `tailscale` (`true`), `roots` (dossiers de
@@ -54,6 +55,8 @@ Contrat : [`api/openapi.json`](../../api/openapi.json). Le flux des terminaux es
 ```bash
 curl --unix-socket ~/.local/state/relay/agent.sock http://relay/v1/health
 ```
+
+Tout ce qu'un autre programme peut faire par là, capacité par capacité : [piloter l'agent](piloter.md).
 
 ## Apps en développement
 
