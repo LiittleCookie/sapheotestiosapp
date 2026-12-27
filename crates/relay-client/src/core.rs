@@ -129,6 +129,23 @@ struct Call {
 }
 
 #[derive(Deserialize)]
+struct InstallRun {
+    server: String,
+    /// L'utilisateur a accepté de remplacer une autre version de l'agent.
+    #[serde(default)]
+    replace: bool,
+}
+
+#[derive(Deserialize)]
+struct Attachment {
+    server: String,
+    session: String,
+    name: String,
+    /// En base64, comme une image.
+    data: String,
+}
+
+#[derive(Deserialize)]
 struct Recording {
     server: String,
     /// WAV, en base64.
@@ -273,7 +290,10 @@ impl Core {
             "facts" => reply(facts::read(&*self.ssh(&args::<ById>(value)?.server).await?).await?),
             "network_check" => reply(self.network(&args::<ById>(value)?.server).await?),
             "install_plan" => reply(self.plan(&args::<ById>(value)?.server).await?),
-            "install_run" => reply(self.install(&args::<ById>(value)?.server).await?),
+            "install_run" => {
+                let InstallRun { server, replace } = args(value)?;
+                reply(self.install(&server, replace).await?)
+            }
             "verify_run" => reply(self.verify(&args::<ById>(value)?.server).await?),
             "setup_step" => {
                 let SetStep { server, step } = args(value)?;
@@ -320,12 +340,17 @@ impl Core {
                 let Picture { server, session, data } = args(value)?;
                 let image =
                     BASE64.decode(data).map_err(|error| Failure::with("invalid_image", error))?;
-                let plain = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
-                if session.is_empty() || !session.bytes().all(plain) {
-                    return Err(Failure::new("invalid_request"));
-                }
+                plain_session(&session)?;
                 let path = format!("/v1/sessions/{session}/images");
                 self.link(&server)?.upload(&path, image.into()).await
+            }
+            "file_send" => {
+                let Attachment { server, session, name, data } = args(value)?;
+                let file =
+                    BASE64.decode(data).map_err(|error| Failure::with("invalid_request", error))?;
+                plain_session(&session)?;
+                let path = format!("/v1/sessions/{session}/files?name={}", query_value(&name));
+                self.link(&server)?.upload(&path, file.into()).await
             }
             "voice_send" => {
                 let Recording { server, data } = args(value)?;
@@ -347,6 +372,7 @@ impl Core {
             }
             "agent_version" => reply(self.agent_version(&args::<ById>(value)?.server).await?),
             "agent_update" => reply(self.agent_update(&args::<ById>(value)?.server).await?),
+            "agent_rollback" => reply(self.agent_rollback(&args::<ById>(value)?.server).await?),
             _ => Err(Failure::with("unknown_command", name)),
         }
     }
@@ -503,9 +529,14 @@ impl Core {
     }
 
     async fn plan(&self, id: &str) -> Outcome<install::Plan> {
-        let facts = facts::read(&*self.ssh(id).await?).await?;
+        let ssh = self.ssh(id).await?;
+        let facts = facts::read(&ssh).await?;
         let size = self.host.agents.read(&facts.arch)?.len() as u64;
-        Ok(install::plan(&facts, &self.host.device, size))
+        let mut plan = install::plan(&facts, &self.host.device, size);
+        if facts.agent {
+            plan.replaces = install::replaces(&ssh, VERSION).await?;
+        }
+        Ok(plan)
     }
 
     fn progress(&self, server: &str, step: &str, state: &str) {
@@ -515,7 +546,7 @@ impl Core {
     }
 
     /// Rend les avertissements de l'installateur.
-    async fn install(self: &Arc<Self>, id: &str) -> Outcome<Vec<String>> {
+    async fn install(self: &Arc<Self>, id: &str, replace: bool) -> Outcome<Vec<String>> {
         let ssh = self.ssh(id).await?;
         let facts = facts::read(&ssh).await?;
         let binary = self.host.agents.read(&facts.arch)?;
@@ -524,10 +555,14 @@ impl Core {
         self.progress(id, "send", "done");
 
         self.progress(id, "install", "running");
-        let installed = match install::install(&ssh, &self.host.device).await {
+        let installed = match install::install(&ssh, &self.host.device, replace).await {
             Ok(installed) => installed,
             Err(failure) => {
-                if !facts.agent && install::undo(&ssh).await.is_ok() {
+                // Un refus n'a rien écrit : il n'y a rien à défaire, et un agent à préserver.
+                let refused = failure.code == "agent_version_differs";
+                if refused {
+                    let _ = install::clean(&ssh).await;
+                } else if !facts.agent && install::undo(&ssh).await.is_ok() {
                     self.progress(id, "install", "undone");
                 }
                 return Err(failure);
@@ -757,9 +792,24 @@ impl Core {
         let link = self.link(id)?;
         let health = link.request(Method::GET, "/v1/health", None).await?;
         let arch = health["host"]["arch"].as_str().unwrap_or_default();
+        // Un autre Mac a pu passer par là depuis que la mise à jour a été proposée.
+        if older(VERSION, health["version"].as_str().unwrap_or_default()) {
+            return Err(Failure::new("agent_newer"));
+        }
         let binary = self.host.agents.read(arch)?;
         let digest = hex::encode(Sha256::digest(&binary));
         link.upload(&format!("/v1/agent/update?sha256={digest}"), Bytes::from(binary)).await?;
+        self.agent_settled(&link).await
+    }
+
+    /// Revient à la version précédente, à la demande de l'utilisateur, et attend le résultat.
+    async fn agent_rollback(&self, id: &str) -> Outcome<UpdateStatus> {
+        let link = self.link(id)?;
+        link.request(Method::POST, "/v1/agent/rollback", None).await?;
+        self.agent_settled(&link).await
+    }
+
+    async fn agent_settled(&self, link: &Link) -> Outcome<UpdateStatus> {
         let waiting = async {
             loop {
                 tokio::time::sleep(Duration::from_secs(1)).await;
@@ -842,6 +892,10 @@ impl Core {
 /// Routes que l'interface peut appeler. L'appairage et la mise à jour de l'agent n'en font pas
 /// partie : le premier rendrait un jeton, la seconde passe par `agent_update`.
 fn open_to_interface(path: &str) -> bool {
+    // Deux routes de la famille `agent`, et elles seules.
+    if matches!(path, "/v1/agent/versions" | "/v1/agent/rollback") {
+        return true;
+    }
     let family = path.strip_prefix("/v1/").and_then(|rest| rest.split(['/', '?']).next());
     let open = [
         "accounts",
@@ -874,6 +928,26 @@ fn open_to_interface(path: &str) -> bool {
     family.is_some_and(|family| open.contains(&family))
 }
 
+fn plain_session(session: &str) -> Outcome<()> {
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
+    if session.is_empty() || !session.bytes().all(plain) {
+        return Err(Failure::new("invalid_request"));
+    }
+    Ok(())
+}
+
+/// Valeur d'un paramètre d'adresse : tout ce qui n'est pas anodin est codé.
+fn query_value(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' => {
+                char::from(byte).to_string()
+            }
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
+}
+
 /// `left` est-elle une version strictement plus ancienne que `right` ?
 fn older(left: &str, right: &str) -> bool {
     let parts = |version: &str| -> Vec<u64> {
@@ -891,7 +965,7 @@ mod tests {
     fn every_route_of_the_contract_is_open_or_closed_on_purpose() {
         let contract: Value =
             serde_json::from_str(include_str!("../../../api/openapi.json")).unwrap();
-        let closed = ["/v1/agent", "/v1/events", "/v1/live", "/v1/pairing", "/v1/push"];
+        let closed = ["/v1/agent/update", "/v1/events", "/v1/live", "/v1/pairing", "/v1/push"];
         for path in contract["paths"].as_object().unwrap().keys() {
             let kept = closed.iter().any(|closed| path.starts_with(closed));
             assert!(open_to_interface(path) != kept, "{path}");
@@ -906,6 +980,11 @@ mod tests {
         {
             assert!(!open_to_interface(path), "{path}");
         }
+    }
+
+    #[test]
+    fn a_file_name_cannot_change_the_address() {
+        assert_eq!(query_value("a b&name=/é.pdf"), "a%20b%26name%3D%2F%C3%A9.pdf");
     }
 
     #[test]

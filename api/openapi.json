@@ -164,6 +164,28 @@
         ]
       }
     },
+    "/v1/agent/rollback": {
+      "post": {
+        "summary": "Revient à la version précédente. Même surveillance qu'une mise à jour, dont il partage le suivi.",
+        "operationId": "post_agent_rollback",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/agent/update": {
       "get": {
         "summary": "Dernière mise à jour de l'agent.",
@@ -220,6 +242,28 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/agent/versions": {
+      "get": {
+        "summary": "Version en service, et version précédente à laquelle on peut revenir.",
+        "operationId": "get_agent_versions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentVersions"
                 }
               }
             }
@@ -2977,6 +3021,62 @@
         ]
       }
     },
+    "/v1/sessions/{id}/files": {
+      "post": {
+        "summary": "Dépose un fichier de tout type (100 Mo au plus) pour un prochain message de la session.",
+        "operationId": "post_sessions_id_files",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Nom d'origine du fichier. L'agent le nettoie avant de s'en servir.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedFile"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/sessions/{id}/images": {
       "post": {
         "summary": "Dépose une image (PNG, JPEG, GIF ou WebP, 5 Mo au plus) pour un prochain message de la session.",
@@ -3986,6 +4086,12 @@
           "text"
         ],
         "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "images": {
             "type": "array",
             "items": {
@@ -3998,7 +4104,7 @@
           },
           "text": {
             "type": "string",
-            "description": "Peut être vide si une image est jointe."
+            "description": "Peut être vide si une image ou un fichier est joint."
           }
         }
       },
@@ -4013,6 +4119,53 @@
             "items": {
               "$ref": "#/components/schemas/Finding"
             }
+          }
+        }
+      },
+      "AgentBuild": {
+        "type": "object",
+        "required": [
+          "version",
+          "build_id"
+        ],
+        "properties": {
+          "build_id": {
+            "type": "string",
+            "description": "Empreinte courte du binaire."
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentVersions": {
+        "type": "object",
+        "description": "Versions de l'agent sur ce serveur.",
+        "required": [
+          "current"
+        ],
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/AgentBuild"
+          },
+          "installed_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Mise en service de la version actuelle. `null` si elle n'a pas été notée."
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentBuild",
+                "description": "Version à laquelle `POST /v1/agent/rollback` reviendrait. `null` : aucune n'est utilisable."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -8694,6 +8847,13 @@
             "type": "integer",
             "format": "int64"
           },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Fichiers déposés par `POST /v1/sessions/{id}/files`."
+          },
           "id": {
             "type": "string"
           },
@@ -9204,6 +9364,30 @@
           }
         }
       },
+      "SavedFile": {
+        "type": "object",
+        "description": "Fichier déposé pour une session, gardé quelques jours.",
+        "required": [
+          "id",
+          "name",
+          "size"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nom d'origine, nettoyé : celui que l'outil voit."
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "En octets.",
+            "minimum": 0
+          }
+        }
+      },
       "SavedImage": {
         "type": "object",
         "description": "Image déposée pour une session, gardée quelques jours.",
@@ -9497,6 +9681,13 @@
           "text"
         ],
         "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Fichiers déposés par `POST /v1/sessions/{id}/files` : leurs chemins suivent le texte."
+          },
           "images": {
             "type": "array",
             "items": {
@@ -9506,7 +9697,7 @@
           },
           "text": {
             "type": "string",
-            "description": "Peut être vide si une image est jointe."
+            "description": "Peut être vide si une image ou un fichier est joint."
           }
         }
       },

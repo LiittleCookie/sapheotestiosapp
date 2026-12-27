@@ -655,7 +655,8 @@ async fn start(app: &App, id: &str, run: &str) {
             task.copy = Some(copy.folder);
         }
     });
-    let message = AddToQueue { text: settings.text, images: Vec::new(), resume: false };
+    let message =
+        AddToQueue { text: settings.text, images: Vec::new(), files: Vec::new(), resume: false };
     if let Err(error) = app.queue.add(app, &session.id, message) {
         app.routines.fail(id, run, error.code);
     }

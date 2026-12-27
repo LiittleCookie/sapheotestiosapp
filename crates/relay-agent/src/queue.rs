@@ -18,6 +18,7 @@ use crate::app::App;
 use crate::chat::{Position, pasteable};
 use crate::error::{ApiError, ApiResult};
 use crate::events::Events;
+use crate::files;
 use crate::images;
 use crate::paths::Paths;
 use crate::present::Tool;
@@ -219,7 +220,14 @@ impl Line {
         if !self.items.iter().any(|item| item.resume) {
             let text = text.unwrap_or_else(|| "Continue".to_owned());
             let id = random_hex(8).unwrap_or_else(|_| format!("resume-{now}"));
-            let item = QueuedMessage { id, at_ms: now, text, images: Vec::new(), resume: true };
+            let item = QueuedMessage {
+                id,
+                at_ms: now,
+                text,
+                images: Vec::new(),
+                files: Vec::new(),
+                resume: true,
+            };
             self.items.insert(0, item);
         }
     }
@@ -362,13 +370,22 @@ impl Lines {
     /// Demande donnée à l'ouverture. Un outil sans journal n'a droit qu'à celle-là : rien ne dit
     /// ensuite quand il a fini.
     pub fn open(&self, app: &App, id: &str, text: String) -> ApiResult<Queue> {
-        self.push(app, id, AddToQueue { text, images: Vec::new(), resume: false })
+        self.push(
+            app,
+            id,
+            AddToQueue { text, images: Vec::new(), files: Vec::new(), resume: false },
+        )
     }
 
     fn push(&self, app: &App, id: &str, message: AddToQueue) -> ApiResult<Queue> {
         images::find(&self.paths, id, &message.images)?;
-        let alone = !message.images.is_empty() && message.text.trim().is_empty();
+        let joined = !message.images.is_empty() || !message.files.is_empty();
+        let alone = joined && message.text.trim().is_empty();
         let text = if alone { String::new() } else { pasteable(&message.text)? };
+        // Les chemins s'ajoutent à l'envoi : un fichier absent ou un message trop long se dit ici.
+        if !message.files.is_empty() {
+            pasteable(&files::attach(&self.paths, id, &text, &message.files)?)?;
+        }
         let item = random_hex(8).map_err(|error| ApiError::internal("no random numbers", error))?;
         let now = now_ms();
         self.change(&app.sessions, id, |line| {
@@ -381,12 +398,13 @@ impl Lines {
             if message.resume {
                 line.resume(Some(text), now);
             } else {
-                let images = message.images;
+                let (images, files) = (message.images, message.files);
                 line.items.push(QueuedMessage {
                     id: item,
                     at_ms: now,
                     text,
                     images,
+                    files,
                     resume: false,
                 });
             }
@@ -407,7 +425,11 @@ impl Lines {
         })?;
         if !joined {
             let text = format!("{}{text}", team::NOTICE);
-            self.add(app, id, AddToQueue { text, images: Vec::new(), resume: false })?;
+            self.add(
+                app,
+                id,
+                AddToQueue { text, images: Vec::new(), files: Vec::new(), resume: false },
+            )?;
         }
         Ok(())
     }
@@ -551,7 +573,10 @@ async fn open_with(app: &App, id: &str) {
 
 async fn deliver(app: &App, id: &str, item: QueuedMessage, limited: bool) {
     let now = now_ms();
-    let sending = app.chats.send(id, &item.text, &item.images);
+    let sending = async {
+        let text = files::attach(&app.paths, id, &item.text, &item.files)?;
+        app.chats.send(id, &text, &item.images).await
+    };
     let sent = tokio::time::timeout(SEND_LIMIT, sending).await;
     let code = match &sent {
         Ok(Ok(())) => None,

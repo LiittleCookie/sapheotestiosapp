@@ -284,11 +284,24 @@ pub enum ChatReply {
 /// Erreur `request_pending` (409) tant qu'une demande attend : le texte y répondrait par accident.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct SendMessage {
-    /// Peut être vide si une image est jointe.
+    /// Peut être vide si une image ou un fichier est joint.
     pub text: String,
     /// Images déposées par `POST /v1/sessions/{id}/images`, dans l'ordre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<String>,
+    /// Fichiers déposés par `POST /v1/sessions/{id}/files` : leurs chemins suivent le texte.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
+}
+
+/// Fichier déposé pour une session, gardé quelques jours.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct SavedFile {
+    pub id: String,
+    /// Nom d'origine, nettoyé : celui que l'outil voit.
+    pub name: String,
+    /// En octets.
+    pub size: u64,
 }
 
 /// Image déposée pour une session, gardée quelques jours.

@@ -4,7 +4,7 @@ const START: i64 = 1_000_000;
 
 fn item(id: &str) -> QueuedMessage {
     let (id, text) = (id.to_owned(), format!("Demande {id}"));
-    QueuedMessage { id, at_ms: START, text, images: Vec::new(), resume: false }
+    QueuedMessage { id, at_ms: START, text, images: Vec::new(), files: Vec::new(), resume: false }
 }
 
 fn line(ids: &[&str]) -> Line {
