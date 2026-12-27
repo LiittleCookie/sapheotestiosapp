@@ -59,13 +59,22 @@ Pour se passer du Mac dès le départ, [installez l'agent à la main](agent.md#c
 | Où | Ce que vous pouvez faire |
 |---|---|
 | **Agents** | voir qui travaille et à quelle étape, répondre, ouvrir, renommer, arrêter, rouvrir ou terminer une session |
-| **Conversation** | lire et écrire, joindre des images, dicter, mettre des demandes à la suite, déplier les étapes et les fichiers modifiés, commandes `/`, suivre un sous-agent, changer de compte |
+| **Conversation** | lire et écrire, joindre des images et des fichiers, dicter, mettre des demandes à la suite, déplier les étapes et les fichiers modifiés, commandes `/`, suivre un sous-agent, changer de compte |
 | **Terminal** | la même session, avec Échap, Tab, Ctrl, les signes utiles et un joystick pour les flèches ; pincer change la taille |
 | **Projets** | état Git, apps en développement, fichiers modifiés, commits, branches, copies de travail, nouvelle session dans ce dossier |
 | **Relectures** | pull requests : vérifications, fichiers, discussion, avis, fusion, relecture par une IA ; tickets GitHub |
 | **Consommation** | ce qui reste à chaque compte, compte conseillé, jetons par jour et par projet |
 
-Installer un outil, ajouter un compte ou protéger le serveur se fait toujours depuis le Mac.
+Installer un outil, connecter un compte ou protéger le serveur se fait toujours depuis le Mac.
+
+**Conversation ou terminal.** Le bouton en haut de la session passe de l'un à l'autre, et le choix est retenu pour chaque session.
+Il apparaît aussi pour un agent lancé à la main ou par un autre programme :
+[les mêmes règles que sur le Mac](app.md#chat-ou-terminal).
+
+**Choisir un compte.** Avec plusieurs comptes, une nouvelle session montre ce qu'il reste à chacun et présélectionne le compte
+conseillé, avec la raison. La même liste sert à changer de compte en cours de conversation :
+[comment Relay conseille](app.md#plusieurs-comptes). *Réglages → Comptes* ajoute un compte trouvé sur le serveur, le renomme ou
+l'oublie.
 
 **Dicter.** Touchez le micro du champ, parlez, puis la coche. Le texte rejoint votre brouillon et ne part jamais seul. Par
 défaut, l'iPhone transcrit lui-même, sans rien envoyer à Apple. Pour mieux reconnaître les mots techniques, choisissez un
@@ -91,7 +100,8 @@ l'agent, et l'iPhone n'ouvre de port que pour lui-même, le temps de la visite. 
 et ses préférences ; elles s'effacent quand vous retirez le serveur. Le serveur doit avoir un agent aussi récent que l'app.
 
 Un terminal n'a qu'une taille, celle du dernier écran qui l'a ouvert. L'ouvrir sur l'iPhone le rétrécit aussi
-sur le Mac. L'app l'indique quand l'autre écran a repris la main, et propose d'adapter le terminal.
+sur le Mac, et la taille d'avant revient quand l'iPhone le quitte. L'app l'indique quand l'autre écran a repris la main, et
+propose d'adapter le terminal.
 
 ## Annoter une capture
 
@@ -346,3 +356,4 @@ s'est figé plus d'une seconde et demie, `charge-*.log` ce qui occupait le Mac.
 - Apple Watch : liaison avec l'iPhone, app de l'iPhone réveillée, envoi différé, dictée, autorisations, signature.
 - CarPlay : tout, faute du droit d'Apple et d'une voiture.
 - Installation avec un compte Apple gratuit.
+- Choix du compte, gestion des comptes, fichiers joints et conversation d'un agent lancé à la main, sur un vrai iPhone.
