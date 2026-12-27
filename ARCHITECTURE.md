@@ -436,6 +436,15 @@ lue en entier est marquée partielle : aucun client ne propose de l'accepter san
 - `plan.rs` décide, sans horloge ni réseau. Une demande réglée en moins de 3 s ne prévient personne, un travail de
   moins de 20 s ne lance pas d'activité, l'avancement part au plus toutes les 15 s, une demande tout de suite. Une
   activité est entretenue toutes les 8 min et remplacée avant la limite de huit heures d'iOS.
+- Une demande passe toujours par une notification « time-sensitive », activité affichée ou non : elle seule se montre
+  malgré « Ne pas déranger », et elle porte les boutons. L'activité se met alors à jour sans bruit, pour ne sonner qu'une
+  fois. Si iOS refuse les notifications, l'activité sonne à sa place.
+- Une session menée par une autre se montre, sans son.
+- Mode « app ouverte » (`PushWhen::Running`) : rien de visible ne part, l'agent réveille l'app (`content-available`), qui
+  écrit la notification elle-même. iOS ne réveille pas une app que l'utilisateur a fermée, et choisit son moment pour les
+  autres : une question peut arriver en retard. Restée muette cinq minutes, l'app est tenue pour fermée et son activité est
+  retirée.
+- Activité balayée : l'app le dit, ou Apple refuse le jeton. L'agent n'en lance plus avant que l'app en montre une.
 - `seal.rs` chiffre en AES-256-GCM, avec une clé par iPhone, créée par lui et reçue par la liaison épinglée.
 - `apns.rs` signe (ES256) et envoie en HTTP/2, vers Apple seulement. De la réponse, il ne garde que la raison d'un
   refus. Un jeton refusé comme périmé est oublié.

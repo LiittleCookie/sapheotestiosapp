@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use merja_protocol::live::{Live, LiveMood};
-use merja_protocol::push::PushPreferences;
+use merja_protocol::push::{PushPreferences, PushWhen};
 
 use crate::live::Reading;
 
@@ -28,6 +28,10 @@ const OLD_MS: i64 = 7 * 3_600_000 + 45 * 60_000;
 const START_ANSWER_MS: i64 = 60_000;
 /// Un lancement resté sans réponse n'est pas retenté tout de suite : les activités s'empileraient.
 const START_RETRY_MS: i64 = 30 * 60_000;
+/// iOS réveille une app quand il le veut bien, mais rarement plus tard.
+const WAKE_ANSWER_MS: i64 = 5 * 60_000;
+/// Un appareil qui parle à l'agent n'est noté qu'une fois par intervalle.
+const SEEN_EVERY_MS: i64 = crate::auth::SEEN_INTERVAL_MS;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Note {
@@ -38,17 +42,27 @@ pub enum Note {
     Working,
 }
 
+/// Une nouvelle à montrer. Sans bruit quand elle vient d'une session menée par une autre, ou qu'une vraie
+/// notification sonne déjà pour elle.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct News {
+    pub note: Note,
+    pub silent: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
-    Start(Note),
+    Start(News),
     Update {
         urgent: bool,
-        note: Option<Note>,
+        note: Option<News>,
     },
     End {
         dismiss_at_ms: i64,
     },
-    Alert(Note),
+    Alert(News),
+    /// Réveille l'app, qui montre elle-même la nouvelle.
+    Wake(News),
     /// Retire du téléphone les notifications de demandes réglées ailleurs.
     Withdraw(Vec<String>),
 }
@@ -61,6 +75,8 @@ pub struct Reach {
     pub start: bool,
     /// Début de l'activité dont le jeton est connu.
     pub activity: Option<i64>,
+    /// Dernier signe de vie de l'appareil.
+    pub seen_ms: Option<i64>,
 }
 
 /// Ce qui a déjà été dit à un appareil.
@@ -76,6 +92,8 @@ pub struct Memory {
     sent_at_ms: i64,
     quiet_since_ms: Option<i64>,
     started_at_ms: Option<i64>,
+    /// Premier réveil resté sans vérification.
+    woken_at_ms: Option<i64>,
 }
 
 fn digest(value: impl Hash) -> u64 {
@@ -108,7 +126,7 @@ impl Memory {
         self.forget_activity();
     }
 
-    fn news(&mut self, reading: &Reading, wants: PushPreferences, now: i64) -> Option<Note> {
+    fn news(&mut self, reading: &Reading, wants: PushPreferences, now: i64) -> Option<News> {
         let fresh = |asked: &HashSet<String>, id: &String, at: i64| {
             !asked.contains(id) && now - at >= ASK_GRACE_MS
         };
@@ -119,6 +137,12 @@ impl Memory {
             .map(|ask| ask.request.clone())
             .collect();
         let news = !asks.is_empty();
+        let by_led = |session: &String| reading.led.contains(session);
+        let led_asks = reading
+            .asks
+            .iter()
+            .filter(|ask| asks.contains(&ask.request))
+            .all(|ask| by_led(&ask.session));
         self.asked.extend(asks);
         self.asked.retain(|id| reading.asks.iter().any(|ask| ask.request == *id));
 
@@ -136,7 +160,7 @@ impl Memory {
                 _ => continue,
             };
             if new && self.primed {
-                ends.push(note);
+                ends.push(News { note, silent: by_led(&line.session) });
             }
         }
         let shown = |(id, since): &(String, i64)| {
@@ -144,7 +168,12 @@ impl Memory {
         };
         self.ended.retain(shown);
         self.primed = true;
-        if news && wants.asks { Some(Note::Asks) } else { ends.into_iter().next() }
+        if news && wants.asks {
+            return Some(News { note: Note::Asks, silent: led_asks });
+        }
+        // Plusieurs fins au même instant : une seule nouvelle, celle qui a le droit de s'entendre.
+        ends.sort_by_key(|end| end.silent);
+        ends.into_iter().next()
     }
 
     /// Prochains envois. Les considérer comme faits : un envoi perdu se rattrape au suivant.
@@ -159,6 +188,16 @@ impl Memory {
             steps.push(Step::Withdraw(settled));
         }
         let note = self.news(reading, reach.preferences, now);
+        if reach.preferences.when == PushWhen::Running {
+            steps.extend(self.through_the_app(note, reach, now));
+            return steps;
+        }
+        let asks = note.as_ref().is_some_and(|news| news.note == Note::Asks);
+        // Une demande passe toujours par une vraie notification : elle seule se montre malgré « Ne pas
+        // déranger », et elle porte les boutons de réponse. L'activité la montre alors sans bruit.
+        let rings = asks && reach.alerts;
+        let quiet =
+            |note: Option<News>| note.map(|news| News { silent: news.silent || rings, ..news });
         let active = live.working + live.waiting > 0;
 
         let Some(started_at) = reach.activity.filter(|_| reach.preferences.activity) else {
@@ -171,24 +210,25 @@ impl Memory {
                 .lines
                 .iter()
                 .any(|line| line.mood == LiveMood::Working && now - line.since_ms >= WORTH_MS);
-            if may_start && active && (note == Some(Note::Asks) || long) {
+            let starts = may_start && active && (asks || long);
+            if starts {
                 self.started_at_ms = Some(now);
-                steps.push(Step::Start(note.unwrap_or(Note::Working)));
-            } else if let Some(note) = note.filter(|_| reach.alerts)
-                // L'activité lancée à l'instant montre déjà l'état du moment.
-                && !(awaited && note == Note::Asks && live.waiting == 0)
-            {
-                if note == Note::Asks {
-                    self.posted.extend(reading.asks.iter().map(|ask| ask.request.clone()));
-                }
-                steps.push(Step::Alert(note));
+                let working = News { note: Note::Working, silent: true };
+                steps.push(Step::Start(quiet(note.clone()).unwrap_or(working)));
+            }
+            // L'activité lancée à l'instant montre déjà l'état du moment.
+            let settled = awaited && asks && live.waiting == 0;
+            if let Some(note) = note.filter(|_| reach.alerts && (asks || !starts) && !settled) {
+                steps.push(self.alert(note, reading));
             }
             return steps;
         };
+        let alert = note.clone().filter(|_| rings).map(|news| self.alert(news, reading));
 
         if now - started_at >= OLD_MS {
             self.forget_activity();
             steps.push(Step::End { dismiss_at_ms: now });
+            steps.extend(alert);
             return steps;
         }
         let (press, all) = (Some(pressing(live)), Some(detail(live)));
@@ -207,9 +247,37 @@ impl Memory {
         let progress = all != self.detail && elapsed >= PROGRESS_EVERY_MS;
         if urgent || progress || (active && elapsed >= HEARTBEAT_MS) {
             (self.pressing, self.detail, self.sent_at_ms) = (press, all, now);
-            steps.push(Step::Update { urgent, note });
+            steps.push(Step::Update { urgent, note: note.filter(|_| !rings) });
+        }
+        steps.extend(alert);
+        steps
+    }
+
+    /// L'app ouverte montre tout elle-même. Restée muette après un réveil, elle a été fermée : son activité, que
+    /// plus rien ne tient à jour, quitte l'écran.
+    fn through_the_app(&mut self, note: Option<News>, reach: Reach, now: i64) -> Vec<Step> {
+        let mut steps = Vec::new();
+        if let Some(woken) = self.woken_at_ms.filter(|at| now - at >= WAKE_ANSWER_MS) {
+            self.woken_at_ms = None;
+            let silent = reach.seen_ms.is_none_or(|seen| seen < woken - SEEN_EVERY_MS);
+            if silent && reach.activity.is_some() {
+                self.forget_activity();
+                steps.push(Step::End { dismiss_at_ms: now });
+            }
+        }
+        if let Some(note) = note.filter(|_| reach.alerts) {
+            self.woken_at_ms.get_or_insert(now);
+            steps.push(Step::Wake(note));
         }
         steps
+    }
+
+    /// Une demande affichée se retire quand elle est réglée ailleurs.
+    fn alert(&mut self, news: News, reading: &Reading) -> Step {
+        if news.note == Note::Asks {
+            self.posted.extend(reading.asks.iter().map(|ask| ask.request.clone()));
+        }
+        Step::Alert(news)
     }
 }
 
@@ -220,10 +288,17 @@ mod tests {
     use merja_protocol::sessions::SessionKind;
 
     const REACH: Reach = Reach {
-        preferences: PushPreferences { activity: true, asks: true, done: true, limits: true },
+        preferences: PushPreferences {
+            activity: true,
+            asks: true,
+            done: true,
+            limits: true,
+            when: PushWhen::Always,
+        },
         alerts: true,
         start: true,
         activity: None,
+        seen_ms: None,
     };
 
     fn line(id: &str, mood: LiveMood, since_ms: i64, worked_ms: Option<i64>) -> LiveLine {
@@ -262,7 +337,15 @@ mod tests {
             more: 0,
             ask: asks.first().cloned(),
         };
-        Reading { live, asks }
+        Reading { live, asks, led: HashSet::new() }
+    }
+
+    fn own(note: Note) -> News {
+        News { note, silent: false }
+    }
+
+    fn hushed(note: Note) -> News {
+        News { note, silent: true }
     }
 
     fn working(since: i64) -> Reading {
@@ -281,7 +364,7 @@ mod tests {
     fn a_short_work_starts_nothing_and_a_long_one_starts_once() {
         let mut memory = Memory::default();
         assert_eq!(memory.next(&working(0), REACH, 5_000), []);
-        assert_eq!(memory.next(&working(0), REACH, 20_000), [Step::Start(Note::Working)]);
+        assert_eq!(memory.next(&working(0), REACH, 20_000), [Step::Start(hushed(Note::Working))]);
         assert_eq!(memory.next(&working(0), REACH, 40_000), []);
     }
 
@@ -289,7 +372,10 @@ mod tests {
     fn a_question_starts_the_activity_after_the_grace() {
         let mut memory = Memory::default();
         assert_eq!(memory.next(&asking(0), REACH, 1_000), []);
-        assert_eq!(memory.next(&asking(0), REACH, 3_000), [Step::Start(Note::Asks)]);
+        assert_eq!(
+            memory.next(&asking(0), REACH, 3_000),
+            [Step::Start(hushed(Note::Asks)), Step::Alert(own(Note::Asks))]
+        );
         // Réglée sur le Mac pendant le délai : rien ne sonne.
         let mut memory = Memory::default();
         assert_eq!(memory.next(&asking(0), REACH, 1_000), []);
@@ -301,7 +387,7 @@ mod tests {
         let mut memory = Memory::default();
         memory.next(&working(0), REACH, 20_000);
         let steps = memory.next(&asking(100_000), REACH, 104_000);
-        assert_eq!(steps, [Step::Alert(Note::Asks)]);
+        assert_eq!(steps, [Step::Alert(own(Note::Asks))]);
         assert_eq!(memory.next(&asking(100_000), REACH, 105_000), []);
         let steps = memory.next(&working(100_000), REACH, 106_000);
         assert_eq!(steps, [Step::Withdraw(vec!["r".into()])]);
@@ -319,9 +405,12 @@ mod tests {
         assert_eq!(memory.next(&moved, reach, 5_000), []);
         assert_eq!(memory.next(&moved, reach, 16_000), [update(false, None)]);
         assert_eq!(memory.next(&asking(20_000), reach, 20_500), [update(true, None)]);
-        assert_eq!(memory.next(&asking(20_000), reach, 23_000), [update(true, Some(Note::Asks))]);
+        assert_eq!(
+            memory.next(&asking(20_000), reach, 23_000),
+            [update(true, None), Step::Alert(own(Note::Asks))]
+        );
         let steps = memory.next(&working(0), reach, 23_000 + 1_000);
-        assert_eq!(steps, [update(true, None)]);
+        assert_eq!(steps, [Step::Withdraw(vec!["r".into()]), update(true, None)]);
         assert_eq!(memory.next(&working(0), reach, 24_000 + HEARTBEAT_MS), [update(false, None)]);
     }
 
@@ -330,7 +419,7 @@ mod tests {
         let reach = Reach { activity: Some(0), ..REACH };
         let mut memory = Memory::default();
         memory.next(&working(0), reach, 1_000);
-        let note = Some(Note::Done("a".into()));
+        let note = Some(own(Note::Done("a".into())));
         let steps = memory.next(&done(60_000, 59_000), reach, 60_000);
         assert_eq!(steps, [Step::Update { urgent: true, note }]);
         assert_eq!(memory.next(&done(60_000, 59_000), reach, 100_000), []);
@@ -349,7 +438,73 @@ mod tests {
         assert_eq!(memory.next(&done(9_000, 9_000), quiet, 9_000), []);
         memory.next(&working(10_000), quiet, 10_000);
         let steps = memory.next(&done(90_000, 80_000), quiet, 90_000);
-        assert_eq!(steps, [Step::Alert(Note::Done("a".into()))]);
+        assert_eq!(steps, [Step::Alert(own(Note::Done("a".into())))]);
+    }
+
+    #[test]
+    fn a_led_session_gives_way_and_is_marked() {
+        let quiet = Reach { start: false, ..REACH };
+        let both = |mut reading: Reading| {
+            // La session menée passe la première dans la liste.
+            let mut led = reading.live.lines[0].clone();
+            led.session = "led".into();
+            led.name = "led".into();
+            reading.live.lines.insert(0, led);
+            reading.led = HashSet::from(["led".to_owned()]);
+            reading
+        };
+        let mut memory = Memory::default();
+        memory.next(&both(working(0)), quiet, 0);
+        let steps = memory.next(&both(done(90_000, 80_000)), quiet, 90_000);
+        assert_eq!(steps, [Step::Alert(own(Note::Done("a".into())))]);
+
+        let mut asked = asking(0);
+        asked.led = asked.asks.iter().map(|ask| ask.session.clone()).collect();
+        let steps = Memory::default().next(&asked, quiet, 9_000);
+        assert_eq!(steps, [Step::Alert(News { note: Note::Asks, silent: true })]);
+    }
+
+    #[test]
+    fn a_question_is_never_lost_and_rings_once() {
+        // Notifications refusées dans iOS : l'activité est seule à pouvoir sonner.
+        let activity = Reach { activity: Some(0), alerts: false, ..REACH };
+        let steps = Memory::default().next(&asking(0), activity, 3_000);
+        assert_eq!(steps, [Step::Update { urgent: true, note: Some(own(Note::Asks)) }]);
+        // L'activité se referme au même instant : la question part quand même.
+        let steps = Memory::default().next(
+            &asking(OLD_MS - 3_000),
+            Reach { alerts: true, ..activity },
+            OLD_MS,
+        );
+        assert_eq!(steps, [Step::End { dismiss_at_ms: OLD_MS }, Step::Alert(own(Note::Asks))]);
+    }
+
+    #[test]
+    fn an_app_that_shows_by_itself_is_only_woken() {
+        let preferences = PushPreferences { when: PushWhen::Running, ..REACH.preferences };
+        let reach = Reach { preferences, activity: Some(0), seen_ms: Some(0), ..REACH };
+        let mut memory = Memory::default();
+        assert_eq!(memory.next(&working(0), reach, 60_000), []);
+        let asked = 1_000_000;
+        assert_eq!(
+            memory.next(&asking(asked - 5_000), reach, asked),
+            [Step::Wake(own(Note::Asks))]
+        );
+        let later = asked + WAKE_ANSWER_MS;
+        assert_eq!(memory.next(&asking(asked - 5_000), reach, later - 1), []);
+        // Aucun signe de vie : l'app est fermée, son activité s'en va, une seule fois.
+        let end = [Step::End { dismiss_at_ms: later }];
+        assert_eq!(memory.next(&asking(asked - 5_000), reach, later), end);
+        assert_eq!(memory.next(&asking(asked - 5_000), reach, later + 1), []);
+
+        // Réveillée, elle a répondu : son activité reste.
+        let alive = Reach { seen_ms: Some(asked), ..reach };
+        let mut memory = Memory::default();
+        memory.next(&asking(asked - 5_000), alive, asked);
+        assert_eq!(memory.next(&asking(asked - 5_000), alive, later), []);
+        // Rien n'est lancé à sa place, même sans activité.
+        let none = Reach { activity: None, ..reach };
+        assert_eq!(Memory::default().next(&working(0), none, 900_000), []);
     }
 
     #[test]
@@ -357,12 +512,21 @@ mod tests {
         let mut memory = Memory::default();
         let reach = Reach { activity: Some(0), ..REACH };
         assert_eq!(memory.next(&working(0), reach, OLD_MS), [Step::End { dismiss_at_ms: OLD_MS }]);
-        assert_eq!(memory.next(&working(0), REACH, OLD_MS + 1), [Step::Start(Note::Working)]);
+        assert_eq!(
+            memory.next(&working(0), REACH, OLD_MS + 1),
+            [Step::Start(hushed(Note::Working))]
+        );
     }
 
     #[test]
     fn refused_kinds_are_never_sent() {
-        let nothing = PushPreferences { activity: false, asks: false, done: false, limits: false };
+        let nothing = PushPreferences {
+            activity: false,
+            asks: false,
+            done: false,
+            limits: false,
+            when: PushWhen::Always,
+        };
         let reach = Reach { preferences: nothing, activity: Some(0), ..REACH };
         let mut memory = Memory::default();
         for (reading, now) in

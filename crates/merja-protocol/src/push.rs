@@ -38,6 +38,18 @@ pub struct PushKeyInfo {
     pub team_id: String,
 }
 
+/// Quand l'appareil veut être prévenu. Ne plus l'être du tout : `DELETE /v1/push/device`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PushWhen {
+    /// Même app fermée.
+    #[default]
+    Always,
+    /// Tant que l'app est ouverte, à l'écran ou en arrière-plan. L'agent la réveille et elle montre elle-même :
+    /// fermée par l'utilisateur, iOS ne la réveille plus et rien ne s'affiche.
+    Running,
+}
+
 /// Ce que l'utilisateur veut recevoir.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
@@ -50,11 +62,13 @@ pub struct PushPreferences {
     pub done: bool,
     /// Un compte a atteint sa limite.
     pub limits: bool,
+    /// Capacité `push.when`.
+    pub when: PushWhen,
 }
 
 impl Default for PushPreferences {
     fn default() -> Self {
-        Self { activity: true, asks: true, done: true, limits: true }
+        Self { activity: true, asks: true, done: true, limits: true, when: PushWhen::Always }
     }
 }
 
@@ -96,6 +110,9 @@ pub struct PushActivity {
     pub token: Option<String>,
     /// Début de l'activité : iOS les arrête toutes après huit heures.
     pub started_at_ms: i64,
+    /// L'utilisateur l'a retirée d'un geste : l'agent n'en lance plus avant que l'app en montre une nouvelle.
+    #[serde(default)]
+    pub dismissed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

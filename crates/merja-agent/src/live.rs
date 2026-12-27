@@ -1,6 +1,6 @@
 //! Ce que font les agents, condensé pour un écran de téléphone, une île ou une notification.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
@@ -51,6 +51,8 @@ pub struct Reading {
     pub live: Live,
     /// Toutes les demandes en attente, de la plus ancienne à la plus récente.
     pub asks: Vec<LiveAsk>,
+    /// Sessions menées par une autre : elles se montrent, mais ne font pas de bruit.
+    pub led: HashSet<String>,
 }
 
 #[derive(Debug, Default)]
@@ -258,7 +260,8 @@ fn assemble(
     }
     let live =
         Live { at_ms: now, server, working, waiting, lines, more, ask: asks.first().cloned() };
-    Reading { live, asks }
+    let led = sessions.iter().filter(|session| session.lead.is_some());
+    Reading { live, asks, led: led.map(|session| session.id.clone()).collect() }
 }
 
 fn count(value: usize) -> u32 {

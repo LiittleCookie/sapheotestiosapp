@@ -8666,6 +8666,10 @@
           "started_at_ms"
         ],
         "properties": {
+          "dismissed": {
+            "type": "boolean",
+            "description": "L'utilisateur l'a retirée d'un geste : l'agent n'en lance plus avant que l'app en montre une nouvelle."
+          },
           "started_at_ms": {
             "type": "integer",
             "format": "int64",
@@ -8811,6 +8815,11 @@
             "type": "boolean",
             "description": "Un compte a atteint sa limite.",
             "default": true
+          },
+          "when": {
+            "$ref": "#/components/schemas/PushWhen",
+            "description": "Capacité `push.when`.",
+            "default": "always"
           }
         }
       },
@@ -8851,6 +8860,14 @@
             "description": "Cet appareil est inscrit."
           }
         }
+      },
+      "PushWhen": {
+        "type": "string",
+        "description": "Quand l'appareil veut être prévenu. Ne plus l'être du tout : `DELETE /v1/push/device`.",
+        "enum": [
+          "always",
+          "running"
+        ]
       },
       "QuestionOption": {
         "type": "object",

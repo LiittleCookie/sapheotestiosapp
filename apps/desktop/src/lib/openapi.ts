@@ -3141,6 +3141,8 @@ export interface components {
         };
         /** @description Activité affichée par l'appareil : `PUT /v1/push/activity`. Sans jeton : elle est terminée. */
         PushActivity: {
+            /** @description L'utilisateur l'a retirée d'un geste : l'agent n'en lance plus avant que l'app en montre une nouvelle. */
+            dismissed?: boolean;
             /**
              * Format: int64
              * @description Début de l'activité : iOS les arrête toutes après huit heures.
@@ -3210,6 +3212,11 @@ export interface components {
              * @default true
              */
             limits: boolean;
+            /**
+             * @description Capacité `push.when`.
+             * @default always
+             */
+            when: components["schemas"]["PushWhen"];
         };
         PushStatus: {
             /** @description L'agent connaît le jeton d'une activité affichée par cet appareil. */
@@ -3219,6 +3226,11 @@ export interface components {
             /** @description Cet appareil est inscrit. */
             registered: boolean;
         };
+        /**
+         * @description Quand l'appareil veut être prévenu. Ne plus l'être du tout : `DELETE /v1/push/device`.
+         * @enum {string}
+         */
+        PushWhen: "always" | "running";
         QuestionOption: {
             description?: string | null;
             label: string;

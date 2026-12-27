@@ -2665,18 +2665,29 @@ public struct Pulls: Codable, Hashable, Sendable {
 
 /// Activité affichée par l'appareil : `PUT /v1/push/activity`. Sans jeton : elle est terminée.
 public struct PushActivity: Codable, Hashable, Sendable {
+  /// L'utilisateur l'a retirée d'un geste : l'agent n'en lance plus avant que l'app en montre une nouvelle.
+  public var dismissed: Bool
   /// Début de l'activité : iOS les arrête toutes après huit heures.
   public var startedAtMs: Int
   public var token: String?
 
-  public init(startedAtMs: Int, token: String? = nil) {
+  public init(dismissed: Bool = false, startedAtMs: Int, token: String? = nil) {
+    self.dismissed = dismissed
     self.startedAtMs = startedAtMs
     self.token = token
   }
 
   enum CodingKeys: String, CodingKey {
+    case dismissed
     case startedAtMs = "started_at_ms"
     case token
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    dismissed = try box.decodeIfPresent(Bool.self, forKey: .dismissed) ?? false
+    startedAtMs = try box.decode(Int.self, forKey: .startedAtMs)
+    token = try box.decodeIfPresent(String.self, forKey: .token)
   }
 }
 
@@ -2792,12 +2803,15 @@ public struct PushPreferences: Codable, Hashable, Sendable {
   public var done: Bool
   /// Un compte a atteint sa limite.
   public var limits: Bool
+  /// Capacité `push.when`.
+  public var when: PushWhen?
 
-  public init(activity: Bool = true, asks: Bool = true, done: Bool = true, limits: Bool = true) {
+  public init(activity: Bool = true, asks: Bool = true, done: Bool = true, limits: Bool = true, when: PushWhen? = nil) {
     self.activity = activity
     self.asks = asks
     self.done = done
     self.limits = limits
+    self.when = when
   }
 
   enum CodingKeys: String, CodingKey {
@@ -2805,6 +2819,7 @@ public struct PushPreferences: Codable, Hashable, Sendable {
     case asks
     case done
     case limits
+    case when
   }
 
   public init(from decoder: any Decoder) throws {
@@ -2813,6 +2828,7 @@ public struct PushPreferences: Codable, Hashable, Sendable {
     asks = try box.decodeIfPresent(Bool.self, forKey: .asks) ?? true
     done = try box.decodeIfPresent(Bool.self, forKey: .done) ?? true
     limits = try box.decodeIfPresent(Bool.self, forKey: .limits) ?? true
+    when = try box.decodeIfPresent(PushWhen.self, forKey: .when)
   }
 }
 
@@ -2829,6 +2845,18 @@ public struct PushStatus: Codable, Hashable, Sendable {
     self.key = key
     self.last = last
     self.registered = registered
+  }
+}
+
+/// Quand l'appareil veut être prévenu. Ne plus l'être du tout : `DELETE /v1/push/device`.
+public enum PushWhen: String, Codable, Hashable, Sendable, CaseIterable {
+  case always
+  case running
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
   }
 }
 
