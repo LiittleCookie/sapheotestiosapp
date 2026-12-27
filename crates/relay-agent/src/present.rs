@@ -148,7 +148,11 @@ impl Table {
     /// relance lui-même ne compte qu'une fois.
     fn crowd(&self) -> Vec<(u32, u64, Tool, PathBuf)> {
         let tool = |pid: u32| {
-            let found = recognized(&words(pid)?);
+            let words = words(pid)?;
+            // Sans conversation à l'écran, `gemini -p` écrit quand même un journal dans ce dossier.
+            let found = recognized(&words).or_else(|| {
+                launched(&words).filter(|(tool, rest)| headless(*tool, rest)).map(|(tool, _)| tool)
+            });
             found.filter(|tool| matches!(tool, Tool::Codex | Tool::Assistant(GEMINI)))
         };
         let mut found = Vec::new();
@@ -242,8 +246,8 @@ const ERRANDS: [&str; 34] = [
     "upgrade",
 ];
 
-/// L'outil que lance cette ligne de commande, s'il y tient une conversation.
-fn recognized(words: &[Vec<u8>]) -> Option<Tool> {
+/// L'outil que lance cette ligne de commande, et ses arguments.
+fn launched(words: &[Vec<u8>]) -> Option<(Tool, Vec<&str>)> {
     // Un outil écrit en JavaScript ou en Python se présente derrière son interpréteur.
     let name = |word: &[u8]| {
         let name = word.rsplit(|byte| *byte == b'/').next().unwrap_or(word);
@@ -270,7 +274,20 @@ fn recognized(words: &[Vec<u8>]) -> Option<Tool> {
         let script = words.iter().skip(1).position(|word| !word.starts_with(b"-"))? + 1;
         (known(name(&words[script]).trim_end_matches(".js"))?, &words[script + 1..])
     };
-    let rest: Vec<&str> = rest.iter().filter_map(|word| std::str::from_utf8(word).ok()).collect();
+    let rest = rest.iter().filter_map(|word| std::str::from_utf8(word).ok()).collect();
+    Some((tool, rest))
+}
+
+/// Gemini lancé pour une seule réponse, sans écran.
+fn headless(tool: Tool, rest: &[&str]) -> bool {
+    let mut options = rest.iter().take_while(|word| **word != "--");
+    tool == Tool::Assistant(GEMINI)
+        && options.any(|word| matches!(*word, "-p" | "--prompt") || word.starts_with("--prompt="))
+}
+
+/// L'outil que lance cette ligne de commande, s'il y tient une conversation.
+fn recognized(words: &[Vec<u8>]) -> Option<Tool> {
+    let (tool, rest) = launched(words)?;
     let options = || rest.iter().take_while(|word| **word != "--");
     let brief = options().any(|word| {
         matches!(*word, "--version" | "--help" | "-h" | "--print")
@@ -280,7 +297,7 @@ fn recognized(words: &[Vec<u8>]) -> Option<Tool> {
     });
     let errand =
         options().filter(|word| !word.starts_with('-')).take(3).any(|word| ERRANDS.contains(word));
-    (!brief && !errand).then_some(tool)
+    (!brief && !errand && !headless(tool, &rest)).then_some(tool)
 }
 
 /// Variables d'un processus. Les autres peuvent être secrètes : elles ne sont ni gardées ni montrées.
@@ -650,6 +667,15 @@ mod tests {
         }
         // Après `--`, les mots sont ceux de la demande.
         assert_eq!(recognized(&line("claude -- update")), Some(Tool::Claude));
+        // Sans écran, Gemini ne tient pas de conversation, mais il écrit dans le même dossier.
+        for (command, expected) in
+            [("gemini -p bonjour", true), ("gemini --prompt=a", true), ("gemini", false)]
+        {
+            let words = line(command);
+            let (tool, rest) = launched(&words).unwrap();
+            assert_eq!(headless(tool, &rest), expected, "{command}");
+            assert_eq!(recognized(&words).is_none(), expected, "{command}");
+        }
     }
 
     #[test]

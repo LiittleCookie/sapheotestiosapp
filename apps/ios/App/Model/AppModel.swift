@@ -45,6 +45,8 @@ enum Sheet: Identifiable, Hashable {
   var tab = AppTab.agents
   var paths: [AppTab: [Route]] = [:]
   var sheet: Sheet?
+  /// Session à ouvrir côté terminal, pour une demande qui ne se règle que là. Le choix n'est pas retenu.
+  var terminalWanted: String?
   let doorbell = Doorbell()
   let update = UpdateWatch()
   let news = News()
@@ -151,6 +153,11 @@ enum Sheet: Identifiable, Hashable {
   func show(session: String) {
     tab = .agents
     paths[.agents] = [.session(session)]
+  }
+
+  func openTerminal(_ session: String) {
+    terminalWanted = session
+    if paths[tab]?.last != .session(session) { show(session: session) }
   }
 
   func receive(_ url: URL) {

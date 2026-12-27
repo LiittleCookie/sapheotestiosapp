@@ -418,7 +418,8 @@
      }
     ],
     "source": "statusline",
-    "observed_at_ms": 1798156061635
+    "observed_at_ms": 1798156061635,
+    "model_limits": []
    },
    "renewed_minutes": [],
    "plan": null
@@ -548,7 +549,8 @@
      }
     ],
     "source": "transcript",
-    "observed_at_ms": 1798155161000
+    "observed_at_ms": 1798155161000,
+    "model_limits": []
    },
    "renewed_minutes": [],
    "plan": "plus"

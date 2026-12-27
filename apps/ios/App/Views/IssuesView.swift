@@ -167,7 +167,7 @@ private struct StartIssueSheet: View {
           if accounts.count > 1 {
             Picker("Compte", selection: $account) {
               ForEach(accounts) { one in
-                let name = one.default ? "Principal" : one.label
+                let name = one.shownName
                 Text(one.id == advised ? "\(name), conseillé" : name).tag(String?.some(one.id))
               }
             }

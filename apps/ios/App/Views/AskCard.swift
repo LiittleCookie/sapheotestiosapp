@@ -37,11 +37,12 @@ struct AskCard: View {
       switch content {
       case .approval(let body): Approval(content: body)
       case .plan(let body): Plan(text: body.plan) { reading = true }
-      case .folder(let body): Folder(path: body.path, tool: ask.session.kind.toolName)
-      case .questions(let body): QuestionForm(questions: body.questions, isSending: isSending) { answer($0, allows: false) }
+      case .folder(let body): Folder(path: body.path, tool: ask.session.toolName)
+      case .questions(let body):
+        if ask.request.terminal { Asked(questions: body.questions) } else { QuestionForm(questions: body.questions, isSending: isSending) { answer($0, allows: false) } }
       case .unknown: Text("Cette demande vient d’un agent plus récent. Répondez-y dans le terminal, ou mettez Relay à jour.").font(.subheadline)
       }
-      if !content.choices.isEmpty { buttons(content) }
+      if ask.request.terminal { inTerminal(content) } else if !content.choices.isEmpty { buttons(content) }
     }
     .padding(18)
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -57,12 +58,24 @@ struct AskCard: View {
     .sheet(isPresented: $reading) { if case .plan(let body) = content { PlanSheet(text: body.plan) } }
     .accessibilityElement(children: .contain)
     .accessibilityActions {
-      if let yes = content.choices.approval { Button(yes.effect.label(content.brief.matter)) { choose(yes) } }
-      if let no = content.choices.refusal { Button(no.effect.label(content.brief.matter)) { choose(no) } }
+      if !ask.request.terminal {
+        if let yes = content.choices.approval { Button(yes.effect.label(content.brief.matter)) { choose(yes) } }
+        if let no = content.choices.refusal { Button(no.effect.label(content.brief.matter)) { choose(no) } }
+      }
     }
   }
 
-  private var canSwipe: Bool { ask.request.content.choices.approval != nil && ask.request.content.choices.refusal != nil }
+  private var canSwipe: Bool { !ask.request.terminal && ask.request.content.choices.approval != nil && ask.request.content.choices.refusal != nil }
+
+  /// Rien ne se répond d'ici : ce que l'écran du terminal dit de plus, puis le chemin pour y aller.
+  private func inTerminal(_ content: RequestContent) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      if case .approval(let body) = content, let output = body.tool.output, !output.isEmpty { Text(output).font(.footnote.monospaced()).lineLimit(12) }
+      Text("Cette demande se règle dans le terminal.").font(.footnote).foregroundStyle(Ink.soft)
+      Button { model.openTerminal(ask.session.id) } label: { Text("Répondre dans le terminal").frame(maxWidth: .infinity) }
+        .prominent().controlSize(.large)
+    }
+  }
 
   /// Ce que ferait le geste s'il s'arrêtait là.
   private var wash: some View {
@@ -180,6 +193,20 @@ private struct Approval: View {
         ForEach(tool.files, id: \.path) { FileChangeRow(file: $0) }
       }
       if let reason = content.reason { Text(reason).font(.footnote).foregroundStyle(Ink.soft) }
+    }
+  }
+}
+
+/// Des questions lues, sans rien à toucher.
+private struct Asked: View {
+  var questions: [ChatQuestion]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      ForEach(questions, id: \.id) { question in
+        Text(question.question).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+        ForEach(question.options, id: \.label) { Text($0.label).font(.subheadline).foregroundStyle(Ink.soft) }
+      }
     }
   }
 }

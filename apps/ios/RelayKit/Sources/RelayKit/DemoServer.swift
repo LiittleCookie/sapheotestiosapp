@@ -23,6 +23,9 @@ public actor DemoServer: Wire {
   private var commit: GitCommit?
   private var push = PushStatus(activity: false, registered: false)
   private var voice = VoiceStatus()
+  /// Comptes après les gestes de la visite, et noms des fichiers déposés.
+  private var declared: Accounts?
+  private var dropped: [String: String] = [:]
   private var listeners: [Int: AsyncStream<WireMessage>.Continuation] = [:]
   /// Ce que la visite a changé aux tâches, aux demandes, aux états gardés et aux tickets.
   var routines: [Routine]?
@@ -76,6 +79,7 @@ public actor DemoServer: Wire {
     }
     step["demo-1"] = LiveStep(action: .edit, text: "src/components/Reservation.astro")
     addWorker()
+    addVisitor()
     var stopped = sessions[0]
     (stopped.id, stopped.name, stopped.state) = ("demo-7", "Photos allégées", .interrupted)
     (stopped.working, stopped.waiting, stopped.agents) = (nil, false, [])
@@ -126,6 +130,35 @@ public actor DemoServer: Wire {
       }
       try await Task.sleep(for: pace * 9)
       self.finish(id, "La page d’accueil est prête. Les horaires ouvrent la page, la réservation suit.\n\n- **5 tests** passent\n- aucun texte n’a été perdu")
+    }
+  }
+
+  /// Claude Code lancé à la main dans un terminal : Relay le reconnaît et lit sa conversation. Ce qu'on
+  /// lui envoie finit par une demande qui ne se règle que dans le terminal.
+  private func addVisitor() {
+    var session = sessions[0]
+    (session.id, session.name, session.cwd) = (Self.visitor, "Essai à la main", "/home/demo/projets/facturation")
+    (session.kind, session.accountId, session.title, session.projectPath, session.conversationId) = (.shell, nil, nil, nil, nil)
+    (session.working, session.waiting, session.agents) = (false, false, [])
+    session.agent = LiveAgent(accountId: "claude-atelier", chat: .available, name: "Claude Code", tool: "claude")
+    (session.createdAtMs, session.lastActivityMs) = (now - 30 * 3_600_000, now - 28 * 3_600_000)
+    sessions.append(session)
+    since[session.id] = now - 28 * 3_600_000
+    chats[session.id] = Chat(agents: [], busy: false, epoch: "demo", full: true, hasEarlier: false, items: [
+      item(1, .user(.init(images: 0, text: "Résume le journal du serveur"))),
+      item(2, .assistant(.init(streaming: false, text: "Rien d’anormal depuis ce matin."))),
+    ], removed: [], requests: [], revision: 1, state: .ready)
+  }
+
+  private static let visitor = "demo-8"
+
+  private func askInTerminal(_ id: String) {
+    count += 1
+    let call = tool(.other, "Claude Code", nil, .running)
+    let request = ChatRequest(atMs: now, content: .approval(.init(choices: [], tool: call)), id: "demo-terminal-\(count)", terminal: true)
+    change(id) { chat in
+      chat.busy = false
+      chat.requests = [request]
     }
   }
 
@@ -209,7 +242,7 @@ public actor DemoServer: Wire {
   private func next(_ id: String) {
     guard let chat = chats[id], !chat.busy, chat.requests.isEmpty, let queue = queues[id], queue.hold == nil, let item = queue.items.first else { return }
     line(id) { $0.items.removeFirst() }
-    said(id, SendMessage(images: item.images, text: item.text))
+    said(id, SendMessage(files: item.files, images: item.images, text: item.text))
   }
 
   @discardableResult private func line(_ id: String, _ body: (inout Queue) -> Void) -> Queue {
@@ -228,12 +261,16 @@ public actor DemoServer: Wire {
   private func said(_ id: String, _ message: SendMessage) {
     count += 1
     since[id] = now
+    // Comme l'agent : les chemins des fichiers suivent le texte.
+    let paths = message.files.map { "/home/demo/.local/state/relay/files/\(id)/\($0)/\(dropped[$0] ?? "fichier")" }
+    let text = ([message.text].filter { !$0.isEmpty } + paths).joined(separator: "\n")
     change(id) { chat in
       chat.busy = true
-      chat.items.append(self.item((chat.items.last?.order ?? 0) + 1, .user(.init(images: message.images.count, text: message.text))))
+      chat.items.append(self.item((chat.items.last?.order ?? 0) + 1, .user(.init(images: message.images.count, text: text))))
     }
     _ = Task {
       try await Task.sleep(for: pace)
+      if id == Self.visitor { return askInTerminal(id) }
       if let lead = sessions.first(where: { $0.id == id }), lead.team, !sessions.contains(where: { $0.lead == id }) {
         return try await gather(around: lead)
       }
@@ -249,6 +286,7 @@ public actor DemoServer: Wire {
 
   private func answered(_ id: String, _ request: String, _ reply: ChatReply) throws {
     guard let ask = chats[id]?.requests.first(where: { $0.id == request }) else { throw Failure("request_closed") }
+    if ask.terminal { throw Failure("terminal_only") }
     var allowed = true
     if case .choice(let choice) = reply {
       switch ask.content {
@@ -275,7 +313,8 @@ public actor DemoServer: Wire {
 
   private func live() -> Live {
     let lines = sessions.compactMap { session -> LiveLine? in
-      guard session.state == .running, let chat = chats[session.id] else { return nil }
+      // Un agent reconnu au repos ne prend pas de place sur l'île.
+      guard session.state == .running, let chat = chats[session.id], session.id != Self.visitor || chat.busy || !chat.requests.isEmpty else { return nil }
       // Un sous-agent qui travaille encore compte, comme pour l'agent.
       let works = chat.busy || session.agents.contains { $0.state == .running }
       let mood: LiveMood = !chat.requests.isEmpty ? .asking : works ? .working : .done
@@ -386,6 +425,36 @@ public actor DemoServer: Wire {
       }
       return Data()
     case ("GET", "accounts", _): return try answer(accounts())
+    case ("POST", "accounts", 1):
+      let added = try body(AddAccount.self)
+      var accounts = try accounts()
+      let folder = added.configDir ?? "/home/demo/.\(added.tool.rawValue)-\(accounts.accounts.count)"
+      guard !accounts.accounts.contains(where: { $0.configDir == folder }) else { throw Failure("account_exists") }
+      count += 1
+      let account = Account(configDir: folder, default: false, id: "demo-account-\(count)", label: added.label, login: added.configDir == nil ? .loggedOut : .loggedIn, tool: added.tool)
+      accounts.accounts.append(account)
+      accounts.detected.removeAll { $0.configDir == folder }
+      declared = accounts
+      announce(.accounts)
+      return try answer(account)
+    case ("PATCH", "accounts", 2):
+      var accounts = try accounts()
+      guard let index = accounts.accounts.firstIndex(where: { $0.id == id }) else { throw Failure("account_not_found") }
+      accounts.accounts[index].label = try body(RenameAccount.self).label
+      declared = accounts
+      announce(.accounts)
+      return try answer(accounts.accounts[index])
+    case ("DELETE", "accounts", 2):
+      var accounts = try accounts()
+      guard let index = accounts.accounts.firstIndex(where: { $0.id == id && !$0.default }) else { throw Failure("account_not_found") }
+      let gone = accounts.accounts.remove(at: index)
+      accounts.detected.append(DetectedAccount(configDir: gone.configDir, label: gone.label, tool: gone.tool))
+      declared = accounts
+      announce(.accounts)
+      return Data()
+    case ("POST", "usage", 2):
+      announce(.usage)
+      return Data()
     case ("GET", "usage", _): return try answer(usage())
     case ("POST", "voice", _): return try answer(Transcript(text: "Ajoute aussi les horaires du samedi."))
     case ("PUT", "voice", _):
@@ -426,7 +495,8 @@ public actor DemoServer: Wire {
       announce(.sessions, id)
       return Data()
     case ("PATCH", nil, _):
-      sessions[index].name = try body(RenameSession.self).name
+      // `null` rend le titre automatique : ici, le nom de l'outil.
+      sessions[index].name = try body(RenameSession.self).name ?? sessions[index].toolName
     case ("POST", "reopen", _):
       sessions[index].state = .running
       sessions[index].working = false
@@ -445,7 +515,7 @@ public actor DemoServer: Wire {
     case ("POST", "queue", 1):
       let message = try body(AddToQueue.self)
       count += 1
-      let item = QueuedMessage(atMs: now, id: "demo-queued-\(count)", images: message.images, resume: message.resume, text: message.text)
+      let item = QueuedMessage(atMs: now, files: message.files, id: "demo-queued-\(count)", images: message.images, resume: message.resume, text: message.text)
       let queue = line(id) { $0.items.insert(item, at: message.resume ? 0 : $0.items.count) }
       next(id)
       return try answer(queue)
@@ -460,6 +530,13 @@ public actor DemoServer: Wire {
     case ("POST", "images", 1):
       count += 1
       return try answer(SavedImage(id: "demo-image-\(count)", path: ""))
+    case ("POST", "files", 1):
+      count += 1
+      // 32 chiffres hexadécimaux, comme l'agent.
+      let file = String(repeating: "0", count: 32 - String(count).count) + String(count)
+      let name = request.query["name"] ?? "fichier"
+      dropped[file] = name
+      return try answer(SavedFile(id: file, name: name, size: request.body?.count ?? 0))
     case ("POST", "chat", 2):
       if rest[1] == "messages" { said(id, try body(SendMessage.self)) } else {
         change(id) { chat in
@@ -550,12 +627,14 @@ public actor DemoServer: Wire {
 
   /// Un second compte, pour que le conseil ait un choix à faire.
   private func accounts() throws -> Accounts {
+    if let declared { return declared }
     var accounts = try load("accounts", Accounts.self)
     if var second = accounts.accounts.first(where: { $0.tool == .claude }) {
       (second.id, second.label, second.default, second.plan) = ("claude-atelier", "Atelier", false, "pro")
       accounts.accounts.insert(second, at: 1)
     }
     if let codex = accounts.accounts.firstIndex(where: { $0.tool == .codex }) { accounts.accounts[codex].login = .loggedIn }
+    accounts.detected = [DetectedAccount(configDir: "/home/demo/.claude-perso", label: "perso", tool: .claude)]
     return accounts
   }
 

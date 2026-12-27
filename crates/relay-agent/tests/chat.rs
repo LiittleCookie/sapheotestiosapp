@@ -501,6 +501,9 @@ async fn codex_starts_as_before_when_its_conversation_cannot_be_linked() {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
 
+    // L'app l'ouvre en conversation dès maintenant, comme avant que l'agent annonce `agent.chat`.
+    let (_, session) = stage.call(Method::GET, &format!("/v1/sessions/{id}"), None).await;
+    assert_eq!(session["agent"]["chat"], "available", "{session:#}");
     // Sans conversation certaine, le chat attend et n'écrit rien.
     stage.chat(&id, "attente", |chat| chat["state"] == "starting").await;
     let path = format!("/v1/sessions/{id}/chat/messages");

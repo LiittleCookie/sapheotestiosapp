@@ -122,7 +122,9 @@ pub async fn reply(
     Path((id, request)): Path<(String, String)>,
     Json(reply): Json<ChatReply>,
 ) -> ApiResult<StatusCode> {
-    app.chats.reply(&id, &request, reply).await?;
+    if let Some(left) = app.chats.reply(&id, &request, reply).await? {
+        app.queue.first(&app, &id, left)?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

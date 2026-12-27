@@ -115,7 +115,7 @@ struct LastReplyIntent: AppIntent {
     do {
       let line = try await SiriLine.open(session, waitingFirst: true)
       let chat = try await line.api.chat(line.session.id)
-      words = Spoken.news(chat, name: line.session.name, tool: line.session.kind.toolName)
+      words = Spoken.news(chat, name: line.session.name, tool: line.session.toolName)
     } catch let refusal as SiriLine.Refusal {
       words = refusal.words
     } catch {

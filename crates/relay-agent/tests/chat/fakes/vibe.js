@@ -41,6 +41,11 @@ async function answer(line) {
     note("callback_resolved", { callback_id: `c${number}` });
     entry("replace_entry", id, "effect", { detail, state: { status: "completed", outputText: "" } });
     said("assistant", `Touche ${pressed}`);
+  } else if (line === "menu") {
+    // Ouvert au clavier : le journal n'en dit rien.
+    status("idle");
+    show(["│ Choose a model │", "│   1. Large │", "│   2. Small │", "│ ↑↓ navigate  Enter select  Esc cancel │"]);
+    said("assistant", `Choix ${JSON.stringify(await key())}`);
   } else said("assistant", `Reçu : ${line}`);
   status("idle");
   show(["> "]);

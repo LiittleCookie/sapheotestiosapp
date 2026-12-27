@@ -1,0 +1,159 @@
+# Piloter l'agent depuis un autre programme
+
+[English](../en/driving.md) · [Index](README.md) · [L'agent](agent.md) · [Contrat](../../api/openapi.json)
+
+Un programme installé sur le même serveur, sous le même utilisateur, passe par la socket locale, sans jeton :
+
+```bash
+relay() { curl -s --unix-socket ~/.local/state/relay/agent.sock -H 'content-type: application/json' "$@"; }
+relay http://relay/v1/health
+```
+
+## Savoir ce que l'agent sait faire
+
+`/v1` ne fait que s'enrichir. Avant d'utiliser une nouveauté, cherchez son nom dans `capabilities` de `/v1/health` : un agent plus
+ancien ignore un champ qu'il ne connaît pas, sans le dire.
+
+| Capacité | Ce qu'elle annonce |
+|---|---|
+| `sessions.prompt` | `prompt` à l'ouverture d'une session |
+| `sessions.permission_mode` | `permission_mode` à l'ouverture, puis dans `Session` |
+| `sessions.model` | `model` et `effort`, demandés puis réels |
+| `sessions.agent` | `Session.agent` : l'agent IA qui tient le terminal, même lancé à la main |
+| `sessions.tool_left` | `Session.tool_left` : l'outil est quitté, il ne reste que le shell |
+| `sessions.waiting_kind` | `waiting_kind` et `waiting_since_ms` |
+| `sessions.title` | `title` pour toutes les sessions, retour au titre automatique |
+| `sessions.screen` | `GET /v1/sessions/{id}/screen` |
+| `sessions.input` | `POST /v1/sessions/{id}/input` |
+| `sessions.size` | `min_cols`, `min_rows`, et taille rendue quand un petit écran s'en va |
+| `sessions.files` | fichiers joints de tout type |
+| `chat.visitors` | conversation d'un agent lancé hors de Relay |
+| `chat.assistants` | conversation de Mistral Vibe et de Gemini |
+| `chat.terminal` | `ChatRequest.terminal` : demande à régler dans le terminal |
+| `events.session` | la session modifiée est dans l'événement |
+| `projects.copies.base` | branche de départ d'une copie |
+| `projects.copies.guard` | une copie où un programme tourne n'est pas supprimée |
+| `projects.worktrees` | tous les worktrees d'un projet |
+| `projects.labels` | nom et note d'un worktree, couleur d'un projet |
+| `usage.limits` | limites Claude relevées sans session ouverte |
+| `accounts.rename` | nom d'un compte |
+| `agent.rollback` | versions de l'agent, retour à la précédente |
+
+## Ouvrir une session
+
+```bash
+relay http://relay/v1/sessions -d '{
+  "kind": "claude", "cwd": "~/projets/site", "account_id": "claude",
+  "prompt": "Corrige le formulaire de contact",
+  "permission_mode": "auto", "model": "sonnet", "effort": "medium",
+  "min_cols": 100, "min_rows": 30
+}'
+```
+
+`kind` vaut `claude`, `codex`, `shell`, ou `assistant` avec `"assistant": "vibe"`, `"gemini"`…
+
+La première demande entre dans les demandes à la suite et part dès que l'outil est prêt. Elle n'apparaît ni dans les journaux
+de l'agent ni dans la liste des processus. Tant qu'elle attend, elle est gardée dans `queue.json`, lisible par l'utilisateur seul. Un
+outil dont Relay ne lit pas la conversation la reçoit quand son écran s'est posé. Une session `shell` la refuse
+(`prompt_unavailable`).
+
+| `permission_mode` | Claude Code | Codex | Gemini | Mistral Vibe |
+|---|---|---|---|---|
+| absent | réglage de l'outil | réglage de l'outil | réglage de l'outil | réglage de l'outil |
+| `default` | `--permission-mode default` | `--ask-for-approval on-request --sandbox workspace-write` | `--approval-mode default` | `--approval-policy ask` |
+| `accept_edits` | `acceptEdits` | refusé | `auto_edit` | `accept-edits` |
+| `auto` | `auto` | `--approve-for-me`, sinon comme `default` | `auto_edit`, le plus proche | `smart-approve` |
+| `plan` | `plan` | refusé | `plan` | refusé |
+| `bypass` | `--dangerously-skip-permissions` | `--dangerously-bypass-approvals-and-sandbox` | `yolo` | `auto-approve` |
+
+Avant sa version 3, Vibe reçoit `--agent` au lieu de `--approval-policy`. Le mode, le modèle et l'effort sont gardés à la
+réouverture ; `Session` montre ensuite ce que l'outil utilise vraiment. Vibe reprend une conversation avec son propre modèle.
+
+## Suivre une session
+
+- `agent` dit quel outil tient le terminal : `tool`, `name`, `account_id`, `config_dir`, `conversation_id` et `chat`. `kind` ne change
+  jamais : une session `shell` où tourne Claude Code reste `shell`.
+- `agent.chat` : `available` ; `pending`, rien n'est encore écrit ; `ambiguous`, plusieurs conversations sont possibles et Relay ne
+  devine pas ; `unsupported`, l'outil n'a pas de journal lisible.
+- `working`, `waiting`, `waiting_kind` (`question`, `permission`, `startup`) et `waiting_since_ms`.
+- `tool_left` : ne rien envoyer, le shell exécuterait le texte.
+
+`GET /v1/events` (WebSocket) envoie `{"type":"changed","topic":"sessions","id":"…","session":{…}}`, ou `"gone": true` si elle n'existe
+plus. `resync` demande de tout relire.
+
+## Lire et écrire dans le terminal
+
+```bash
+relay "http://relay/v1/sessions/$ID/screen?colors=true&history=200"
+relay "http://relay/v1/sessions/$ID/input" -d '{"steps": [
+  {"type": "text", "text": "première ligne\nseconde ligne"},
+  {"type": "key", "key": "Enter"}
+]}'
+```
+
+- `position` avance à chaque sortie : le même nombre veut dire que rien n'a bougé.
+- Un texte de plusieurs lignes est collé d'un bloc, jamais exécuté ligne par ligne si le programme accepte les collages.
+- Touches : `Enter`, `Escape`, `Tab`, `Shift-Tab`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Space`,
+  `Backspace`, `Delete`, `Ctrl-` suivi d'une lettre. Une touche inconnue refuse toute la demande avant la première frappe.
+- Deux saisies ne se mélangent pas. 200 étapes et 100 Ko au plus.
+- Pour un message à l'agent, préférez `POST …/chat/messages` : il refuse quand une question attend.
+
+Un téléphone ne rétrécit plus le terminal pour les autres : la taille d'avant revient quand il part. `PUT …/size` fixe en plus
+un minimum.
+
+## Conversation et demandes
+
+`GET /v1/sessions/{id}/chat` marche pour Claude Code, Codex, Mistral Vibe et Gemini, lancés par Relay ou non. Un agent
+lancé hors de Relay n'a pas ses hooks : son état vient de ce qu'il note de lui-même, ses demandes de son journal et de son écran, et les
+réponses passent par le clavier après relecture de l'écran.
+
+`terminal: true` sur une demande veut dire que Relay ne sait pas y répondre : montrez-la avec un accès au terminal.
+`POST …/chat/requests/{demande}` répond alors `terminal_only`.
+
+Les points de retour et le changement de compte restent réservés aux sessions ouvertes par Relay.
+
+## Copies et worktrees
+
+```bash
+relay http://relay/v1/sessions -d '{"kind": "claude", "cwd": "~/projets/site", "copy": {"name": "contact", "fresh": true}}'
+```
+
+- `fresh` : branche neuve, partie de la branche principale du dépôt distant, relue juste avant. `base` choisit une autre
+  branche. Une branche ou un dossier qui existe déjà est refusé : `branch_exists`, `folder_exists`.
+- Sans `fresh` ni `base`, le comportement d'avant est gardé : départ du dernier commit local, branche du même nom reprise.
+- `GET /v1/projects/{id}/worktrees` liste tous les worktrees Git, même créés ailleurs : branche, pull request, dernière activité,
+  sessions ouvertes. `pulls_known: false` : GitHub n'a pas répondu, l'absence de pull request ne prouve rien.
+- `PUT …/worktrees/label?path=` : `{"name", "note"}`. `PUT /v1/projects/{id}/color` : `{"color"}`. `null` efface.
+- Supprimer une copie est refusé si un programme y travaille, même lancé hors de Relay (`copy_has_processes`).
+
+## Comptes et limites
+
+`POST /v1/usage/limits` demande ses limites à chaque compte Claude par `claude -p /usage`, sans ouvrir de session, et répond aussitôt.
+L'événement `usage` annonce les chiffres, lus dans `GET /v1/usage`. Un relevé de moins de cinq minutes n'est pas refait. Entre ce relevé
+et la ligne d'état d'une session, le plus récent gagne. `model_limits` porte les limites propres à un modèle.
+
+`GET /v1/accounts` liste dans `detected` les comptes trouvés dans le home : renvoyer l'un d'eux tel quel à `POST /v1/accounts`
+l'ajoute.
+
+## Fichiers joints
+
+```bash
+curl -s --unix-socket ~/.local/state/relay/agent.sock --data-binary @devis.pdf \
+  -H 'content-type: application/octet-stream' "http://relay/v1/sessions/$ID/files?name=devis.pdf"
+relay "http://relay/v1/sessions/$ID/chat/messages" -d '{"text": "Relis ce devis", "files": ["<id>"]}'
+```
+
+100 Mo par fichier, dix par message, 1 Go par session. Ils sont effacés à la fermeture de la session, au plus tard après sept jours.
+
+## Version de l'agent
+
+L'agent n'est jamais remplacé sans accord. `relay-agent install` refuse si une autre version est en place
+(`agent_version_differs`) ; `--replace` donne l'accord. `GET /v1/agent/versions` donne la version en service et la précédente,
+`POST /v1/agent/rollback` y revient sous la même surveillance qu'une mise à jour. Les apps 0.5 et antérieures gardent leur ancien
+installateur, qui ne demande pas.
+
+## Pas encore prouvé
+
+- Gemini face à un vrai compte : l'ouverture et la demande de connexion sont vérifiées, la conversation ne l'est que sur des
+  journaux enregistrés.
+- Codex : passer par `/resume` à une conversation déjà chargée par une autre session ne se voit qu'au premier message.

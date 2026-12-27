@@ -43,7 +43,7 @@ use crate::events::Events;
 use crate::images;
 use crate::paths::Paths;
 use crate::points;
-use crate::present::{GEMINI, Tool};
+use crate::present::Tool;
 use crate::sessions::{Asked as Awaited, Sessions, Watched};
 use crate::tmux::server::Tmux;
 use crate::util::now_ms;
@@ -70,6 +70,8 @@ const LINGER: Duration = Duration::from_secs(2);
 /// Une attente que ni hook ni journal n'explique est montrée passé ce délai.
 const UNHEARD: Duration = Duration::from_secs(3);
 /// Deux touches trop proches n'en feraient qu'une pour certains outils.
+/// Passé ce délai, une réponse que l'outil n'a pas prise est à redonner : la demande revient.
+const TAKEN: Duration = Duration::from_secs(8);
 const KEY_PAUSE: Duration = Duration::from_millis(40);
 const MAX_STEPS: usize = 200;
 const COMMANDS_KEPT: Duration = Duration::from_secs(300);
@@ -109,6 +111,15 @@ struct Pending {
     answer: oneshot::Sender<Option<Value>>,
 }
 
+/// Réponse partie, que l'outil n'a pas encore notée.
+#[derive(Debug)]
+struct Answered {
+    request: String,
+    /// Début de l'attente à laquelle elle répond.
+    since_ms: i64,
+    at: Instant,
+}
+
 /// État d'une session Claude Code.
 #[derive(Debug, Default)]
 struct Watch {
@@ -135,7 +146,7 @@ struct Watch {
     dialog: Option<(i64, Option<Dialog>)>,
     visitor_shown: Option<Shown>,
     /// Demande réglée depuis l'app, tant que l'outil ne l'a pas noté.
-    answered: Option<String>,
+    answered: Option<Answered>,
     /// Dernière demande réglée par son hook.
     settled: Option<Instant>,
 }
@@ -204,13 +215,7 @@ async fn look_at(server: Option<&Tmux>, session: &str) -> Option<(Screen, Option
     let lines = text.lines().filter(|line| !line.trim().is_empty());
     // Seul le pied compte : la conversation peut citer ces mots.
     let foot = lines.rev().take(3).collect::<Vec<_>>().join("\n").to_lowercase();
-    // Pieds des dialogues et des menus : y taper un message les validerait.
-    const DIALOGS: [&str; 5] =
-        ["esc to cancel", "esc to close", "esc to decline", "esc to exit", "enter to confirm"];
-    let seen = Screen {
-        dialog: DIALOGS.iter().any(|words| foot.contains(words)),
-        working: foot.contains("esc to interrupt"),
-    };
+    let seen = Screen { dialog: dialog::waits(&text), working: foot.contains("esc to interrupt") };
     Some((seen, dialog::read(&text)))
 }
 
@@ -332,6 +337,25 @@ impl Watch {
             return;
         }
         let dialog = looked.cloned().flatten();
+        // Un outil qui ne date pas son attente la garde depuis qu'elle a été vue.
+        let first = || {
+            let shown = self.visitor_shown.as_ref().map(|known| known.request.at_ms);
+            shown.or(self.answered.as_ref().map(|one| one.since_ms)).unwrap_or_else(now_ms)
+        };
+        let since_ms = if since_ms > 0 { since_ms } else { first() };
+        if self.answered.as_ref().is_some_and(|one| one.at.elapsed() > TAKEN) {
+            self.answered = None;
+        }
+        // Une lecture manquée de l'écran ne retire pas une demande déjà complète, et n'en refait pas
+        // une de celle qui vient d'être réglée.
+        let kept = self
+            .visitor_shown
+            .as_ref()
+            .is_some_and(|known| known.request.at_ms == since_ms && !known.request.terminal);
+        let settled = self.answered.as_ref().is_some_and(|one| one.since_ms == since_ms);
+        if dialog.is_none() && (kept || settled) {
+            return;
+        }
         let Some(view) = &self.view else { return };
         let open = view.main.parser.calls().iter().filter(|call| !call.done);
         let open: Vec<(&str, Asked)> =
@@ -340,16 +364,14 @@ impl Watch {
         let call = if waiting == WaitingKind::Question {
             open.iter().rfind(|(_, asked)| asks(asked))
         } else {
-            // Une commande déjà permise peut tourner pendant qu'une autre attend : l'écran tranche.
+            // Une commande déjà permise peut tourner pendant qu'une autre attend, et un sous-agent
+            // demander à la place du sien : l'écran tranche.
             let mut calls = open.iter().filter(|(_, asked)| !asks(asked));
-            let cited = |asked: &Asked| {
-                let clue = asked.clue().zip(dialog.as_ref());
-                clue.is_some_and(|(clue, dialog)| dialog.cites(clue))
-            };
-            let found = calls.clone().find(|(_, asked)| cited(asked));
-            found.or_else(|| calls.next().filter(|_| calls.next().is_none()))
+            match &dialog {
+                Some(dialog) => calls.find(|(_, asked)| asked.cited(dialog)),
+                None => calls.next().filter(|_| calls.next().is_none()),
+            }
         };
-        let since_ms = if since_ms > 0 { since_ms } else { now_ms() };
         let read = dialog.clone().filter(|_| waiting == WaitingKind::Question);
         let shown = if let Some((id, asked)) = call {
             asked.shown((*id).to_owned(), since_ms, &info.cwd, dialog)
@@ -360,21 +382,21 @@ impl Watch {
             return;
         } else {
             // Un sous-agent, un menu : l'écran seul dit de quoi il s'agit.
-            outside::from_screen(format!("screen:{since_ms}"), since_ms, "Claude Code", dialog)
+            let mark = dialog.as_ref().map(Dialog::mark).unwrap_or_default();
+            let id = format!("screen:{since_ms}:{mark}");
+            outside::from_screen(id, since_ms, "Claude Code", dialog)
         };
-        if self.answered.as_ref() == Some(&shown.request.id) {
+        if self.answered.as_ref().is_some_and(|one| one.request == shown.request.id) {
             self.visitor_shown = None;
             return;
         }
         self.answered = None;
-        let known = self
-            .visitor_shown
-            .as_ref()
-            .is_some_and(|known| known.request.id == shown.request.id && !known.request.terminal);
-        // Une lecture manquée de l'écran ne retire pas une demande déjà complète, et l'outil note son
-        // attente avant de la dessiner : le terminal n'est proposé que si rien d'autre ne vient.
-        if !shown.request.terminal || !(known || early) {
+        // L'outil note son attente avant de la dessiner : le terminal n'est proposé que si rien d'autre
+        // ne vient. Une autre demande remplace toujours la précédente.
+        if !shown.request.terminal || !early {
             self.visitor_shown = Some(shown);
+        } else {
+            self.visitor_shown.take_if(|known| known.request.id != shown.request.id);
         }
     }
 
@@ -892,12 +914,7 @@ impl Chats {
                 }
             }
             // Gemini se dit prêt même derrière un menu, qui prendrait le message.
-            let menu = info.tool == Some(Tool::Assistant(GEMINI))
-                && self.0.capture(id).await.is_none_or(|screen| {
-                    dialog::read(&screen)
-                        .is_some_and(|dialog| dialog.choices.iter().any(|one| one.chosen))
-                });
-            if menu {
+            if !self.clear(id, info.tool).await {
                 return Err(pending_request());
             }
             return self.paste(id, &info, &text, &images).await;
@@ -913,6 +930,10 @@ impl Chats {
             if info.visitor {
                 if info.conversation_id.is_none() {
                     return Err(starting());
+                }
+                // Hors de son service, ses demandes ne se voient qu'à l'écran.
+                if !self.clear(id, info.tool).await {
+                    return Err(pending_request());
                 }
                 return self.paste(id, &info, &text, &images).await;
             }
@@ -939,13 +960,24 @@ impl Chats {
         if not_started {
             return Err(starting());
         }
-        if screen(self.0.sessions.tmux(), id).await.is_some_and(|screen| screen.dialog) {
+        if !self.clear(id, info.tool).await {
             return Err(pending_request());
         }
         if !info.visitor {
             self.keep_point(id, &text).await;
         }
         self.paste(id, &info, &text, &images).await
+    }
+
+    /// Rien à l'écran ne prendrait un message pour une réponse.
+    async fn clear(&self, id: &str, tool: Option<Tool>) -> bool {
+        self.0.capture(id).await.is_some_and(|screen| {
+            // Une réponse de Claude Code peut commencer par une liste, avec la même puce qu'un curseur.
+            let menu = tool != Some(Tool::Claude)
+                && dialog::read(&screen)
+                    .is_some_and(|dialog| dialog.choices.iter().any(|one| one.chosen));
+            !menu && !dialog::waits(&screen)
+        })
     }
 
     /// Écrit la première demande d'un outil dont Relay ne lit pas la conversation. Faux tant qu'il
@@ -966,7 +998,7 @@ impl Chats {
         }
         // Une question de démarrage prendrait la demande pour une réponse.
         let shown = self.0.capture(id).await.unwrap_or_default();
-        if dialog::read(&shown).is_some() {
+        if dialog::read(&shown).is_some() || dialog::confirms(&shown) {
             return Ok(false);
         }
         let text = pasteable(text)?;
@@ -1048,6 +1080,17 @@ impl Chats {
             tokio::time::sleep(PASTE_PAUSE).await;
             held().await?;
         }
+        // Sans hook ni service, une autorisation a pu s'afficher entre-temps : Entrée l'accorderait.
+        let alone = info.visitor || matches!(info.tool, Some(Tool::Assistant(_)));
+        if alone && !dialog::waits(text) {
+            let screen = self.0.capture(id).await;
+            if screen.is_none_or(|screen| dialog::waits(&screen)) {
+                return Err(ApiError::conflict(
+                    "message_left",
+                    "a request appeared: the message is still in the terminal, not sent",
+                ));
+            }
+        }
         self.0.press(id, "Enter").await
     }
 
@@ -1091,17 +1134,23 @@ impl Chats {
         Ok(())
     }
 
-    pub async fn reply(&self, id: &str, request: &str, reply: ChatReply) -> ApiResult<()> {
+    /// Rend le message qui accompagnait un refus s'il n'a pas pu partir : une autre demande attend.
+    pub async fn reply(
+        &self,
+        id: &str,
+        request: &str,
+        reply: ChatReply,
+    ) -> ApiResult<Option<String>> {
         let info = self.0.conversation(id)?;
         if self.0.folder(id).is_some_and(|asked| asked.id == request) {
-            return self.0.reply_folder(id, &info, reply).await;
+            return self.0.reply_folder(id, &info, reply).await.map(|()| None);
         }
         if info.tool == Some(Tool::Codex) {
             if info.quit {
                 return Err(closed());
             }
             let follower = self.0.codex(id, &info, |view| view.follower.clone());
-            return follower.ok_or_else(closed)?.0.reply(request, reply).await;
+            return follower.ok_or_else(closed)?.0.reply(request, reply).await.map(|()| None);
         }
         let shown = {
             let watch = self.0.watch(id);
@@ -1117,9 +1166,12 @@ impl Chats {
                 tokio::time::sleep(SETTLED).await;
                 let text = pasteable(&message)?;
                 let _turn = self.0.sending.lock().await;
+                if !self.clear(id, info.tool).await {
+                    return Ok(Some(message));
+                }
                 self.paste(id, &info, &text, &[]).await?;
             }
-            return Ok(());
+            return Ok(None);
         }
         let watch = self.0.watch(id);
         let mut watch = lock(&watch);
@@ -1132,7 +1184,7 @@ impl Chats {
         let sent = watch.pending.remove(index).answer.send(Some(decision));
         watch.settled = Some(Instant::now());
         self.0.publish(id, &mut watch, &info);
-        sent.map_err(|_| closed())
+        sent.map(|()| None).map_err(|_| closed())
     }
 
     pub async fn commands(&self, id: &str) -> ApiResult<Vec<ChatCommand>> {

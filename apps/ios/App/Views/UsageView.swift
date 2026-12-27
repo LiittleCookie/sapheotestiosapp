@@ -15,7 +15,7 @@ struct UsageView: View {
           ForEach([ToolId.claude, .codex], id: \.self) { tool in
             let mine = quotas.filter { $0.tool == tool }
             if !mine.isEmpty {
-              Section { ForEach(mine) { quota in AccountGauge(quota: quota, account: accounts.accounts.first { $0.id == quota.id }, why: mine.count > 1 && quota.advised ? store.advice(for: tool)?.words : nil).rowCard() } } header: { SectionTitle(tool.name) }
+              Section { ForEach(mine) { quota in AccountGauge(quota: quota, account: accounts.accounts.first { $0.id == quota.id }, why: mine.count > 1 && quota.advised ? store.advice(for: tool)?.words() : nil).rowCard() } } header: { SectionTitle(tool.name) }
             }
           }
           let days = Day.read(usage)
@@ -57,7 +57,7 @@ private struct AccountGauge: View {
     VStack(alignment: .leading, spacing: 14) {
       VStack(alignment: .leading, spacing: 2) {
         HStack(alignment: .firstTextBaseline) {
-          Text(account.map { $0.default ? "Principal" : $0.label } ?? quota.name).font(.title3.weight(.semibold))
+          Text(account?.shownName ?? quota.name).font(.title3.weight(.semibold))
           Spacer(minLength: 8)
           if let plan = account?.plan { Text(plan.capitalized).font(.subheadline).foregroundStyle(Ink.soft) }
         }

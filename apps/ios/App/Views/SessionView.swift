@@ -7,7 +7,8 @@ struct SessionView: View {
   @Environment(ServerStore.self) private var store
   @Environment(\.dismiss) private var dismiss
   var id: String
-  @State private var showsTerminal = false
+  /// Ouvert côté terminal pour une demande : le choix retenu ne change pas.
+  @State private var forced = false
   @State private var isRenaming = false
   @State private var isClosing = false
   @State private var isMoving = false
@@ -26,8 +27,8 @@ struct SessionView: View {
     Group {
       if let session = store.session(id) {
         ZStack {
-          if session.state == .interrupted { Interrupted(session: session) } else if session.kind.talks && !showsTerminal {
-            ChatView(session: session, openTerminal: { flip() }, talk: { talk(session) }, rewind: { rewinding = Rewinding(point: $0) }).transition(.move(edge: .leading).combined(with: .opacity))
+          if session.state == .interrupted { Interrupted(session: session) } else if !showsTerminal(session) {
+            ChatView(session: session, openTerminal: { flip(session) }, talk: { talk(session) }, rewind: { rewinding = Rewinding(point: $0) }).transition(.move(edge: .leading).combined(with: .opacity))
           } else {
             TerminalScreen(session: session).transition(.move(edge: .trailing).combined(with: .opacity))
           }
@@ -39,7 +40,8 @@ struct SessionView: View {
         .alert("Renommer la session", isPresented: $isRenaming) {
           TextField("Nom", text: $name)
           Button("Annuler", role: .cancel) {}
-          Button("Renommer") { Task { await model.attempt { _ = try await store.api.rename(id, to: name); await store.read(.sessions) } } }
+          Button("Renommer") { rename(to: name) }
+          if store.can("sessions.title") { Button("Titre automatique") { rename(to: nil) } }
         }
         .confirmationDialog("Terminer cette session ?", isPresented: $isClosing, titleVisibility: .visible) {
           ClosingChoices(session: session) { copy in
@@ -56,6 +58,11 @@ struct SessionView: View {
     .toolbarTitleDisplayMode(.inline)
     .toolbarVisibility(.hidden, for: .tabBar)
     .task { await store.followSites() }
+    .onChange(of: model.terminalWanted, initial: true) {
+      guard model.terminalWanted == id else { return }
+      model.terminalWanted = nil
+      (forced, hands) = (true, nil)
+    }
     .fullScreenCover(item: $visit) { SiteView(visit: $0) }
   }
 
@@ -65,34 +72,60 @@ struct SessionView: View {
     case .working: line?.step?.sentence ?? "Au travail"
     case .asking: "Vous attend"
     case .limited: "Limite du compte atteinte"
-    default: "\(session.place), \(session.toolLabel(store.assistants))"
+    default: "\(session.place), \(session.toolAndAccount(store.assistants, store.accounts))"
     }
   }
 
-  private func flip() { withAnimation(.snappy) { showsTerminal.toggle() } }
+  private func showsTerminal(_ session: Session) -> Bool { forced || store.showsTerminal(session) }
+
+  private func flip(_ session: Session) {
+    let terminal = !showsTerminal(session)
+    withAnimation(.snappy) {
+      forced = false
+      store.choose(id, terminal: terminal)
+    }
+  }
+
+  private func rename(to name: String?) {
+    Task { await model.attempt { _ = try await store.api.rename(id, to: name); await store.read(.sessions) } }
+  }
+
+  /// Le bouton dès qu'un agent tourne : grisé, avec sa raison, quand sa conversation ne se lit pas.
+  @ViewBuilder private func pane(_ session: Session) -> some View {
+    if case .blocked(let access) = store.conversing(session) {
+      Menu {
+        Button {} label: {
+          Text("Conversation")
+          if let why = access.why { Text(why) }
+        }
+        .disabled(true)
+      } label: { Label("Conversation", systemImage: "bubble.left.and.text.bubble.right").foregroundStyle(Ink.soft) }
+    } else {
+      let terminal = showsTerminal(session)
+      Button(terminal ? "Conversation" : "Terminal", systemImage: terminal ? "bubble.left.and.text.bubble.right" : "terminal") { flip(session) }
+        .contentTransition(.symbolEffect(.replace))
+    }
+  }
 
   private func talk(_ session: Session) { hands = HandsFree(session, store: store) }
 
   @ToolbarContentBuilder private func toolbar(_ session: Session) -> some ToolbarContent {
     if let site = store.sites(of: session).first, site.page {
       ToolbarItem(placement: .topBarTrailing) {
-        Button("Voir l’app", systemImage: "macwindow") { visit = SiteVisit(site, session: session.kind.talks ? session : nil, store: store) }
+        Button("Voir l’app", systemImage: "macwindow") { visit = SiteVisit(site, session: store.conversing(session) == .open ? session : nil, store: store) }
       }
     }
-    if session.kind.talks, session.state != .interrupted {
-      ToolbarItem(placement: .topBarTrailing) {
-        Button(showsTerminal ? "Conversation" : "Terminal", systemImage: showsTerminal ? "bubble.left.and.text.bubble.right" : "terminal") { flip() }
-          .contentTransition(.symbolEffect(.replace))
-      }
+    if store.conversing(session) != .never, session.state != .interrupted {
+      ToolbarItem(placement: .topBarTrailing) { pane(session) }
     }
     ToolbarItem(placement: .topBarTrailing) {
       Menu {
         // Pendant que l'agent travaille, le bouton du champ sert à l'arrêter : les mains libres restent ici.
-        if session.kind.talks, session.state != .interrupted { Button("Mains libres", systemImage: "waveform") { talk(session) } }
+        if store.conversing(session) == .open, session.state != .interrupted { Button("Mains libres", systemImage: "waveform") { talk(session) } }
         if session.kind.talks { Button("Changer de compte", systemImage: "person.crop.circle") { isMoving = true } }
         if store.can("projects.commit"), let project = store.project(of: session), project.git != nil {
           Button("Relire et enregistrer", systemImage: "checklist") {
-            model.paths[model.tab, default: []].append(.review(project: project.id, folder: session.projectPath == nil ? nil : session.cwd, session: session.kind.talks ? id : nil))
+            model.paths[model.tab, default: []].append(.review(project: project.id, folder: session.projectPath == nil ? nil : session.cwd, session: store.conversing(session) == .open ? id : nil))
           }
         }
         if session.kind == .claude || session.kind == .codex, store.can("sessions.points") {
@@ -116,7 +149,7 @@ private struct Interrupted: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      if session.kind.talks { ChatThread(conversation: store.conversation(session.id), session: session, tail: AnyView(EmptyView())) } else { Spacer() }
+      if store.conversing(session) == .open { ChatThread(conversation: store.conversation(session.id), session: session, tail: AnyView(EmptyView())) } else { Spacer() }
       VStack(alignment: .leading, spacing: 12) {
         Text("Session interrompue").font(.headline)
         Text("Le serveur a redémarré, ou l’outil s’est arrêté. Rouvrez-la pour reprendre où elle en était.").font(.subheadline).foregroundStyle(Ink.soft)
@@ -133,7 +166,7 @@ private struct Interrupted: View {
     }
     .task {
       let conversation = store.conversation(session.id)
-      if session.kind.talks { await conversation.watch() }
+      if store.conversing(session) == .open { await conversation.watch() }
     }
   }
 }
@@ -149,19 +182,20 @@ struct AccountSheet: View {
   var body: some View {
     let tool: ToolId = session.kind == .codex ? .codex : .claude
     let current = store.account(of: session)
-    let ranked = Advisor.rank(store.candidates(tool).filter { $0.account.id != current?.id }, nowMs: Format.ms(.now))
+    let ranked = store.ranked(tool).filter { $0.accountId != current?.id }
+    let advised = ranked.first
     NavigationStack {
       List {
         if let current {
-          Section { AccountRow(account: current, windows: windows(current), note: "Compte de cette session").rowCard() }
+          Section { AccountRow(account: current, windows: store.windows(of: current), note: "Compte de cette session").rowCard() }
         }
         Section {
-          if ranked.isEmpty { Text("Aucun autre compte \(tool.name) n’est connecté sur ce serveur. Ajoutez-en un depuis l’app Mac.").foregroundStyle(Ink.soft).rowCard() }
+          if ranked.isEmpty { Text("Aucun autre compte \(tool.name) n’est connecté sur ce serveur. Ajoutez-en un dans les réglages, à la ligne Comptes.").foregroundStyle(Ink.soft).rowCard() }
           ForEach(ranked, id: \.accountId) { advice in
             if let account = store.accounts?.accounts.first(where: { $0.id == advice.accountId }) {
               Button { move(to: account) } label: {
                 HStack {
-                  AccountRow(account: account, windows: windows(account), note: advice.words)
+                  AccountRow(account: account, windows: store.windows(of: account), note: advice == advised && advice.informed ? "Conseillé. \(advice.words())" : advice.words())
                   if moving == account.id { ProgressView() }
                 }
               }
@@ -176,10 +210,7 @@ struct AccountSheet: View {
     }
     .presentationDetents([.medium, .large])
     .task { await store.read(.accounts); await store.read(.usage) }
-  }
-
-  private func windows(_ account: Account) -> [Quota.Window] {
-    Advisor.reading(store.usage?.accounts.first { $0.accountId == account.id }, nowMs: Format.ms(.now)).map { .init(minutes: $0.minutes, used: $0.used, resetsAtMs: $0.resetsAtMs) }
+    .task(id: store.can("usage.limits")) { await store.askLimits() }
   }
 
   private func move(to account: Account) {
@@ -196,46 +227,37 @@ struct AccountSheet: View {
   }
 }
 
+/// Un compte : ce qu'il reste sur 5 heures et sur 7 jours, et quand chaque fenêtre se renouvelle.
 struct AccountRow: View {
   var account: Account
-  var windows: [Quota.Window]
+  var windows: [Advisor.Window]
   var note: String
 
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
-      Text(account.default ? "Principal" : account.label).font(.body.weight(.semibold))
+      Text(account.shownName).font(.body.weight(.semibold))
       Text(note).font(.subheadline).foregroundStyle(Ink.soft)
-      if !windows.isEmpty {
-        HStack(spacing: 14) {
-          ForEach(windows, id: \.minutes) { window in
-            HStack(spacing: 6) {
-              Text(window.short).foregroundStyle(Ink.soft)
-              Capsule().fill(Ink.sunken).overlay(alignment: .leading) { GeometryReader { box in Capsule().fill(window.rest < 10 ? Ink.danger : Ink.water).frame(width: box.size.width * window.rest / 100) } }
-                .frame(width: 54, height: 6)
-              Text(Format.percent(window.rest)).monospacedDigit()
-            }
-            .font(.caption)
-          }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(windows.map { "reste \(Format.percent($0.rest)) sur \($0.name)" }.joined(separator: ", "))
+      ForEach([Advisor.fiveHours, Advisor.sevenDays], id: \.self) { minutes in
+        line(minutes == Advisor.fiveHours ? "5 h" : "7 j", windows.first { $0.minutes == minutes })
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .contentShape(.rect)
+    .accessibilityElement(children: .combine)
   }
-}
 
-extension Advisor.Advice {
-  /// Pourquoi ce compte, en une phrase.
-  var words: String {
-    let span = { (minutes: Int) in minutes == Advisor.fiveHours ? "sur 5 heures" : "sur 7 jours" }
-    return switch reason {
-    case .blocked(let until): until.map { "À sa limite, de retour \(Format.when(ms: $0))" } ?? "À sa limite"
-    case .expiring(let minutes, let at, let rest): "\(Format.percent(rest)) \(span(minutes)) seraient perdus \(Format.when(ms: at))"
-    case .unknown: only ? "Les autres comptes sont à leur limite" : "Limites encore inconnues"
-    case .room(let rest): only ? "Les autres comptes sont à leur limite" : "Le plus de marge, reste \(Format.percent(rest))"
-    case .least(let rest): only ? "Les autres comptes sont à leur limite" : "Presque plein, reste \(Format.percent(rest))"
+  private func line(_ name: String, _ window: Advisor.Window?) -> some View {
+    VStack(alignment: .leading, spacing: 1) {
+      HStack(spacing: 6) {
+        Text(name).foregroundStyle(Ink.soft)
+        if let window {
+          Capsule().fill(Ink.sunken).overlay(alignment: .leading) { GeometryReader { box in Capsule().fill(window.rest < 10 ? Ink.danger : Ink.water).frame(width: box.size.width * window.rest / 100) } }
+            .frame(width: 54, height: 6)
+        }
+        Text(window.map { "reste \(Format.percent($0.rest))" } ?? "reste inconnu").monospacedDigit()
+      }
+      if let window { Text(Format.opening(Advisor.renewal(resetsAtMs: window.resetsAtMs, renewed: window.renewed))).foregroundStyle(Ink.soft) }
     }
+    .font(.caption)
   }
 }

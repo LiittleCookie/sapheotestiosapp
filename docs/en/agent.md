@@ -26,7 +26,8 @@ scripts/build-agent.sh     # dist/agent/{x86_64,aarch64}
 | `relay-agent openapi` | description of the API |
 
 The token is printed once: only its hash is stored. Running `install` again is safe, terminals stay open
-and one more device is authorized.
+and one more device is authorized. If another version is in place, `install` refuses and touches nothing:
+`--replace` gives consent.
 
 ## Files
 
@@ -34,8 +35,8 @@ and one more device is authorized.
 |---|---|
 | `~/.local/bin/relay-agent` | link to the active version |
 | `~/.local/share/relay/` | installed versions, embedded tmux |
-| `~/.local/state/relay/` | sessions, lined up requests (`queue.json`), scheduled tasks (`routines.json`), saved requests (`prompts.json`), handed over issues (`issues.json`), restore states (`points/`), usage readings, sockets |
-| `~/.config/relay/` | `config.json`, certificate, token hashes, dictation service and its key (`voice.json`) |
+| `~/.local/state/relay/` | sessions, lined up requests (`queue.json`), scheduled tasks (`routines.json`), saved requests (`prompts.json`), handed over issues (`issues.json`), attached files (`files/`), versions (`versions.json`), restore states (`points/`), usage readings, sockets |
+| `~/.config/relay/` | `config.json`, names, notes and colors of projects and worktrees (`projects.json`), certificate, token hashes, dictation service and its key (`voice.json`) |
 | `~/.config/systemd/user/relay-{agent,tmux}.service` | the two services |
 
 Settings in `config.json`, all optional: `port` (7410), `tailscale` (`true`), `roots` (project folders,
@@ -54,6 +55,8 @@ Contract: [`api/openapi.json`](../../api/openapi.json). The terminal stream is d
 ```bash
 curl --unix-socket ~/.local/state/relay/agent.sock http://relay/v1/health
 ```
+
+Everything another program can do this way, capability by capability: [drive the agent](driving.md).
 
 ## Apps in development
 

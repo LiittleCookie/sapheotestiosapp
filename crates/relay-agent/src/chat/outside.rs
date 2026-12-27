@@ -19,11 +19,11 @@ use relay_protocol::system::Topic;
 use super::dialog::{self, Dialog};
 use super::reader::{Asking, Gemini, Open, Reader, Vibe};
 use super::thread::Thread;
-use super::{FORGOTTEN, Inner, UNHEARD, closed, lock, shown};
+use super::{Answered, FORGOTTEN, Inner, UNHEARD, closed, lock, shown};
 use crate::error::{ApiError, ApiResult};
 use crate::present::{self, GEMINI, Tool, VIBE};
 use crate::sessions::{Asked, Watched};
-use crate::util::{now_ms, sha256_hex};
+use crate::util::now_ms;
 
 /// Le temps que l'outil redessine après une touche.
 const REDRAW: Duration = Duration::from_millis(150);
@@ -120,7 +120,9 @@ fn bare(name: &str, heading: &[String]) -> ChatTool {
 /// Demande lue seulement à l'écran. `terminal` : l'app la montre sans pouvoir y répondre.
 pub(super) fn from_screen(id: String, at_ms: i64, tool: &str, dialog: Option<Dialog>) -> Shown {
     let heading = dialog.as_ref().map(|one| one.heading.as_slice()).unwrap_or_default();
-    let choices = dialog.as_ref().map(Dialog::approvals).unwrap_or_default();
+    // Une demande dont le début est sorti de l'écran ne s'accorde pas d'ici.
+    let seen = dialog.as_ref().filter(|one| one.whole);
+    let choices = seen.map(Dialog::approvals).unwrap_or_default();
     let terminal = choices.is_empty();
     let tool = Box::new(bare(tool, heading));
     let content = RequestContent::Approval { tool, reason: None, choices };
@@ -131,8 +133,7 @@ pub(super) fn from_screen(id: String, at_ms: i64, tool: &str, dialog: Option<Dia
 /// Question lue à l'écran. Son identifiant suit ce qui est affiché : la suivante en a un autre.
 pub(super) fn question(at_ms: i64, dialog: Dialog) -> Option<Shown> {
     let question = dialog.question()?;
-    let mark = sha256_hex(format!("{question:?}").as_bytes());
-    let id = format!("screen:{at_ms}:{}", mark.get(..8)?);
+    let id = format!("screen:{at_ms}:{}", dialog.mark());
     let content = RequestContent::Questions { questions: vec![question] };
     let request = ChatRequest { id, at_ms, agent_id: None, content, terminal: false };
     Some(Shown { request, dialog: Some(dialog), partial: true })
@@ -153,11 +154,23 @@ pub(super) fn from_journal(tool: Tool, open: &Open, dialog: Option<Dialog>) -> S
             (RequestContent::Questions { questions: questions.clone() }, !known)
         }
         Asking::Approval { tool, reason } => {
-            let choices = dialog.as_ref().map(Dialog::approvals).unwrap_or_default();
+            let mut tool = tool.clone();
+            let mut seen = dialog.as_ref();
+            if let Some(dialog) = &dialog {
+                // Le journal et l'écran parlent-ils de la même chose ? Sinon, l'écran a raison : c'est à
+                // lui qu'on répond.
+                let subject = tool.subject.as_deref().map(|text| {
+                    let one = !text.contains(char::is_whitespace);
+                    text.rsplit('/').next().filter(|name| one && !name.is_empty()).unwrap_or(text)
+                });
+                if !subject.is_some_and(|subject| dialog.cites(subject)) {
+                    *tool = bare(&tool.name, &dialog.heading);
+                    seen = seen.filter(|one| one.whole);
+                }
+            }
+            let choices = seen.map(Dialog::approvals).unwrap_or_default();
             let terminal = choices.is_empty();
-            let content =
-                RequestContent::Approval { tool: tool.clone(), reason: reason.clone(), choices };
-            (content, terminal)
+            (RequestContent::Approval { tool, reason: reason.clone(), choices }, terminal)
         }
     };
     let (id, at_ms) = (open.id.clone(), open.at_ms);
@@ -375,6 +388,11 @@ impl Inner {
         self.capture(session).await.and_then(|screen| dialog::read(&screen))
     }
 
+    /// L'outil tient-il encore le terminal ? Sinon, le shell exécuterait ce qui suit.
+    async fn held(&self, session: &str) -> ApiResult<()> {
+        if self.sessions.holds_terminal(session).await { Ok(()) } else { Err(closed()) }
+    }
+
     /// Attend que l'écran montre un dialogue qui convient.
     async fn until(&self, session: &str, fits: impl Fn(&Dialog) -> bool) -> ApiResult<Dialog> {
         for _ in 0..TRIES {
@@ -401,10 +419,8 @@ impl Inner {
             ));
         }
         let _turn = self.sending.lock().await;
-        if !self.sessions.holds_terminal(session).await {
-            return Err(closed());
-        }
         let expected = shown.dialog.as_ref().ok_or_else(closed)?;
+        self.held(session).await?;
         match (&shown.request.content, reply) {
             (
                 RequestContent::Approval { choices, .. } | RequestContent::Plan { choices, .. },
@@ -487,8 +503,11 @@ impl Inner {
                     let free = dialog.free().ok_or_else(moved)?;
                     self.press(session, &free.number.to_string()).await?;
                     tokio::time::sleep(TURN).await;
+                    // Parti entre deux touches, l'outil laisserait le shell exécuter la réponse.
+                    self.held(session).await?;
                     self.type_text(session, &super::pasteable(given[0])?, true).await?;
                     tokio::time::sleep(REDRAW).await;
+                    self.held(session).await?;
                     self.press(session, "Enter").await?;
                 }
             }
@@ -531,12 +550,14 @@ impl Inner {
     pub(super) fn replied(&self, session: &str, request: &str) {
         let watch = self.watch(session);
         let mut watch = lock(&watch);
+        let since_ms = watch.visitor_shown.as_ref().map_or(0, |shown| shown.request.at_ms);
         if let Some(view) = &mut watch.outside {
             view.replied = Some(request.to_owned());
             view.shown = None;
             view.publish();
         }
-        watch.answered = Some(request.to_owned());
+        let request = request.to_owned();
+        watch.answered = Some(Answered { request, since_ms, at: Instant::now() });
         watch.visitor_shown = None;
         drop(watch);
         self.events.changed(Topic::Chat, Some(session.to_owned()));
