@@ -33,9 +33,10 @@ test("claude tapé dans un terminal se lit aussi en conversation, et le choix es
   await byHand(page);
   // Le terminal reste l'affichage tant qu'on n'a rien choisi.
   await expect(terminal(page)).toBeChecked();
+  // Son titre de conversation peut déjà le nommer : l'outil reste lu avec lui.
   await expect(
     nav(page)
-      .getByRole("button", { name: /^Claude Code/ })
+      .getByRole("button", { name: /Claude Code/ })
       .first(),
   ).toBeVisible();
   await shoot(page, "visiteur-terminal");
@@ -96,14 +97,17 @@ test("un fichier se joint au message et s'y lit par son nom", async ({ page, sta
   const tray = page.getByRole("list", { name: "Pièces jointes" });
   await expect(tray).toContainText("devis atelier.pdf");
   await expect(tray).toContainText("3 Ko");
-  // La goutte d'ouverture finie, sinon la capture ne montre qu'elle.
-  await expect(page.getByText(/s’ouvre dans facturation$/)).toBeHidden();
+  // La goutte d'ouverture reste dans la page, transparente : on attend qu'elle se soit effacée,
+  // sinon la capture ne montre qu'elle.
+  const drop = page.locator("[data-done]", { hasText: /s’ouvre dans facturation$/ });
+  await expect(drop).toHaveCSS("opacity", "0");
   await shoot(page, "fichier-joint");
   await field(page).fill("Relis ce devis");
   await field(page).press("Enter");
-  await expect(tray).toHaveCount(0);
   const sent = thread(page).getByRole("list", { name: "Pièces jointes" });
   await expect(sent).toHaveText("devis atelier.pdf", { timeout: 20_000 });
+  // Le fil nomme sa liste comme le plateau : il ne reste que la sienne.
+  await expect(tray).toHaveCount(1);
   await expect(thread(page)).not.toContainText("/files/");
   await shoot(page, "fichier-envoye");
 });
@@ -113,7 +117,8 @@ test("un compte se renomme, celui d'origine compris, et un dossier trouvé s'ajo
   stage,
 }) => {
   mkdirSync(join(stage.vps.home, ".claude-travail"), { recursive: true });
-  writeFileSync(join(stage.vps.home, ".claude-travail/settings.json"), "{}");
+  // L'agent reconnaît un dossier de compte à ce que la CLI y écrit elle-même.
+  writeFileSync(join(stage.vps.home, ".claude-travail/.claude.json"), "{}");
   await setup(page, stage, "done");
   await nav(page).getByRole("button", { name: "Réglages" }).click();
   await page.getByRole("button", { name: "Actions du compte Claude Code" }).click();
