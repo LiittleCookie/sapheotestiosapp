@@ -192,6 +192,37 @@ describe("demandes", () => {
   };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 480));
 
+  test("ne propose aucune réponse à une demande que seul le terminal règle", () => {
+    const go = vi.fn();
+    render(
+      <QueryClientProvider client={client}>
+        <Request
+          request={{
+            id: "r",
+            at_ms: 0,
+            agent_id: null,
+            terminal: true,
+            content: {
+              type: "approval",
+              tool: { action: "other", subject: "rm -r essai", files: [] },
+              choices: [{ id: "1", label: "Yes", effect: "once" }],
+            },
+          }}
+          tool="Claude Code"
+          position={undefined}
+          agents={[]}
+          onReply={() => Promise.resolve()}
+          onTerminal={go}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("rm -r essai")).toBeTruthy();
+    const buttons = screen.getAllByRole("button", { name: /^(?!Copier)/ });
+    expect(buttons.map((button) => button.textContent)).toEqual(["Répondre dans le terminal"]);
+    buttons[0]!.click();
+    expect(go).toHaveBeenCalled();
+  });
+
   test("montre en entier ce qui sera accordé, même pour un outil que Relay ne classe pas", () => {
     show({
       type: "approval",
