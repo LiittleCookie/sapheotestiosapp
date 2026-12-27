@@ -1624,7 +1624,10 @@ async fn the_previous_version_can_be_brought_back_and_left_again() {
     // Un binaire abîmé n'est pas une version à laquelle revenir.
     let kept = home.paths.versions().join(&first);
     std::fs::create_dir_all(&kept).unwrap();
-    std::fs::write(kept.join("relay-agent"), "#!/bin/sh\necho abime\n").unwrap();
+    // Il répond encore à l'essai à blanc : seule son empreinte dit qu'il a changé.
+    std::fs::write(kept.join("relay-agent"), broken).unwrap();
+    let executable = std::fs::Permissions::from_mode(0o700);
+    std::fs::set_permissions(kept.join("relay-agent"), executable).unwrap();
     known["previous"] = json!(&first);
     std::fs::write(&record, known.to_string()).unwrap();
     assert_eq!(client.get("/v1/agent/versions").await["previous"], Value::Null);
