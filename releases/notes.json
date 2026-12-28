@@ -1,5 +1,45 @@
 [
   {
+    "version": "0.8.0",
+    "date": "2026-12-28",
+    "title": "Des notifications sans rien régler",
+    "items": [
+      {
+        "kind": "new",
+        "on": ["iphone"],
+        "title": "Prévenu même app fermée",
+        "body": "Autorisez les notifications, c’est tout. Votre serveur chiffre chaque message, et le relais de Merja le passe à Apple sans pouvoir le lire.",
+        "open": "settings"
+      },
+      {
+        "kind": "new",
+        "on": ["iphone"],
+        "title": "Votre accord avant de dicter",
+        "body": "Votre voix ne part vers un service qu’après votre accord. Sans lui, l’iPhone transcrit seul.",
+        "open": "settings"
+      },
+      {
+        "kind": "better",
+        "on": ["iphone"],
+        "title": "Aide et confidentialité à portée",
+        "body": "Les réglages mènent à l’aide, à la politique de confidentialité et aux conditions d’utilisation.",
+        "open": "settings"
+      },
+      {
+        "kind": "fixed",
+        "on": ["iphone"],
+        "title": "Vos sons restent choisis",
+        "body": "L’écran des sons montre bien votre choix quand vous y revenez."
+      },
+      {
+        "kind": "fixed",
+        "on": ["mac", "iphone"],
+        "title": "Fichiers joints effacés à temps",
+        "body": "Le serveur les efface au bout de sept jours, même si vous n’en joignez plus."
+      }
+    ]
+  },
+  {
     "version": "0.7.0",
     "date": "2026-12-27",
     "title": "Votre serveur dans la poche, et des sons discrets",
