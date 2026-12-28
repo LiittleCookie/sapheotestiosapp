@@ -39,6 +39,9 @@ struct Composer: View {
     .animation(.snappy(duration: 0.25), value: isEmpty)
     .animation(.snappy(duration: 0.25), value: pictures.map(\.id))
     .animation(.snappy(duration: 0.25), value: conversation.files.map(\.id))
+    #if DEBUG && targetEnvironment(simulator)
+    .task { await conversation.joinForTrial() }
+    #endif
     .animation(.snappy(duration: 0.25), value: isBusy)
     .animation(.snappy(duration: 0.25), value: conversation.queue)
     .animation(.snappy(duration: 0.25), value: conversation.waits)

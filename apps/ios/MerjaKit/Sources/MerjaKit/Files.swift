@@ -31,7 +31,7 @@ public enum Attached {
   }
 
   /// Ce que l'agent écrit après le chemin d'un PDF dont il a extrait le texte.
-  private static let original = " (original, seulement si le texte ne suffit pas)"
+  static let original = " (original, seulement si le texte ne suffit pas)"
 
   /// Sépare d'un message les chemins que l'agent a ajoutés à la fin : `…/files/<session>/<32 hexa>/<nom>`.
   public static func sent(_ text: String) -> (text: String, files: [Sent]) {

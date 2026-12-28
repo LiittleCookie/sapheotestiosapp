@@ -75,3 +75,16 @@ nonisolated enum Stall {
   }
 }
 #endif
+
+#if DEBUG && targetEnvironment(simulator)
+extension Conversation {
+  /// Le sélecteur de fichiers est une autre app : les essais posent ici ce qu'il rendrait.
+  func joinForTrial() async {
+    let environment = ProcessInfo.processInfo.environment
+    guard environment["MERJA_TRY"] != nil, files.isEmpty, let names = environment["MERJA_JOIN"] else { return }
+    let urls = names.split(separator: ",").map { URL.temporaryDirectory.appending(path: String($0)) }
+    for url in urls { try? Data("%PDF-1.4".utf8).write(to: url) }
+    await join(urls)
+  }
+}
+#endif

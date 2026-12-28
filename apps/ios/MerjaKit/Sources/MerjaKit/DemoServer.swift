@@ -271,11 +271,21 @@ public actor DemoServer: Wire {
 
   // MARK: Réactions
 
+  /// L'agent lit le PDF ; ici, le nom suffit à montrer les deux cas.
+  private static func reading(_ name: String) -> FileText? {
+    guard name.lowercased().hasSuffix(".pdf") else { return nil }
+    return name.lowercased().contains("scan") ? .missing : .extracted
+  }
+
   func said(_ id: String, _ message: SendMessage) {
     count += 1
     since[id] = now
     // Comme l'agent : les chemins des fichiers suivent le texte.
-    let paths = message.files.map { "/home/demo/.local/state/merja/files/\(id)/\($0)/\(dropped[$0] ?? "fichier")" }
+    let paths = message.files.flatMap { file in
+      let name = dropped[file] ?? "fichier"
+      let path = "/home/demo/.local/state/merja/files/\(id)/\(file)/\(name)"
+      return Self.reading(name) == .extracted ? [path + ".md", path + Attached.original] : [path]
+    }
     let text = ([message.text].filter { !$0.isEmpty } + paths).joined(separator: "\n")
     change(id) { chat in
       chat.busy = true
@@ -566,7 +576,7 @@ public actor DemoServer: Wire {
       let file = String(repeating: "0", count: 32 - String(count).count) + String(count)
       let name = request.query["name"] ?? "fichier"
       dropped[file] = name
-      return try answer(SavedFile(id: file, name: name, size: request.body?.count ?? 0))
+      return try answer(SavedFile(id: file, name: name, size: request.body?.count ?? 0, text: Self.reading(name)))
     case ("POST", "chat", 2):
       if rest[1] == "messages" {
         let message = try body(SendMessage.self)

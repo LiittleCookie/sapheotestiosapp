@@ -320,10 +320,10 @@ private actor TerminalQuestion: Wire {
   @Test func aSentFileShowsUpByItsName() async throws {
     let session = try #require(await api.sessions().first { $0.name == "Totaux de facture" })
     let saved = try await api.add(file: Data("abc".utf8), named: "devis.pdf", to: session.id)
-    #expect(saved.id.count == 32)
+    #expect(saved.id.count == 32 && saved.text == .extracted)
     try await api.say(session.id, "Lis", files: [saved.id])
     let said = try await api.chat(session.id).items.compactMap { if case .user(let said) = $0.content { said.text } else { nil } }
-    #expect(said.contains { Attached.sent($0) == (text: "Lis", files: [.init(name: "devis.pdf")]) })
+    #expect(said.contains { Attached.sent($0) == (text: "Lis", files: [.init(name: "devis.pdf", extracted: true)]) })
   }
 }
 
