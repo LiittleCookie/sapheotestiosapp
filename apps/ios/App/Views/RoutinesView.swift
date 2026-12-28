@@ -296,6 +296,7 @@ struct RoutineForm: View {
       }
       .environment(\.locale, Locale(identifier: "fr_FR"))
       .page()
+      .scrollDismissesKeyboard(.immediately)
       .navigationTitle(routine == nil ? "Nouvelle tâche" : "La tâche").toolbarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Fermer", systemImage: "xmark") { dismiss() } }

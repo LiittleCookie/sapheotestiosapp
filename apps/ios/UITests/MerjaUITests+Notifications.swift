@@ -89,6 +89,8 @@ extension MerjaUITests {
     app.navigationBars.buttons["Fermer"].tap()
 
     let cell = app.cells.containing(NSPredicate(format: "label CONTAINS 'Page d’accueil'")).firstMatch
+    // Une saisie lente laisse à la démonstration le temps d'avancer : la session descend dans la liste.
+    reveal(cell)
     expect(cell, "la session")
     cell.tap()
     dictate()

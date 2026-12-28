@@ -82,6 +82,8 @@ struct NewSessionView: View {
         }
       }
       .page()
+      // Clavier ouvert, un menu ramène l’écran au champ de la demande : ce qu’il vient d’ajouter plus bas ne se verrait pas.
+      .scrollDismissesKeyboard(.immediately)
       .navigationTitle("Nouvelle session").toolbarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Fermer", systemImage: "xmark") { dismiss() } }

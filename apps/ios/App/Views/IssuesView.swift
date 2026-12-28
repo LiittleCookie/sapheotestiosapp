@@ -185,6 +185,7 @@ private struct StartIssueSheet: View {
         if let failure { Section { FailureView(failure: failure) }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
       }
       .page()
+      .scrollDismissesKeyboard(.immediately)
       .navigationTitle("Confier ce ticket").toolbarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Fermer", systemImage: "xmark") { dismiss() } }
