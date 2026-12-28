@@ -16,6 +16,34 @@ n'en montre pas l'option.
 | Niveau conseillé d'après la demande | oui | oui | indisponible | oui | indisponible |
 | Changer la réflexion en cours de session | natif, pour la session | natif, au message suivant | indisponible | natif, change aussi votre réglage | indisponible |
 | Garder la réflexion en rouvrant | oui | oui | indisponible | non, Vibe reprend votre réglage | indisponible |
+| Attendre sans boucle (contrôles d'une PR, port, autre session) | natif | natif | par commande, à prouver | par commande | indisponible |
+| Être prévenu de la fin d'une commande longue | natif, sans Merja | par commande, à prouver | par commande, à prouver | par commande | indisponible |
+| Sortie courte des tests et des builds | natif, sans Merja | par commande | par commande, à prouver | par commande | indisponible |
+
+## Attendre sans boucle
+
+Un agent qui attend relit toute sa conversation à chaque vérification. Avec Merja, il dit ce qu'il attend et rend la main ; Merja
+surveille depuis votre serveur, puis lui écrit « Reprends où tu en étais. »
+
+- **Ce qui peut être attendu** : la fin des contrôles d'une pull request, un port qui répond, une autre session qui rend la main, la fin
+  d'une commande longue. Une heure par défaut, douze au plus.
+- **Vous voyez l'attente** au-dessus de la saisie, avec son heure limite, et **Ne plus attendre** l'arrête. La session affiche
+  « Reprendra seul ». Une attente survit à un redémarrage de l'agent.
+- Claude Code et Codex ont pour cela un outil MCP, `notify_when`. Gemini CLI et Mistral Vibe ont la commande `merja`, dont une courte
+  note leur parle au premier message ; elle n'apparaît pas dans le fil.
+- Les contrôles d'une pull request demandent `gh`, connecté à GitHub. Merja attend la fin des workflows entiers, pas seulement celle des
+  étapes déjà affichées.
+
+**`via-merja commande`** lance des tests ou un build, garde le journal complet dans un fichier et ne rend que le code de sortie, les
+erreurs, la fin et le chemin du journal. Le code de sortie d'origine est conservé. La commande passe par le terminal de l'outil, donc
+par ses autorisations. Merja ne propose jamais de l'autoriser pour toujours : cela ouvrirait toutes les commandes. Dans le terminal, cette
+option vient de l'outil : ne la prenez pas pour `via-merja`. `merja`, lui, ne lance rien.
+
+Gemini CLI et Mistral Vibe n'entendent parler de `via-merja` que dans une session qui lance ses commandes sans demander. Claude Code
+abrège déjà ses sorties : Merja ne lui en parle pas.
+
+Essayé avec les vrais Claude Code, Codex et Mistral Vibe : chacun attend un port sans boucle et reprend seul. Sur des tests bavards,
+trois essais par cas, la conversation de Vibe tombe de 21 000 à 7 000 jetons en moyenne. À prouver : Gemini CLI.
 
 ## La réflexion de l'IA
 

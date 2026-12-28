@@ -121,7 +121,7 @@ fn the_tools_stay_small_and_run_nothing() {
     let names: Vec<&str> = tools.iter().map(|tool| tool["name"].as_str().unwrap()).collect();
     assert_eq!(names, ["notify_when", "cancel_notice"]);
     let tools_size = serde_json::to_string(&tools).unwrap().chars().count();
-    let codex = Path::new("/home/utilisateur-au-nom-long/.local/state/merja/bin/merja");
+    let codex = Path::new("/home/utilisateur-au-nom-long/.local/state/merja/bin/via-merja");
     for command in [None, Some(codex)] {
         let size = tools_size + guide(command).chars().count();
         println!("outils {tools_size}, total {size}");
@@ -130,9 +130,12 @@ fn the_tools_stay_small_and_run_nothing() {
     let taken: Vec<&String> =
         tools[0]["inputSchema"]["properties"].as_object().unwrap().keys().collect();
     assert_eq!(taken, ["event", "target", "minutes"]);
-    assert!(!guide(None).contains("run --"), "Claude sait déjà attendre une commande");
+    assert!(!guide(None).contains("via-merja"), "Claude sait déjà attendre une commande");
     // La note de Gemini et Vibe : 60 tokens au plus.
-    assert!(crate::chat::NOTE.chars().count() <= 240);
+    for note in [crate::chat::NOTE, crate::chat::FREE_NOTE] {
+        assert!(note.chars().count() <= 240, "{}", note.chars().count());
+        assert_eq!(crate::chat::unnoted(&format!("Ajoute un essai\n{note}")), "Ajoute un essai");
+    }
 }
 
 #[test]

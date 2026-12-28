@@ -181,20 +181,20 @@ merja -X DELETE http://merja/v1/sessions/$ID/waits/$WAIT
 
 | `event` | `target` | Done when |
 |---|---|---|
-| `checks` | number of a PR of the folder's repository | no check is pending and there is at least one; or the PR is merged or closed |
+| `checks` | number of a PR of the folder's repository | whole workflows have ended and there is at least one check; or the PR is merged or closed |
 | `port` | port | `127.0.0.1` accepts a connection |
 | `session` | name or identifier of another session | it ended its turn, was closed or is interrupted |
 | `command` | identifier of a `via-merja` launch | the command has ended |
 
 `minutes`: 60 by default, 720 at most. `note`: 100 characters repeated in the notice. The answer holds `wait`, or `result` when it
-was already done: nothing is recorded then. 10 waits per session (`waits_full`). Without a usable `gh`, `checks` is refused right
+was already done: nothing is recorded then. For an open PR, the answer is never immediate. 10 waits per session (`waits_full`). Without a usable `gh`, `checks` is refused right
 away.
 
 The notice goes through the queued requests, at most once, even after the agent restarts. A waiting session is counted in
 `Session.waits`: it stays "working" and is not announced as finished. Waits are removed with the session. The session's `chat`
 event asks to read the list again.
 
-In the tool sessions Merja opens, the `merja` command comes first in the PATH (the tool only, not the shell left after it). Its
+In the tool sessions Merja opens, two commands come first in the PATH (the tool only, not the shell left after it). Their
 messages are in French:
 
 ```
@@ -204,8 +204,9 @@ via-merja command args…          shortened output, exit code kept
 via-merja --later command args…  Merja writes when it ends
 ```
 
-`merja` never launches anything: allowing it for good opens no command. `via-merja` starts the command without a shell and exits with its code (signal: 128 + n). Above 4,000 characters it shows the code,
-the duration, the error lines, the end and the path of the log, kept 7 days. Output and errors are merged on standard output. No
+`merja` never launches anything: allowing it for good opens no command. `via-merja` starts the command without a shell and exits with
+its code (signal: 128 + n). Above 4,000 characters it shows the code, the duration, the error lines, the end and the path of the log, kept
+7 days. Output and errors are merged on standard output. No
 lasting permission is ever offered for a command that goes through `via-merja`.
 
 Claude Code and Codex also get the `merja` MCP server (`notify_when`, `cancel_notice`). Gemini and Mistral Vibe get a short note at

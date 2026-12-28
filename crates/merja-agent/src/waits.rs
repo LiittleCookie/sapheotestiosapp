@@ -529,7 +529,8 @@ pub fn guide(command: Option<&Path>) -> String {
     if let Some(command) = command {
         let command = command.display();
         guide += &format!(
-            " Commande longue ou bavarde : `{command} cmd args` (`--later` avant cmd : Merja prévient)."
+            " Tests, build ou commande longue : lance-les par `{command} commande args`, sortie \
+             abrégée (`--later` avant la commande : Merja t'écrit à la fin)."
         );
     }
     guide

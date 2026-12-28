@@ -181,13 +181,13 @@ merja -X DELETE http://merja/v1/sessions/$ID/waits/$ATTENTE
 
 | `event` | `target` | Fini quand |
 |---|---|---|
-| `checks` | numéro de la PR du dépôt du dossier | plus aucun contrôle n'est en attente, et il en existe au moins un ; ou la PR est fusionnée ou fermée |
+| `checks` | numéro de la PR du dépôt du dossier | les workflows entiers sont finis, et il existe au moins un contrôle ; ou la PR est fusionnée ou fermée |
 | `port` | port | `127.0.0.1` accepte une connexion |
 | `session` | nom ou identifiant d'une autre session | elle a rendu la main, a été fermée ou est interrompue |
 | `command` | identifiant d'un lancement de `via-merja` | la commande est terminée |
 
 `minutes` : 60 par défaut, 720 au plus. `note` : 100 caractères rappelés dans l'avis. La réponse porte `wait`, ou `result` si
-c'était déjà fait : rien n'est alors enregistré. 10 attentes par session (`waits_full`). Sans `gh` utilisable, `checks` est refusé
+c'était déjà fait : rien n'est alors enregistré. Pour une PR ouverte, la réponse n'est jamais immédiate. 10 attentes par session (`waits_full`). Sans `gh` utilisable, `checks` est refusé
 à la demande.
 
 L'avis arrive par les demandes à la suite, au plus une fois, même après un redémarrage de l'agent. Une session qui attend compte
@@ -204,8 +204,9 @@ via-merja commande args…          sortie abrégée, code conservé
 via-merja --later commande args…  Merja écrit à la fin
 ```
 
-`merja` ne lance jamais rien : l'autoriser une fois pour toutes n'ouvre aucune commande. `via-merja` lance la commande sans shell et sort avec son code (signal : 128 + n). Au-delà de 4 000 caractères, il montre le code,
-la durée, les lignes d'erreur, la fin et le chemin du journal, gardé 7 jours. Sortie et erreurs y sont réunies sur la sortie
+`merja` ne lance jamais rien : l'autoriser une fois pour toutes n'ouvre aucune commande. `via-merja` lance la commande sans shell et
+sort avec son code (signal : 128 + n). Au-delà de 4 000 caractères, il montre le code, la durée, les lignes d'erreur, la fin et le chemin
+du journal, gardé 7 jours. Sortie et erreurs y sont réunies sur la sortie
 standard. Une autorisation durable n'est jamais proposée pour une commande qui passe par `via-merja`.
 
 Claude Code et Codex reçoivent aussi le serveur MCP `merja` (`notify_when`, `cancel_notice`). Gemini et Mistral Vibe reçoivent une
