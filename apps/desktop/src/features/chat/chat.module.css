@@ -1324,3 +1324,104 @@ button.step {
   gap: 6px;
   font-size: var(--text-s);
 }
+
+/* --- Reprise dans une nouvelle session */
+.recap header {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.recap header p {
+  display: flex;
+  flex: 1 1 13rem;
+  align-items: center;
+  gap: 10px;
+}
+
+.recap header p > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.review textarea {
+  width: 100%;
+  min-height: 120px;
+  max-height: 40vh;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--hover);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+  user-select: text;
+}
+
+.review code {
+  overflow-wrap: anywhere;
+}
+
+.lineage {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  font-size: var(--text-s);
+  color: var(--ink-2);
+}
+
+/* --- Changement de sujet */
+.topic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 8px 8px 0;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--hover);
+  animation: settle 200ms var(--out);
+}
+
+.topic h2 {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.asked {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+
+.asked p {
+  display: -webkit-box;
+  width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  user-select: text;
+}
+
+.asked button {
+  margin-left: -12px;
+}
+
+.asked p[data-open] {
+  display: block;
+  max-height: 28vh;
+  overflow: auto;
+}
+
+.choose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

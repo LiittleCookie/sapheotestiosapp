@@ -22,6 +22,10 @@ import { isStill } from "@/ui/liquid";
 import { Pulse, Stream } from "@/ui/Water";
 import css from "./chat.module.css";
 import { Composer } from "./Composer";
+import { Lineage } from "./Lineage";
+import { RecapDialog } from "./RecapDialog";
+import { RecapLine, useRecap } from "./Recap";
+import { TopicCard } from "./Topic";
 import { useAgentThread, useConversation } from "./data";
 import { dropped, idsOf, useTray } from "./images";
 import { useQueue, Waiting } from "./Queue";
@@ -132,6 +136,7 @@ export function ChatView({
   onTerminal,
   onReopen,
   onSettings,
+  onOpen,
   onReady,
   since,
   stopKey,
@@ -144,6 +149,8 @@ export function ChatView({
   onTerminal: () => void;
   onReopen: () => void;
   onSettings: () => void;
+  /** Montre une autre session : celle qui continue, ou d'où l'on vient. */
+  onOpen: (session: Session) => void;
   onReady?: () => void;
   /** Passés à la demande et à la saisie, pour le panneau de la barre de menus. */
   since?: number;
@@ -155,6 +162,13 @@ export function ChatView({
   const anyFile = useCan(server)("sessions.files");
   const line = useQueue(server, session);
   const waits = useWaits(server, session);
+  const recapping = useRecap(server, session);
+  const [reviewing, setReviewing] = useState(false);
+  const ready = recapping.recap?.state === "ready" ? recapping.recap : undefined;
+  // La reprise oubliée ailleurs, la fenêtre ne doit pas revenir avec la suivante.
+  if (reviewing && !ready) setReviewing(false);
+  const carryOn =
+    recapping.possible && !recapping.recap ? () => recapping.ask.mutate(null) : undefined;
   const tunes = useCan(server)("sessions.effort") && !isVisitor(session);
   // Vibe ne reçoit pas de niveau à la reprise : autant le dire avant de rouvrir.
   const resumed = tunes && session.assistant === "vibe" ? ` ${t.effort.reopen}` : "";
@@ -217,6 +231,14 @@ export function ChatView({
   const reading = agents.find((item) => item.id === agent);
   const empty = chat?.state === "ready" && chat.items.length === 0 && outgoing.length === 0;
 
+  const recapLine = (
+    <RecapLine
+      recapping={recapping}
+      queued={(session.queued ?? 0) > 0}
+      onReview={() => setReviewing(true)}
+    />
+  );
+
   const bottom = (): ReactNode => {
     if (failure && !chat) {
       return failure.code === "not_found" ? (
@@ -233,6 +255,7 @@ export function ChatView({
     if (chat?.state === "interrupted" || session.state === "interrupted") {
       return (
         <>
+          {recapLine}
           <Waits waits={waits} />
           <Waiting line={line} tool={tool} />
           <Notice
@@ -252,6 +275,7 @@ export function ChatView({
     if (chat?.state === "closed") {
       return (
         <>
+          {recapLine}
           <Waits waits={waits} />
           <Waiting line={line} tool={tool} />
           <Notice
@@ -319,6 +343,13 @@ export function ChatView({
           line={line}
           waits={waits}
           limit={limit}
+          above={
+            <>
+              <TopicCard server={server} session={session} onOpen={onOpen} />
+              {recapLine}
+            </>
+          }
+          onContinue={carryOn}
           onSend={async ({ text: message, images, later }) => {
             if (later) {
               await line.add({ text: message, ...idsOf(images) });
@@ -372,6 +403,7 @@ export function ChatView({
                   {text.earlier}
                 </Button>
               )}
+              {chat && <Lineage server={server} session={session} onOpen={onOpen} />}
               {!chat && !failure && (
                 <div className={css.working} role="status">
                   <Spinner />
@@ -393,6 +425,15 @@ export function ChatView({
           )}
         </div>
       </div>
+      {reviewing && ready && (
+        <RecapDialog
+          server={server}
+          session={session}
+          recap={ready}
+          onClose={() => setReviewing(false)}
+          onOpen={onOpen}
+        />
+      )}
       {going && (
         <PointsDialog
           server={server}
@@ -437,6 +478,7 @@ export function ChatView({
               session={session.id}
               busy={busy || request !== undefined}
               onSend={(command) => reader.send(command)}
+              onContinue={carryOn}
             />
           )}
           {tunes && !agent && chat?.state === "ready" && (

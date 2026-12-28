@@ -1,11 +1,13 @@
 import {
   ArrowCounterClockwise,
+  ArrowBendUpRight,
   ClockCounterClockwise,
   PencilSimple,
   Stop,
   UserSwitch,
 } from "@phosphor-icons/react";
 import { useState, type ReactElement } from "react";
+import { useContinuable } from "@/features/chat/Recap";
 import { keepsPoints } from "@/features/points/points";
 import { PointsDialog } from "@/features/points/PointsDialog";
 import { removeCopy } from "@/features/projects/git";
@@ -26,16 +28,19 @@ export function SessionMenu({
   trigger,
   onReopen,
   onSwitch,
+  onContinue,
 }: {
   server: string;
   session: Session;
   trigger: ReactElement;
   onReopen: () => void;
   onSwitch: () => void;
+  onContinue: () => void;
 }) {
   const [dialog, setDialog] = useState<"rename" | "end" | "points">();
   const points = useCan(server)("sessions.points") && keepsPoints(session);
   const close = () => setDialog(undefined);
+  const continuable = useContinuable(server)(session);
   const accounts = useAccounts(server).data?.accounts;
   // Changer de compte relance l'outil : seulement pour celui que Merja a lancé.
   const several =
@@ -50,6 +55,11 @@ export function SessionMenu({
         {session.state === "interrupted" && (
           <MenuItem icon={<ArrowCounterClockwise size={15} />} onSelect={onReopen}>
             {text.reopen}
+          </MenuItem>
+        )}
+        {continuable && (
+          <MenuItem icon={<ArrowBendUpRight size={15} />} onSelect={onContinue}>
+            {t.chat.recap.offer.title}
           </MenuItem>
         )}
         {several && (

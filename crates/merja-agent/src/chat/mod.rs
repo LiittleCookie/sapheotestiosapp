@@ -46,6 +46,7 @@ use crate::paths::Paths;
 use crate::points;
 use crate::present::Tool;
 use crate::sessions::{Asked as Awaited, Sessions, Watched};
+use crate::team;
 use crate::tmux::server::Tmux;
 use crate::util::now_ms;
 use crate::{run, tools};
@@ -70,12 +71,23 @@ pub(crate) const NOTE: &str = "[Merja : pour attendre, ni boucle ni sleep : lanc
 /// La même, pour une session qui lance ses commandes sans demander. Ailleurs, `via-merja` ferait
 /// redemander des autorisations déjà données : il n'est pas proposé.
 pub(crate) const FREE_NOTE: &str = "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera. Tests, build : lance-les par `via-merja commande`, sortie abrégée.]";
+/// Rappel joint à une demande quand la conversation est assez lourde pour qu'un autre sujet mérite sa
+/// propre session. **Constaté** avec Claude Code, Codex et Vibe : dite une fois au début, la consigne
+/// est oubliée. Claude Code le reçoit par son hook, les autres dans le message, d'où il est retiré.
+pub(crate) const TOPIC_TOOL: &str = "[Merja : compare d'abord cette demande au sujet de la conversation, qui est déjà longue. Un travail sans rapport : ne le commence pas, ta première action est l'outil `new_topic` de merja (un titre, la demande entière), et fais ce qu'il répond. Même sujet ou simple question : réponds sans en parler.]";
+/// Le même, pour Gemini et Vibe.
+pub(crate) const TOPIC_NOTE: &str = "[Merja : compare d'abord cette demande au sujet de la conversation, qui est déjà longue. Un travail sans rapport : ne le commence pas, ta première action est `merja topic <<'FIN'` (une ligne de titre, la demande entière, puis FIN), et fais ce qu'il répond. Même sujet ou simple question : réponds sans en parler.]";
 
-/// Le message sans la note que Merja y a jointe.
+/// Le message sans les notes que Merja y a jointes.
 pub(crate) fn unnoted(text: &str) -> &str {
-    let text = text.trim_end();
-    let note = [NOTE, FREE_NOTE].into_iter().find_map(|note| text.strip_suffix(note));
-    note.map_or(text, str::trim_end)
+    let mut text = text.trim_end();
+    while let Some(rest) = [NOTE, FREE_NOTE, TOPIC_NOTE, TOPIC_TOOL]
+        .into_iter()
+        .find_map(|note| text.strip_suffix(note))
+    {
+        text = rest.trim_end();
+    }
+    text
 }
 
 const MESSAGE_LIMIT: usize = 100_000;
@@ -954,7 +966,8 @@ impl Chats {
             let follower = follower.ok_or_else(starting)?;
             self.keep_point(id, &text).await;
             let effort = self.0.sessions.effort_next(id);
-            return match follower.0.send(&text, &images, effort.clone()).await? {
+            let noted = self.reminded(id, &text, TOPIC_TOOL);
+            return match follower.0.send(&noted, &images, effort.clone()).await? {
                 (Outgoing::Turn, opened) => {
                     // Ajouté à un tour déjà commencé, il n'a rien changé : il repartira.
                     if let Some(effort) = effort.filter(|_| opened) {
@@ -990,8 +1003,22 @@ impl Chats {
         self.paste(id, &info, &text, &images).await
     }
 
-    /// Comme `paste`, avec au premier message la note que Gemini et Vibe reçoivent à la place des
-    /// consignes d'un serveur MCP. Une commande « / » ou une image seule ne la portent pas.
+    /// Le message, suivi du rappel si un changement de sujet pourrait être proposé. Jamais une commande
+    /// « / », une image seule ni un avis de Merja.
+    fn reminded(&self, id: &str, text: &str, note: &str) -> String {
+        let said = !text.is_empty() && !text.starts_with('/') && !text.starts_with(team::NOTICE);
+        if said && self.0.sessions.wants_topic(id) {
+            let noted = format!("{text}\n{note}");
+            if noted.len() <= MESSAGE_LIMIT {
+                return noted;
+            }
+        }
+        text.to_owned()
+    }
+
+    /// Comme `paste`, avec les notes que Gemini et Vibe reçoivent à la place des consignes d'un serveur
+    /// MCP : l'une au premier message, l'autre quand un changement de sujet pourrait être proposé. Une
+    /// commande « / », une image seule ou un avis de Merja n'en portent pas.
     async fn paste_noting(
         &self,
         id: &str,
@@ -999,12 +1026,20 @@ impl Chats {
         text: &str,
         images: &[String],
     ) -> ApiResult<()> {
-        let wanted = !text.is_empty() && !text.starts_with('/') && self.0.sessions.wants_note(id);
+        let said = !text.is_empty() && !text.starts_with('/');
+        let first = said && self.0.sessions.wants_note(id);
         let mode = self.0.sessions.get(id)?.permission_mode;
-        let note = if mode == Some(PermissionMode::Bypass) { FREE_NOTE } else { NOTE };
-        let noted = wanted.then(|| format!("{text}\n{note}")).filter(|t| t.len() <= MESSAGE_LIMIT);
-        self.paste(id, info, noted.as_deref().unwrap_or(text), images).await?;
-        if noted.is_some() {
+        let mut noted = text.to_owned();
+        if first {
+            noted.push('\n');
+            noted.push_str(if mode == Some(PermissionMode::Bypass) { FREE_NOTE } else { NOTE });
+        }
+        if said {
+            noted = self.reminded(id, &noted, TOPIC_NOTE);
+        }
+        let fits = noted.len() <= MESSAGE_LIMIT;
+        self.paste(id, info, if fits { &noted } else { text }, images).await?;
+        if first && fits {
             self.0.sessions.noted(id);
         }
         Ok(())

@@ -12,11 +12,13 @@ mod projects;
 mod prompts;
 mod pulls;
 mod queue;
+mod recap;
 mod routines;
 mod sessions;
 mod stream;
 mod system;
 mod tools;
+mod topic;
 mod tunnel;
 mod voice;
 mod waits;
@@ -127,6 +129,8 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(queue::remove))
         .routes(routes!(waits::list, waits::add))
         .routes(routes!(waits::cancel))
+        .routes(routes!(recap::read, recap::ask, recap::forget))
+        .routes(routes!(topic::read, topic::decide))
         .routes(routes!(stream::stream))
         .routes(routes!(projects::roots, projects::set_roots))
         .routes(routes!(projects::list, projects::create))

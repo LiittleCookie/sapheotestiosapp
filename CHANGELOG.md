@@ -4,6 +4,10 @@
 
 ### Ajouté / Added
 
+- Mac et iPhone : continuer une conversation dans une nouvelle session, avec la même IA ou une autre, à partir d'une reprise écrite par
+  l'agent et relue par vous. Dans une longue conversation, une demande sans rapport est proposée à part, déjà rédigée.
+  / Mac and iPhone: carry a conversation on in a new session, with the same AI or another one, from a recap written by the agent and read
+  over by you. In a long conversation, an unrelated request is offered apart, already written.
 - Nouvelle session, tâches programmées, tickets confiés et équipes : choix du modèle et de la réflexion de l'IA. Merja conseille un niveau
   d'après votre demande, avec la raison en une ligne. Un réglage déjà enregistré dans l'outil reste choisi, et le conseil s'affiche à côté.
   Claude Code, Codex et Mistral Vibe ; Gemini CLI n'a que le choix du modèle.

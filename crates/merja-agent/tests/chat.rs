@@ -20,6 +20,8 @@ use tokio::net::{UnixListener, UnixStream};
 mod effort;
 #[path = "chat/files.rs"]
 mod files;
+#[path = "chat/passing.rs"]
+mod passing;
 #[path = "chat/routines.rs"]
 mod routines;
 #[path = "chat/visitors.rs"]
@@ -937,8 +939,8 @@ async fn a_team_works_in_copies_and_its_lead_is_told() {
     assert!(hello["result"]["instructions"].as_str().unwrap().contains("start_agent"));
     assert_eq!(tools.request("server/discover", &json!({}))["error"]["code"], -32601);
     let listed = tools.request("tools/list", &json!({}));
-    // Les deux outils d'attente, puis les cinq de l'équipe.
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 7);
+    // Les deux outils d'attente, celui du changement de sujet, puis les cinq de l'équipe.
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 8);
 
     let task = json!({ "name": "Tarifs", "task": "Écris la page des tarifs" });
     let started = tools.call("start_agent", task.clone()).unwrap();

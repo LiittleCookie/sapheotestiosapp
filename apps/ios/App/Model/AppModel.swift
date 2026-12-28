@@ -24,6 +24,8 @@ enum Sheet: Identifiable, Hashable {
   /// Un serveur qui s'est présenté de lui-même.
   case found(PairingLink)
   case scanner
+  /// La reprise d'une session, à relire avant d'en ouvrir une neuve.
+  case carry(String)
 
   var id: Int {
     switch self {
@@ -32,6 +34,7 @@ enum Sheet: Identifiable, Hashable {
     case .pairing: 2
     case .scanner: 3
     case .found: 4
+    case .carry: 5
     }
   }
 }

@@ -261,6 +261,14 @@ public struct ApprovalChoice: Codable, Hashable, Sendable, Identifiable {
   }
 }
 
+public struct AskRecap: Codable, Hashable, Sendable {
+  public var source: RecapSource?
+
+  public init(source: RecapSource? = nil) {
+    self.source = source
+  }
+}
+
 /// Outil IA d'un autre éditeur que ceux de [`crate::tools`], ouvert tel quel dans un terminal : ni
 /// chat, ni comptes, ni consommation.
 public struct Assistant: Codable, Hashable, Sendable, Identifiable {
@@ -1060,6 +1068,8 @@ public struct CreateSession: Codable, Hashable, Sendable {
   /// Outil à ouvrir, pour le genre `assistant`.
   public var assistant: String?
   public var cols: Int?
+  /// Session que celle-ci continue : sa reprise est alors oubliée. Capacité `sessions.recap`.
+  public var continues: String?
   public var copy: NewCopy?
   /// Dossier de départ. Par défaut, le home.
   public var cwd: String?
@@ -1081,10 +1091,11 @@ public struct CreateSession: Codable, Hashable, Sendable {
   /// Diriger une équipe. Claude et Codex seulement, avec la capacité `team`.
   public var team: Bool
 
-  public init(accountId: String? = nil, assistant: String? = nil, cols: Int? = nil, copy: NewCopy? = nil, cwd: String? = nil, effort: String? = nil, kind: SessionKind, minCols: Int? = nil, minRows: Int? = nil, model: String? = nil, name: String? = nil, permissionMode: PermissionMode? = nil, prompt: String? = nil, rows: Int? = nil, team: Bool = false) {
+  public init(accountId: String? = nil, assistant: String? = nil, cols: Int? = nil, continues: String? = nil, copy: NewCopy? = nil, cwd: String? = nil, effort: String? = nil, kind: SessionKind, minCols: Int? = nil, minRows: Int? = nil, model: String? = nil, name: String? = nil, permissionMode: PermissionMode? = nil, prompt: String? = nil, rows: Int? = nil, team: Bool = false) {
     self.accountId = accountId
     self.assistant = assistant
     self.cols = cols
+    self.continues = continues
     self.copy = copy
     self.cwd = cwd
     self.effort = effort
@@ -1103,6 +1114,7 @@ public struct CreateSession: Codable, Hashable, Sendable {
     case accountId = "account_id"
     case assistant
     case cols
+    case continues
     case copy
     case cwd
     case effort
@@ -1122,6 +1134,7 @@ public struct CreateSession: Codable, Hashable, Sendable {
     accountId = try box.decodeIfPresent(String.self, forKey: .accountId)
     assistant = try box.decodeIfPresent(String.self, forKey: .assistant)
     cols = try box.decodeIfPresent(Int.self, forKey: .cols)
+    continues = try box.decodeIfPresent(String.self, forKey: .continues)
     copy = try box.decodeIfPresent(NewCopy.self, forKey: .copy)
     cwd = try box.decodeIfPresent(String.self, forKey: .cwd)
     effort = try box.decodeIfPresent(String.self, forKey: .effort)
@@ -1188,6 +1201,14 @@ public struct DayDigest: Codable, Hashable, Sendable {
     self.elsewhere = elsewhere
     self.projects = projects
     self.routines = routines
+  }
+}
+
+public struct DecideTopic: Codable, Hashable, Sendable {
+  public var action: TopicAction
+
+  public init(action: TopicAction) {
+    self.action = action
   }
 }
 
@@ -3762,15 +3783,18 @@ public struct QueuedMessage: Codable, Hashable, Sendable, Identifiable {
   public var id: String
   /// Images déposées par `POST /v1/sessions/{id}/images`, dans l'ordre.
   public var images: [String]
+  /// Demande de reprise écrite par Merja : la retirer annule la reprise.
+  public var recap: Bool
   /// Reprend le travail arrêté par la limite du compte. Il n'y en a qu'une, en tête.
   public var resume: Bool
   public var text: String
 
-  public init(atMs: Int, files: [String] = [], id: String, images: [String] = [], resume: Bool = false, text: String) {
+  public init(atMs: Int, files: [String] = [], id: String, images: [String] = [], recap: Bool = false, resume: Bool = false, text: String) {
     self.atMs = atMs
     self.files = files
     self.id = id
     self.images = images
+    self.recap = recap
     self.resume = resume
     self.text = text
   }
@@ -3780,6 +3804,7 @@ public struct QueuedMessage: Codable, Hashable, Sendable, Identifiable {
     case files
     case id
     case images
+    case recap
     case resume
     case text
   }
@@ -3790,6 +3815,7 @@ public struct QueuedMessage: Codable, Hashable, Sendable, Identifiable {
     files = try box.decodeIfPresent([String].self, forKey: .files) ?? []
     id = try box.decode(String.self, forKey: .id)
     images = try box.decodeIfPresent([String].self, forKey: .images) ?? []
+    recap = try box.decodeIfPresent(Bool.self, forKey: .recap) ?? false
     resume = try box.decodeIfPresent(Bool.self, forKey: .resume) ?? false
     text = try box.decode(String.self, forKey: .text)
   }
@@ -3854,6 +3880,51 @@ public struct ReadFile: Codable, Hashable, Sendable {
   public init(path: String, stamp: String) {
     self.path = path
     self.stamp = stamp
+  }
+}
+
+public struct Recap: Codable, Hashable, Sendable {
+  public var createdAtMs: Int?
+  public var source: RecapSource?
+  public var state: RecapState
+  public var text: String?
+
+  public init(createdAtMs: Int? = nil, source: RecapSource? = nil, state: RecapState, text: String? = nil) {
+    self.createdAtMs = createdAtMs
+    self.source = source
+    self.state = state
+    self.text = text
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case createdAtMs = "created_at_ms"
+    case source
+    case state
+    case text
+  }
+}
+
+public enum RecapSource: String, Codable, Hashable, Sendable, CaseIterable {
+  case agent
+  case merja
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public enum RecapState: String, Codable, Hashable, Sendable, CaseIterable {
+  case none
+  case writing
+  case ready
+  case failed
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
   }
 }
 
@@ -4694,6 +4765,8 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
   /// Outil du catalogue, pour le genre `assistant`.
   public var assistant: String?
   public var cols: Int
+  /// Session dont celle-ci continue le travail.
+  public var continues: String?
   /// Identifiant de la conversation, quand il est connu avec certitude.
   public var conversationId: String?
   public var createdAtMs: Int
@@ -4718,6 +4791,8 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
   public var queueHold: QueueHold?
   /// Demandes à la suite, celle qui part comprise.
   public var queued: Int
+  /// Une reprise s'écrit ou attend d'être relue. Capacité `sessions.recap`.
+  public var recap: Bool
   public var rows: Int
   public var state: SessionState
   /// Peut lancer d'autres agents, chacun dans sa copie du projet.
@@ -4728,6 +4803,8 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
   /// L'outil de cette session a rendu la main : il ne reste que le shell. Toujours faux pour une
   /// session `shell`.
   public var toolLeft: Bool
+  /// Un changement de sujet attend une décision. Capacité `sessions.topic`.
+  public var topic: Bool
   /// Clients reliés en ce moment au terminal.
   public var viewers: Int
   /// Une question ou une autorisation attend l'utilisateur.
@@ -4741,12 +4818,13 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
   /// catalogue, session que l'agent vient de retrouver.
   public var working: Bool?
 
-  public init(accountId: String? = nil, agent: LiveAgent? = nil, agents: [SessionAgent] = [], assistant: String? = nil, cols: Int, conversationId: String? = nil, createdAtMs: Int, cwd: String, effort: String? = nil, foreground: String? = nil, id: String, kind: SessionKind, lastActivityMs: Int? = nil, lead: String? = nil, limited: Bool = false, model: String? = nil, name: String, permissionMode: PermissionMode? = nil, projectPath: String? = nil, queueHold: QueueHold? = nil, queued: Int = 0, rows: Int, state: SessionState, team: Bool = false, title: String? = nil, toolLeft: Bool = false, viewers: Int, waiting: Bool = false, waitingKind: WaitingKind? = nil, waitingSinceMs: Int? = nil, waits: Int = 0, working: Bool? = nil) {
+  public init(accountId: String? = nil, agent: LiveAgent? = nil, agents: [SessionAgent] = [], assistant: String? = nil, cols: Int, continues: String? = nil, conversationId: String? = nil, createdAtMs: Int, cwd: String, effort: String? = nil, foreground: String? = nil, id: String, kind: SessionKind, lastActivityMs: Int? = nil, lead: String? = nil, limited: Bool = false, model: String? = nil, name: String, permissionMode: PermissionMode? = nil, projectPath: String? = nil, queueHold: QueueHold? = nil, queued: Int = 0, recap: Bool = false, rows: Int, state: SessionState, team: Bool = false, title: String? = nil, toolLeft: Bool = false, topic: Bool = false, viewers: Int, waiting: Bool = false, waitingKind: WaitingKind? = nil, waitingSinceMs: Int? = nil, waits: Int = 0, working: Bool? = nil) {
     self.accountId = accountId
     self.agent = agent
     self.agents = agents
     self.assistant = assistant
     self.cols = cols
+    self.continues = continues
     self.conversationId = conversationId
     self.createdAtMs = createdAtMs
     self.cwd = cwd
@@ -4763,11 +4841,13 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
     self.projectPath = projectPath
     self.queueHold = queueHold
     self.queued = queued
+    self.recap = recap
     self.rows = rows
     self.state = state
     self.team = team
     self.title = title
     self.toolLeft = toolLeft
+    self.topic = topic
     self.viewers = viewers
     self.waiting = waiting
     self.waitingKind = waitingKind
@@ -4782,6 +4862,7 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
     case agents
     case assistant
     case cols
+    case continues
     case conversationId = "conversation_id"
     case createdAtMs = "created_at_ms"
     case cwd
@@ -4798,11 +4879,13 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
     case projectPath = "project_path"
     case queueHold = "queue_hold"
     case queued
+    case recap
     case rows
     case state
     case team
     case title
     case toolLeft = "tool_left"
+    case topic
     case viewers
     case waiting
     case waitingKind = "waiting_kind"
@@ -4818,6 +4901,7 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
     agents = try box.decodeIfPresent([SessionAgent].self, forKey: .agents) ?? []
     assistant = try box.decodeIfPresent(String.self, forKey: .assistant)
     cols = try box.decode(Int.self, forKey: .cols)
+    continues = try box.decodeIfPresent(String.self, forKey: .continues)
     conversationId = try box.decodeIfPresent(String.self, forKey: .conversationId)
     createdAtMs = try box.decode(Int.self, forKey: .createdAtMs)
     cwd = try box.decode(String.self, forKey: .cwd)
@@ -4834,11 +4918,13 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
     projectPath = try box.decodeIfPresent(String.self, forKey: .projectPath)
     queueHold = try box.decodeIfPresent(QueueHold.self, forKey: .queueHold)
     queued = try box.decodeIfPresent(Int.self, forKey: .queued) ?? 0
+    recap = try box.decodeIfPresent(Bool.self, forKey: .recap) ?? false
     rows = try box.decode(Int.self, forKey: .rows)
     state = try box.decode(SessionState.self, forKey: .state)
     team = try box.decodeIfPresent(Bool.self, forKey: .team) ?? false
     title = try box.decodeIfPresent(String.self, forKey: .title)
     toolLeft = try box.decodeIfPresent(Bool.self, forKey: .toolLeft) ?? false
+    topic = try box.decodeIfPresent(Bool.self, forKey: .topic) ?? false
     viewers = try box.decode(Int.self, forKey: .viewers)
     waiting = try box.decodeIfPresent(Bool.self, forKey: .waiting) ?? false
     waitingKind = try box.decodeIfPresent(WaitingKind.self, forKey: .waitingKind)
@@ -4912,6 +4998,27 @@ public enum SessionState: String, Codable, Hashable, Sendable, CaseIterable {
 
   public init(from decoder: any Decoder) throws {
     self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+/// Sujet proposé à part. Texte écrit par une IA : à montrer tel quel, sans l'interpréter.
+public struct SessionTopic: Codable, Hashable, Sendable {
+  public var createdAtMs: Int
+  /// La demande à traiter, 8 000 caractères au plus.
+  public var request: String
+  /// 80 caractères au plus, sur une ligne.
+  public var title: String
+
+  public init(createdAtMs: Int, request: String, title: String) {
+    self.createdAtMs = createdAtMs
+    self.request = request
+    self.title = title
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case createdAtMs = "created_at_ms"
+    case request
+    case title
   }
 }
 
@@ -5416,6 +5523,34 @@ public enum Topic: String, Codable, Hashable, Sendable, CaseIterable {
 
   public init(from decoder: any Decoder) throws {
     self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public enum TopicAction: String, Codable, Hashable, Sendable, CaseIterable {
+  case open
+  case stay
+  case close
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public struct TopicOutcome: Codable, Hashable, Sendable {
+  public var session: Session?
+
+  public init(session: Session? = nil) {
+    self.session = session
+  }
+}
+
+public struct TopicState: Codable, Hashable, Sendable {
+  public var topic: SessionTopic?
+
+  public init(topic: SessionTopic? = nil) {
+    self.topic = topic
   }
 }
 

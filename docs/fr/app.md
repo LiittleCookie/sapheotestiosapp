@@ -210,6 +210,25 @@ Quand un agent attend les contrôles d'une pull request, un serveur ou une autre
 c'est prêt. L'attente est affichée au-dessus du champ, avec son heure limite ; **Ne plus attendre** l'arrête. Dans la liste, la session
 affiche « Reprendra seul ». [Ce que permet chaque outil](outils.md#attendre-sans-boucle).
 
+### Continuer dans une nouvelle session
+
+Une longue conversation se relit en entier à chaque réponse. **Continuer dans une nouvelle session**, dans le menu d'une session ou quand la
+limite du compte est atteinte, demande à l'agent une reprise courte : but, décisions, fait, reste à faire, fichiers, pièges, contrôles.
+Vous la relisez et la corrigez, vous choisissez l'IA et le compte, puis une session neuve part avec, dans le même dossier.
+
+- C'est du texte : une conversation commencée avec Claude peut continuer avec Codex, ou l'inverse.
+- Si l'agent ne peut pas répondre, limite atteinte par exemple, Merja prépare la reprise à partir de la conversation et le dit.
+- L'ancienne conversation reste telle quelle. Chacune affiche un lien vers l'autre.
+
+### Changement de sujet
+
+Quand une demande n'a pas de rapport avec une conversation déjà longue, l'agent le signale et une carte propose **Ouvrir une nouvelle
+session**, **Copier** ou **Continuer ici**. La demande est déjà écrite, il n'y a rien à recopier.
+
+La carte n'apparaît que si une session neuve coûterait moins : jamais dans une conversation courte, dans une équipe ni dans une tâche
+programmée. Après **Continuer ici**, plus rien n'est proposé pendant les demandes suivantes ; après deux refus, plus du tout dans cette
+session. [Ce que permet chaque outil](outils.md#continuer-ailleurs).
+
 ### Réutiliser une demande
 
 Le signet à côté du champ ouvre **Demandes enregistrées**. Tapez pour filtrer, puis Entrée : la demande s'ajoute à votre
@@ -580,7 +599,7 @@ rendre gratuite. L'écran Consommation montre la part relue du cache et ce qui c
 
 Dans une longue conversation Claude Code, une pastille au-dessus du message propose de repartir à neuf ou
 de résumer. Les seuils (100 000 tokens par réponse en moyenne, 150 000 dans une conversation) sont ceux de
-Merja.
+Merja. La même pastille propose de [continuer dans une nouvelle session](#continuer-dans-une-nouvelle-session).
 
 ## Skills
 

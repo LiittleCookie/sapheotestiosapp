@@ -1,5 +1,6 @@
 import { GitDiff, MagnifyingGlass, Plus, SidebarSimple } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { askRecap, recapKey } from "@/features/chat/Recap";
 import { ConfigView } from "@/features/config/ConfigView";
 import { LibraryView } from "@/features/library/LibraryView";
 import { NewsDialog } from "@/features/news/NewsDialog";
@@ -148,6 +149,20 @@ export function Shell({
     }),
   );
 
+  // Montrée en conversation : c'est là que se lisent la reprise et les liens.
+  const showChat = (next: Session) => {
+    change((now) => inChat(now, next.id));
+    opened(next);
+  };
+  const recap = useAction(async (session: Session) => {
+    const written = await askRecap(server.id, session.id);
+    client.setQueryData(recapKey(server.id, session.id), written);
+  });
+  const carryOn = (session: Session) => {
+    showChat(session);
+    if (!session.recap) recap.mutate(session);
+  };
+
   // Les onglets d'une session terminée, ici ou depuis un autre appareil, disparaissent.
   const tabs = layout.tabs.flatMap((id) => sessions.find((session) => session.id === id) ?? []);
   const lost = list.isSuccess && layout.tabs.length > tabs.length;
@@ -277,7 +292,7 @@ export function Shell({
   const install = () => go({ kind: "settings" });
   const apps = useApps(server.id);
   const names = useNames(server.id);
-  const unseen = launch.error ?? reopen.error ?? resume.error ?? apps.error;
+  const unseen = launch.error ?? reopen.error ?? resume.error ?? recap.error ?? apps.error;
   return (
     <div
       className={css.window}
@@ -306,6 +321,7 @@ export function Shell({
           onInstall={install}
           onReopen={reopen.mutate}
           onSwitch={({ id }) => setSwitching({ id })}
+          onContinue={carryOn}
           onAddProject={() => setOverlay("project")}
           others={layout.others}
           onOthers={(others) => change((now) => ({ ...now, others }))}
@@ -397,6 +413,7 @@ export function Shell({
                   onReopen={() => reopen.mutate(tab)}
                   onClose={() => change((now) => closeTab(now, tab.id))}
                   onSettings={install}
+                  onOpen={showChat}
                 />
               </div>
             ))}
@@ -538,6 +555,7 @@ export function Shell({
                         launch.reset();
                         reopen.reset();
                         resume.reset();
+                        recap.reset();
                         apps.reset();
                       }}
                     >

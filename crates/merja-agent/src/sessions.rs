@@ -119,6 +119,9 @@ struct Record {
     /// La note sur la commande `merja` a déjà accompagné un message.
     #[serde(default)]
     noted: bool,
+    /// Session dont celle-ci continue le travail.
+    #[serde(default)]
+    continues: Option<String>,
 }
 
 impl Record {
@@ -141,6 +144,7 @@ impl Record {
             created_at_ms: now_ms(),
             drop: random_hex(16).ok(),
             noted: false,
+            continues: None,
             reopened_at_ms: 0,
             cols: DEFAULT_SIZE.0,
             rows: DEFAULT_SIZE.1,
@@ -186,6 +190,12 @@ struct Entry {
     queue: (u32, Option<QueueHold>),
     /// Attentes en cours.
     waits: u32,
+    /// Une reprise s'écrit ou attend d'être relue.
+    recap: bool,
+    /// Un changement de sujet attend une décision.
+    topic: bool,
+    /// Un changement de sujet pourrait être proposé au prochain message.
+    topical: bool,
     /// Processus de départ du terminal, le même tant que la session vit.
     root: Option<u32>,
     /// Agent vu au premier plan, et son compte s'il est déclaré.
@@ -211,6 +221,9 @@ impl Entry {
             agents: Vec::new(),
             queue: (0, None),
             waits: 0,
+            recap: false,
+            topic: false,
+            topical: false,
             root: None,
             present: None,
             traits: traits::Known::default(),
@@ -777,6 +790,31 @@ impl Sessions {
         self.announce(id);
     }
 
+    /// Sans annonce : celle de l'appelant vaut aussi quand le drapeau ne change pas.
+    pub fn set_recap(&self, id: &str, recap: bool) {
+        if let Some(entry) = self.lock().entries.get_mut(id) {
+            entry.recap = recap;
+        }
+    }
+
+    /// Sans annonce : celle de l'appelant vaut aussi quand le drapeau ne change pas.
+    pub fn set_topic(&self, id: &str, topic: bool) {
+        if let Some(entry) = self.lock().entries.get_mut(id) {
+            entry.topic = topic;
+        }
+    }
+
+    pub fn set_topical(&self, id: &str, topical: bool) {
+        if let Some(entry) = self.lock().entries.get_mut(id) {
+            entry.topical = topical;
+        }
+    }
+
+    #[must_use]
+    pub fn wants_topic(&self, id: &str) -> bool {
+        self.lock().entries.get(id).is_some_and(|entry| entry.topical)
+    }
+
     /// Dossiers de dépôt des sessions d'outils ouvertes.
     pub fn drops(&self) -> Vec<(String, PathBuf)> {
         let state = self.lock();
@@ -975,6 +1013,7 @@ impl Sessions {
             project,
             lead,
             team: request.team,
+            continues: request.continues.clone(),
             account_id: account.as_ref().map(|account| account.id.clone()),
             config_dir: account.as_ref().map(|account| account.config_dir.clone()),
             conversation_id: conversation,
@@ -1713,7 +1752,9 @@ fn text_of(path: Option<&Path>) -> Option<String> {
 }
 
 fn describe(entry: &Entry) -> Session {
-    let Entry { record, hub, waiting, working, limited, agents, queue, waits, .. } = entry;
+    let Entry {
+        record, hub, waiting, working, limited, agents, queue, waits, recap, topic, ..
+    } = entry;
     let hub = hub.as_ref();
     let visitor = entry.visitor();
     // Sans outil au premier plan, plus rien ne travaille.
@@ -1734,6 +1775,9 @@ fn describe(entry: &Entry) -> Session {
         lead: record.lead.clone(),
         team: record.team,
         waits: if alive { *waits } else { 0 },
+        recap: *recap,
+        topic: *topic,
+        continues: record.continues.clone(),
         account_id: match visitor {
             Some((_, account)) => account.clone(),
             None => record.account_id.clone(),

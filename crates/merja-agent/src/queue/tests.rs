@@ -4,7 +4,15 @@ const START: i64 = 1_000_000;
 
 fn item(id: &str) -> QueuedMessage {
     let (id, text) = (id.to_owned(), format!("Demande {id}"));
-    QueuedMessage { id, at_ms: START, text, images: Vec::new(), files: Vec::new(), resume: false }
+    QueuedMessage {
+        id,
+        at_ms: START,
+        text,
+        images: Vec::new(),
+        files: Vec::new(),
+        resume: false,
+        recap: false,
+    }
 }
 
 fn line(ids: &[&str]) -> Line {
@@ -212,4 +220,15 @@ fn messages_are_not_handed_to_the_tool_that_took_the_place() {
     assert_eq!((visitor.watch.hold, visitor.paused), (Some(QueueHold::Paused), true));
     assert!(visitor.addressed(Some((7, 2)), START));
     assert_eq!(wait(&mut visitor, &idle(), START, 60), None);
+}
+
+/// Une file enregistrée avant la reprise se relit, et la marque ne s'écrit que si elle est vraie.
+#[test]
+fn a_queued_message_without_the_recap_mark_is_still_read() {
+    let old = r#"{"id":"un","at_ms":1,"text":"suite"}"#;
+    let read: QueuedMessage = serde_json::from_str(old).unwrap();
+    assert!(!read.recap);
+    assert!(!serde_json::to_string(&read).unwrap().contains("recap"));
+    let marked = QueuedMessage { recap: true, ..read };
+    assert!(serde_json::to_string(&marked).unwrap().contains(r#""recap":true"#));
 }

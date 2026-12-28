@@ -106,6 +106,10 @@ the tool stays selected if there is one. The same choice serves scheduled tasks 
 **See what an agent is waiting for.** A pull request's checks, a server, another session: the wait is shown above the field, with its time
 limit and a **Ne plus attendre** (stop waiting) button. Merja writes to the agent when it is ready, whether the iPhone is on or off.
 
+**Carry on in a new session.** In the **Plus** (more) menu of a conversation, the agent writes a recap that you read over, then a new
+session carries the work on, with the same AI or another one. If a request has nothing to do with a long conversation, a card offers to
+open it apart. [As on the Mac](app.md#carrying-on-in-a-new-session).
+
 **Dictate.** Tap the microphone in the field, speak, then tap the check mark. The text joins your draft and is never sent on
 its own. By default the iPhone transcribes by itself, sending nothing to Apple. To recognise technical words better, choose
 a service in **Réglages** (settings), **Dictée** (dictation): [the same as on the Mac](app.md#dictate-a-message), with a

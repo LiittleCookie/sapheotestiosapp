@@ -79,6 +79,7 @@ export function SessionStage({
   onReopen,
   onClose,
   onSettings,
+  onOpen,
 }: {
   server: string;
   session: Session;
@@ -95,6 +96,7 @@ export function SessionStage({
   onReopen: () => void;
   onClose: () => void;
   onSettings: () => void;
+  onOpen: (session: Session) => void;
 }) {
   const [opened, setOpened] = useState({ chat: mode === "chat", terminal: mode === "terminal" });
   if (!opened[mode]) setOpened({ ...opened, [mode]: true });
@@ -143,6 +145,7 @@ export function SessionStage({
               onTerminal={() => onMode("terminal")}
               onReopen={onReopen}
               onSettings={onSettings}
+              onOpen={onOpen}
             />
           </div>
         )}

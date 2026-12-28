@@ -35,6 +35,7 @@ use crate::ports::Ports;
 use crate::prompts::Prompts;
 use crate::push::{self, Push};
 use crate::queue::{self, Lines};
+use crate::recap::Recaps;
 use crate::release::Releases;
 use crate::routines::{self, Routines};
 use crate::service::{self, Service};
@@ -42,6 +43,7 @@ use crate::sessions::Sessions;
 use crate::system::{self, Cpu};
 use crate::tmux::server::Tmux;
 use crate::tools::Latest;
+use crate::topic::Topics;
 use crate::update::Updates;
 use crate::upkeep::{self, Busy};
 use crate::usage::{self, UsageIndex};
@@ -49,11 +51,12 @@ use crate::util::{now_ms, path_id, sha256_hex};
 use crate::voice::Dictation;
 use crate::waits::{self, Waits};
 use crate::{
-    aiconfig, dropbox, git, github, handover, history, legacy, library, needs, process, team,
+    aiconfig, dropbox, git, github, handover, history, legacy, library, needs, process, recap,
+    team, topic,
 };
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CAPABILITIES: [&str; 68] = [
+const CAPABILITIES: [&str; 70] = [
     "sessions",
     "sessions.reopen",
     "sessions.account",
@@ -65,6 +68,8 @@ const CAPABILITIES: [&str; 68] = [
     "sessions.files",
     "sessions.queue",
     "sessions.waits",
+    "sessions.recap",
+    "sessions.topic",
     "sessions.trust",
     "sessions.prompt",
     "sessions.permission_mode",
@@ -136,6 +141,9 @@ pub struct App {
     pub queue: Lines,
     /// Ce que des sessions attendent.
     pub waits: Waits,
+    pub recaps: Recaps,
+    /// Changements de sujet proposés.
+    pub topics: Topics,
     /// Tâches programmées.
     pub routines: Routines,
     /// Demandes enregistrées.
@@ -230,6 +238,8 @@ impl App {
             issues: github::issues::Store::default(),
             queue: Lines::load(&paths, events.clone())?,
             waits: Waits::load(&paths, events.clone())?,
+            recaps: Recaps::load(&paths, events.clone())?,
+            topics: Topics::load(&paths, events.clone())?,
             routines: Routines::load(&paths, events.clone())?,
             prompts: Prompts::load(&paths, events.clone())?,
             build_id: build_id()?,
@@ -251,6 +261,10 @@ impl App {
         tokio::spawn(upkeep::watch(Arc::downgrade(&app)));
         tokio::spawn(queue::watch(Arc::downgrade(&app)));
         app.waits.announce_all(&app.sessions);
+        app.recaps.restore(&app);
+        app.topics.announce_all(&app.sessions);
+        tokio::spawn(recap::watch(Arc::downgrade(&app)));
+        tokio::spawn(topic::watch(Arc::downgrade(&app)));
         if let Err(error) = dropbox::link(&app.paths) {
             tracing::warn!(%error, "the merja command could not be linked");
         }
@@ -357,7 +371,15 @@ impl App {
         if prompt.is_some() && request.kind == SessionKind::Shell {
             return Err(ApiError::invalid("prompt_unavailable", "a terminal takes no request"));
         }
+        let continued = request.continues.clone();
+        if let Some(origin) = &continued {
+            self.sessions.get(origin)?;
+        }
         let (session, copy) = self.open_in(request, lead).await?;
+        // Sa reprise a servi.
+        if let Some(origin) = &continued {
+            self.recaps.forget(self, origin);
+        }
         let Some(text) = prompt else { return Ok((session, copy)) };
         self.queue.open(self, &session.id, text)?;
         Ok((self.sessions.get(&session.id)?, copy))

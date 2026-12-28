@@ -50,7 +50,7 @@ fn free_port() -> u16 {
 }
 
 /// Dossier de dépôt de la session, tel que l'agent l'a noté.
-fn drop_folder(stage: &Stage, session: &str) -> PathBuf {
+pub(super) fn drop_folder(stage: &Stage, session: &str) -> PathBuf {
     fn find(value: &Value, session: &str) -> Option<String> {
         match value {
             Value::Object(map) if map.get("id").is_some_and(|id| id == session) => {
@@ -108,7 +108,7 @@ async fn a_port_is_waited_for_and_told_once() {
         .iter()
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["notify_when", "cancel_notice"]);
+    assert_eq!(names, ["notify_when", "cancel_notice", "new_topic"]);
     assert!(tools.call("start_agent", json!({ "name": "x", "task": "y" })).is_err());
     let text = tools.call("notify_when", json!({ "event": "port", "target": port, "minutes": 9 }));
     assert!(text.unwrap().contains("Finis ton tour"));
@@ -207,7 +207,7 @@ async fn a_dropped_request_only_reaches_its_own_session() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_launch_keeps_the_exit_code_and_never_uses_a_shell() {
+async fn a_launch_keeps_the_exit_code_and_its_arguments_apart() {
     let mut stage = Stage::new();
     stage.start().await;
     let run = |args: &[&str]| via(&stage, "r-essai", args).output().unwrap();
@@ -220,6 +220,9 @@ async fn a_launch_keeps_the_exit_code_and_never_uses_a_shell() {
     let hostile = "a; touch INJECTE $(touch INJECTE)";
     assert_eq!(text(&run(&["printf", "%s", hostile])), hostile);
     assert!(!stage.paths.home.join("INJECTE").exists());
+    // La commande entière entre guillemets, comme l'écrit souvent un agent.
+    let quoted = run(&["echo sortie; exit 7"]);
+    assert_eq!((quoted.status.code(), text(&quoted).as_str()), (Some(7), "sortie\n"));
 
     let long = run(&["sh", "-c", "seq 1 5000; echo 'error: raté'; exit 3"]);
     let shown = text(&long);

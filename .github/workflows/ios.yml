@@ -22,7 +22,7 @@ jobs:
   # Le noyau et la version finale d'un côté, les essais dans un simulateur de l'autre, en clair et en sombre.
   # Les parcours se partagent en quatre, pour rester loin de la limite de temps même sur un Mac lent : les
   # conversations (test1, test2), la voix, l'annotation et la liaison, le système et les réglages (test3 à
-  # test8), puis les écrans de travail (test96).
+  # test8), puis les écrans de travail (test96 à test98).
   iphone:
     runs-on: macos-26
     timeout-minutes: 20
@@ -126,7 +126,7 @@ jobs:
             case $name in
               test2Mains*|test2Annoter|test9[A-Z]*|test90*|test95*) at=voix ;;
               test[12][A-Z]*) at=conversations ;;
-              test96*|test97*) at=travail ;;
+              test96*|test97*|test98*) at=travail ;;
               *) at=systeme ;;
             esac
             [ "$at" = "$PART" ] || continue

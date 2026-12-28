@@ -29,3 +29,16 @@ fn a_long_output_is_summed_up_under_the_limit() {
     assert!(shown.ends_with("100% fini\nJournal : /journal/x.log\n"), "{shown}");
     assert!(!shown.contains('\x1b') && !shown.contains("10%\r"));
 }
+
+#[test]
+fn a_whole_command_in_quotes_goes_through_a_shell() {
+    let words = |words: &[&str]| words.iter().map(OsString::from).collect::<Vec<_>>();
+    assert_eq!(quoted(&words(&["npm test"])).unwrap().to_vec(), words(&["sh", "-c", "npm test"]));
+    for kept in [&["npm", "run test"][..], &["make"], &["make "], &[]] {
+        assert_eq!(quoted(&words(kept)), None, "{kept:?}");
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let program = folder.path().join("mes essais");
+    std::fs::write(&program, "").unwrap();
+    assert_eq!(quoted(&[program.into_os_string()]), None, "un programme au nom espacé");
+}

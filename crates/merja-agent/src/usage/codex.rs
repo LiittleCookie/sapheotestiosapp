@@ -61,6 +61,7 @@ pub(super) fn apply(data: &mut FileData, line: &Value, tz: &TimeZone) {
         // `session_id` désigne la conversation parente.
         Some("session_meta") if data.conversation_id.is_none() => {
             data.conversation_id = text("session_id").or_else(|| text("id"));
+            data.codex_side = text("id").is_some_and(|id| data.conversation_id != Some(id));
             data.cwd = text("cwd");
         }
         Some("turn_context") => {
@@ -82,6 +83,14 @@ fn token_count(data: &mut FileData, line: &Value, payload: &Value, tz: &TimeZone
     let Some(info) = payload.get("info") else { return };
     let Some(total) = info.get("total_token_usage").and_then(Counters::parse) else { return };
     let last = info.get("last_token_usage").and_then(Counters::parse);
+    if let Some(tokens) = last.map(Counters::tokens) {
+        let context = [tokens.cache_read, tokens.cache_write].into_iter();
+        let context = context.fold(tokens.input, u64::saturating_add);
+        if context > 0 {
+            data.codex_context = Some(context);
+            data.first_context = data.first_context.or(data.codex_context);
+        }
+    }
     // Au premier relevé, ou si le cumul recule, seule la dernière réponse est sûre : un cumul
     // hérité d'une autre conversation ne doit pas être recompté.
     let delta = data.codex_total.and_then(|before| total.since(before)).or(last).unwrap_or(total);

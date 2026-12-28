@@ -157,6 +157,18 @@ public struct MerjaAPI: Sendable {
     do { return try Self.decode(from: await call("DELETE", "/v1/sessions/\(id)/waits/\(Self.segment(wait))")) }
     catch let failure as Failure where failure.code == "wait_not_found" { return try await waits(id) }
   }
+  /// Capacité `sessions.recap`, comme les deux suivantes.
+  public func recap(_ id: String) async throws -> Recap { try await get("/v1/sessions/\(id)/recap") }
+  /// `nil` : l'agent écrit s'il le peut, Merja sinon.
+  public func askRecap(_ id: String, source: RecapSource? = nil) async throws -> Recap {
+    try Self.decode(from: await call("POST", "/v1/sessions/\(id)/recap", AskRecap(source: source), timeout: 30))
+  }
+  public func forgetRecap(_ id: String) async throws { _ = try await call("DELETE", "/v1/sessions/\(id)/recap") }
+  /// Capacité `sessions.topic`, comme `decide`.
+  public func topic(_ id: String) async throws -> TopicState { try await get("/v1/sessions/\(id)/topic") }
+  public func decide(_ id: String, _ action: TopicAction) async throws -> TopicOutcome {
+    try Self.decode(from: await call("POST", "/v1/sessions/\(id)/topic", DecideTopic(action: action), timeout: 60))
+  }
   /// Dépose une image pour le prochain message. Elle attend sur le serveur.
   public func add(image: Data, to id: String) async throws -> SavedImage {
     try Self.decode(from: await wire.send(WireRequest("POST", "/v1/sessions/\(id)/images", body: image, type: "application/octet-stream", timeout: 60)))

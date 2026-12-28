@@ -3600,6 +3600,100 @@
         ]
       }
     },
+    "/v1/sessions/{id}/recap": {
+      "get": {
+        "summary": "Reprise d'une session. Capacité `sessions.recap`.",
+        "operationId": "get_sessions_id_recap",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recap"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Demande une reprise. Déjà en cours d'écriture, son état revient sans second envoi.",
+        "operationId": "post_sessions_id_recap",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRecap"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recap"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Oublie la reprise, et retire sa demande de la file si elle n'est pas partie.",
+        "operationId": "delete_sessions_id_recap",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/sessions/{id}/reopen": {
       "post": {
         "summary": "Rouvre un terminal interrompu, en reprenant la conversation quand c'est possible.",
@@ -3783,6 +3877,78 @@
         "responses": {
           "101": {
             "description": "WebSocket"
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{id}/topic": {
+      "get": {
+        "summary": "Changement de sujet en attente. Capacité `sessions.topic`.",
+        "operationId": "get_sessions_id_topic",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicState"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Ce que l'utilisateur décide de la carte.",
+        "operationId": "post_sessions_id_topic",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideTopic"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicOutcome"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4568,6 +4734,22 @@
               "null"
             ],
             "description": "Ce qui sera retenu, pour `allow_session` et `allow_always` : dossier, commande."
+          }
+        }
+      },
+      "AskRecap": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecapSource",
+                "description": "Absent : Merja choisit, l'outil s'il peut répondre."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -5660,6 +5842,13 @@
             "format": "int32",
             "minimum": 0
           },
+          "continues": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Session que celle-ci continue : sa reprise est alors oubliée. Capacité `sessions.recap`."
+          },
           "copy": {
             "oneOf": [
               {
@@ -5802,6 +5991,17 @@
           },
           "tokens": {
             "$ref": "#/components/schemas/TokenUsage"
+          }
+        }
+      },
+      "DecideTopic": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/TopicAction"
           }
         }
       },
@@ -9604,6 +9804,10 @@
             },
             "description": "Images déposées par `POST /v1/sessions/{id}/images`, dans l'ordre."
           },
+          "recap": {
+            "type": "boolean",
+            "description": "Demande de reprise écrite par Merja : la retirer annule la reprise."
+          },
           "resume": {
             "type": "boolean",
             "description": "Reprend le travail arrêté par la limite du compte. Il n'y en a qu'une, en tête."
@@ -9686,6 +9890,56 @@
             "type": "string"
           }
         }
+      },
+      "Recap": {
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "created_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecapSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/RecapState"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RecapSource": {
+        "type": "string",
+        "enum": [
+          "agent",
+          "merja"
+        ]
+      },
+      "RecapState": {
+        "type": "string",
+        "enum": [
+          "none",
+          "writing",
+          "ready",
+          "failed"
+        ]
       },
       "RemovedCopy": {
         "type": "object",
@@ -10666,6 +10920,13 @@
             "format": "int32",
             "minimum": 0
           },
+          "continues": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Session dont celle-ci continue le travail."
+          },
           "conversation_id": {
             "type": [
               "string",
@@ -10763,6 +11024,10 @@
             "description": "Demandes à la suite, celle qui part comprise.",
             "minimum": 0
           },
+          "recap": {
+            "type": "boolean",
+            "description": "Une reprise s'écrit ou attend d'être relue. Capacité `sessions.recap`."
+          },
           "rows": {
             "type": "integer",
             "format": "int32",
@@ -10785,6 +11050,10 @@
           "tool_left": {
             "type": "boolean",
             "description": "L'outil de cette session a rendu la main : il ne reste que le shell. Toujours faux pour une\nsession `shell`."
+          },
+          "topic": {
+            "type": "boolean",
+            "description": "Un changement de sujet attend une décision. Capacité `sessions.topic`."
           },
           "viewers": {
             "type": "integer",
@@ -10916,6 +11185,29 @@
           "running",
           "interrupted"
         ]
+      },
+      "SessionTopic": {
+        "type": "object",
+        "description": "Sujet proposé à part. Texte écrit par une IA : à montrer tel quel, sans l'interpréter.",
+        "required": [
+          "title",
+          "request",
+          "created_at_ms"
+        ],
+        "properties": {
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "request": {
+            "type": "string",
+            "description": "La demande à traiter, 8 000 caractères au plus."
+          },
+          "title": {
+            "type": "string",
+            "description": "80 caractères au plus, sur une ligne."
+          }
+        }
       },
       "SessionUsage": {
         "type": "object",
@@ -11508,6 +11800,45 @@
           "routines",
           "prompts"
         ]
+      },
+      "TopicAction": {
+        "type": "string",
+        "enum": [
+          "open",
+          "stay",
+          "close"
+        ]
+      },
+      "TopicOutcome": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Session",
+                "description": "La session ouverte par `open`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TopicState": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SessionTopic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "Transcript": {
         "type": "object",

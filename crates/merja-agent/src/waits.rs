@@ -77,6 +77,11 @@ pub enum Order {
     Cancel {
         id: String,
     },
+    /// Une demande sans rapport avec la conversation, voir `topic`.
+    Topic {
+        title: String,
+        request: String,
+    },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -482,6 +487,9 @@ pub async fn order(app: &App, session: &str, order: Order) -> Reply {
         Order::Cancel { id } => {
             app.waits.cancel(&app.sessions, session, &id).map(|_| "Attente annulée.".to_owned())
         }
+        Order::Topic { title, request } => {
+            app.topics.propose(app, session, &title, &request).await.map(str::to_owned)
+        }
     };
     match done {
         Ok(text) => Reply { ok: true, text },
@@ -501,7 +509,7 @@ fn refusal(error: &ApiError) -> String {
     }
 }
 
-/// Les deux outils MCP, donnés à toute session Claude ou Codex.
+/// Les deux outils MCP d'attente, donnés à toute session Claude ou Codex.
 #[must_use]
 pub fn tools() -> Vec<Value> {
     let text = json!({ "type": "string" });
@@ -540,7 +548,7 @@ pub fn guide(command: Option<&Path>) -> String {
     guide
 }
 
-/// Appel d'un des deux outils. `None` : ce n'en est pas un.
+/// Appel d'un des outils donnés à toute session. `None` : ce n'en est pas un.
 pub async fn call(
     app: &App,
     session: &str,
@@ -558,6 +566,10 @@ pub async fn call(
             event.zip(text("target")).map(|(event, target)| Order::Wait { event, target, minutes })
         }
         "cancel_notice" => text("id").map(|id| Order::Cancel { id }),
+        "new_topic" => {
+            let both = text("title").zip(text("request"));
+            both.map(|(title, request)| Order::Topic { title, request })
+        }
         _ => return None,
     };
     let Some(request) = request else { return Some(Err("Arguments incomplets.".to_owned())) };

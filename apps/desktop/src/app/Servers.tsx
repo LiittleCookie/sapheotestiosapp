@@ -1,3 +1,4 @@
+import { asksYou } from "./layout";
 import { CaretUpDown, Check, HardDrives, Plus } from "@phosphor-icons/react";
 import { useQueries } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -40,10 +41,7 @@ function useWaiting(servers: Server[]): Record<string, number | undefined> {
     })),
     combine: (lists) =>
       Object.fromEntries(
-        servers.map(({ id }, index) => [
-          id,
-          lists[index]?.data?.filter((session) => session.waiting).length,
-        ]),
+        servers.map(({ id }, index) => [id, lists[index]?.data?.filter(asksYou).length]),
       ),
   });
 }

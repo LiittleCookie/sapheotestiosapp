@@ -249,6 +249,7 @@ impl Line {
                 images: Vec::new(),
                 files: Vec::new(),
                 resume: true,
+                recap: false,
             };
             self.items.insert(0, item);
         }
@@ -388,13 +389,28 @@ impl Lines {
                 "this session has no conversation",
             ));
         }
-        self.push(app, id, message, false)
+        self.push(app, id, message, false, false)
+    }
+
+    /// La demande de reprise, marquée. Rend son identifiant.
+    pub fn ask_recap(&self, app: &App, id: &str, text: &str) -> ApiResult<String> {
+        let text = text.to_owned();
+        let message = AddToQueue { text, images: Vec::new(), files: Vec::new(), resume: false };
+        let queue = self.push(app, id, message, false, true)?;
+        let item = queue.items.last().map(|item| item.id.clone());
+        item.ok_or_else(|| ApiError::conflict("queue_full", "too many messages are waiting"))
     }
 
     /// Message à envoyer avant tout autre, dès que l'outil le permet.
     pub fn first(&self, app: &App, id: &str, text: String) -> ApiResult<Queue> {
         let message = AddToQueue { text, images: Vec::new(), files: Vec::new(), resume: false };
-        self.push(app, id, message, true)
+        self.push(app, id, message, true, false)
+    }
+
+    /// La demande `item` attend-elle encore ou est-elle en train de partir ?
+    #[must_use]
+    pub fn holds(&self, id: &str, item: &str) -> bool {
+        self.read(id).items.iter().any(|one| one.id == item)
     }
 
     /// Demande donnée à l'ouverture. Un outil sans journal n'a droit qu'à celle-là : rien ne dit
@@ -405,10 +421,18 @@ impl Lines {
             id,
             AddToQueue { text, images: Vec::new(), files: Vec::new(), resume: false },
             false,
+            false,
         )
     }
 
-    fn push(&self, app: &App, id: &str, message: AddToQueue, first: bool) -> ApiResult<Queue> {
+    fn push(
+        &self,
+        app: &App,
+        id: &str,
+        message: AddToQueue,
+        first: bool,
+        recap: bool,
+    ) -> ApiResult<Queue> {
         images::find(&self.paths, id, &message.images)?;
         let joined = !message.images.is_empty() || !message.files.is_empty();
         let alone = joined && message.text.trim().is_empty();
@@ -431,8 +455,15 @@ impl Lines {
                 line.resume(Some(text), now);
             } else {
                 let (images, files) = (message.images, message.files);
-                let item =
-                    QueuedMessage { id: item, at_ms: now, text, images, files, resume: false };
+                let item = QueuedMessage {
+                    id: item,
+                    at_ms: now,
+                    text,
+                    images,
+                    files,
+                    resume: false,
+                    recap,
+                };
                 // Celle qui est en train de partir reste la première.
                 let place = if first { usize::from(line.sending) } else { line.items.len() };
                 line.items.insert(place.min(line.items.len()), item);
@@ -446,7 +477,10 @@ impl Lines {
         app.sessions.get(id)?;
         let joined = self.change(&app.sessions, id, |line| {
             let leaving = line.sending && line.items.len() == 1;
-            let last = line.items.last_mut().filter(|last| last.text.starts_with(team::NOTICE));
+            // La demande de reprise reste seule : on la retrouve dans le fil, et on peut la retirer.
+            let joins =
+                |last: &&mut QueuedMessage| last.text.starts_with(team::NOTICE) && !last.recap;
+            let last = line.items.last_mut().filter(joins);
             let Some(last) = last.filter(|_| !leaving) else { return Ok(false) };
             last.text.push('\n');
             last.text.push_str(text);
@@ -617,6 +651,7 @@ async fn deliver(app: &App, id: &str, item: QueuedMessage, limited: bool) {
     let now = now_ms();
     let sending = async {
         let text = files::attach(&app.paths, id, &item.text, &item.files)?;
+        app.topics.prepare(app, id).await;
         app.chats.send(id, &text, &item.images).await
     };
     let sent = tokio::time::timeout(SEND_LIMIT, sending).await;

@@ -8,7 +8,7 @@
 use std::collections::VecDeque;
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, OpenOptions};
-use std::io::{Read, Write};
+use std::io::{IsTerminal, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
@@ -40,10 +40,14 @@ const KEPT: Duration = Duration::from_secs(7 * 24 * 3600);
 const IDLE: Duration = Duration::from_millis(300);
 const DRAIN: Duration = Duration::from_secs(2);
 const ANSWER_LIMIT: Duration = Duration::from_secs(60);
+/// Demande d'un nouveau sujet : octets lus, puis caractères gardés.
+const TOPIC_READ: u64 = 32 * 1024;
+const TOPIC_REQUEST: usize = 8_000;
 
 const HELP: &str = "\
 merja wait checks 12 | port 3000 | session nom  [--minutes N]
 merja cancel ID
+merja topic <<'FIN'               demande sans rapport : une ligne de titre, puis la demande
 via-merja commande args…          sortie abrégée, code conservé
 via-merja --later commande args…  Merja écrit à la fin";
 
@@ -184,6 +188,22 @@ pub fn main(arguments: &[OsString]) -> ExitCode {
                 return usage();
             };
             answered(Order::Wait { event, target: target.to_owned(), minutes })
+        }
+        // Tout sur l'entrée standard : écrite dans la commande, la demande passerait par le shell, qui
+        // exécuterait ce qu'elle cite entre accents graves.
+        (Some("topic"), []) => {
+            let mut request = Vec::new();
+            let input = std::io::stdin();
+            if input.is_terminal() || input.take(TOPIC_READ).read_to_end(&mut request).is_err() {
+                return usage();
+            }
+            let said = String::from_utf8_lossy(&request);
+            let Some((title, request)) = said.trim_start().split_once('\n') else {
+                return usage();
+            };
+            // Bornée ici aussi : un dépôt refuse un fichier trop gros.
+            let request: String = request.trim().chars().take(TOPIC_REQUEST).collect();
+            answered(Order::Topic { title: title.trim().to_owned(), request })
         }
         (Some("cancel"), [id]) => match id.to_str() {
             Some(id) => answered(Order::Cancel { id: id.to_owned() }),
@@ -413,8 +433,18 @@ impl Digest {
     }
 }
 
+/// `via-merja "npm test"` : une commande entière entre guillemets, que son shell aurait découpée.
+/// **Constaté** avec Vibe. Le shell de l'agent a déjà accepté cette ligne : rien de plus n'est permis.
+fn quoted(command: &[OsString]) -> Option<[OsString; 3]> {
+    let [line] = command else { return None };
+    let whole = line.to_str().is_some_and(|line| line.trim().contains(char::is_whitespace));
+    (whole && !Path::new(line).exists()).then(|| ["sh".into(), "-c".into(), line.clone()])
+}
+
 /// Lance la commande, et rend son code de sortie. `quiet` : détachée, rien n'est affiché.
 fn run(command: &[OsString], id: Option<&str>, quiet: bool) -> ExitCode {
+    let line = quoted(command);
+    let command = line.as_ref().map_or(command, |line| line.as_slice());
     let id = id.filter(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_hexdigit()));
     let log = id.and_then(create_log);
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {

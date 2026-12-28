@@ -5,7 +5,8 @@
 // 212 000 tokens), « limite » (le compte refuse, limite de 5 heures atteinte), « relectures » (les
 // sous-agents rendent leur travail), « équipe » (deux agents ouverts par les outils que Merja donne à
 // celle qui dirige), « attends » (demande à Merja de prévenir quand le port
-// de `~/.demo/port`, 4321 sinon, répond), sinon une courte réponse diffusée. Avec `~/.demo/ask-folder`, il demande d'abord
+// de `~/.demo/port`, 4321 sinon, répond), un message contenant « sujet » (propose un changement de
+// sujet), une demande de reprise de Merja (répond par la reprise), sinon une courte réponse diffusée. Avec `~/.demo/ask-folder`, il demande d'abord
 // d'approuver chaque dossier. `/effort` ouvre le curseur d'effort. Sans rien, aucun effort n'est
 // enregistré ; `~/.demo/saved-effort` en donne un. `~/.demo/effort-screen` fait montrer un écran
 // inattendu : `inconnu` à la place du curseur, `confirmation` après `s`. Lancé à la main, sans `--settings`, il n'a aucun hook : il note ce qu'il
@@ -368,6 +369,26 @@ function converse() {
     await stream("J'attends que le port réponde : Merja m'écrira.");
   }
 
+  // Une demande sans rapport, dans une conversation devenue lourde : la taille est notée au journal,
+  // comme une vraie réponse, et Merja décide seule d'afficher la carte.
+  async function topic() {
+    const merja = await connect();
+    if (!merja) return stream("Je traite la demande ici.");
+    const size = (tokens) => ({ input_tokens: 40, cache_read_input_tokens: tokens, cache_creation_input_tokens: 160, output_tokens: 90 });
+    // Merja compare à la première réponse : la démonstration en a parfois déjà une, bien plus lourde.
+    const known = /"input_tokens":(\d+),"cache_read_input_tokens":(\d+),"cache_creation_input_tokens":(\d+)/.exec(fs.readFileSync(journal, "utf8"));
+    const first = known ? known.slice(1).reduce((sum, count) => sum + Number(count), 0) : 21_000;
+    if (!known) block({ type: "text", text: "Je relis la conversation." }, undefined, size(first));
+    block({ type: "text", text: "C'est un autre sujet." }, undefined, size(Math.max(120_000, 3 * first)));
+    const input = { title: "Refonte de la page contact", request: "Refais la page contact avec un plan d'accès et un formulaire court." };
+    const id = use("mcp__merja__new_topic", input);
+    const { content } = await merja.call("new_topic", input);
+    result(id, content, content);
+    finishLines("merja, new_topic", content[0].text);
+    merja.child.kill();
+    await stream(content[0].text.startsWith("L'utilisateur choisit") ? "Je vous laisse choisir." : "Je traite la demande ici.");
+  }
+
   function finishLines(title, detail) {
     log(`\n${g}●${r} ${title}\n  ${d}${detail}${r}`);
   }
@@ -474,7 +495,10 @@ function converse() {
         fs.writeFileSync(path.join(agents, name), JSON.stringify({ ...meta, finished: true }));
       }
     }
-    if (word === "écriture") {
+    if (word.startsWith("merja : écris la reprise")) {
+      await stream("## But\nProposer les créneaux du samedi à la réservation.\n\n## Fait\nHoraires et formulaire mis à jour, 12 tests réussis.\n\n## Reste à faire\nRelire la grille des tarifs.\n\n## Fichiers\nsrc/horaires.ts, src/components/Reservation.astro");
+    } else if (word.includes("sujet") && !word.startsWith("merja : ")) await topic();
+    else if (word === "écriture") {
       fs.appendFileSync(path.join(cwd, "src/horaires.ts"), "export const dimanche = [];\n");
       await stream("J'ai ajouté le dimanche aux horaires.");
     } else if (word === "avertissement") await warning();

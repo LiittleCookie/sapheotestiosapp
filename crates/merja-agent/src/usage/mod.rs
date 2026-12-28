@@ -81,6 +81,12 @@ struct FileData {
     /// Relecture de la conversation principale, par jour. Claude seulement.
     habits: BTreeMap<String, Habits>,
     last: Option<habits::Last>,
+    /// Contexte de la première réponse, pour dire de combien la conversation a grossi.
+    first_context: Option<u64>,
+    /// Contexte de la dernière réponse Codex.
+    codex_context: Option<u64>,
+    /// Journal d'un sous-agent Codex : son contexte n'est pas celui de la conversation.
+    codex_side: bool,
     /// Dernières réponses Claude vues, pour ne compter chacune qu'une fois.
     recent: Vec<claude::Seen>,
     /// Dernier cumul Codex lu.
@@ -327,6 +333,22 @@ impl UsageIndex {
                 && file.data.conversation_id.as_deref() == Some(conversation)
         });
         own.map(|(path, _)| PathBuf::from(path)).collect()
+    }
+
+    /// Contexte de la dernière et de la première réponse d'une conversation. `None` : l'un des deux
+    /// est inconnu.
+    #[must_use]
+    pub fn context(&self, conversation: &str) -> Option<(u64, u64)> {
+        let state = self.inner.lock();
+        let own = state.index.files.values().filter(|file| {
+            !file.data.codex_side && file.data.conversation_id.as_deref() == Some(conversation)
+        });
+        let seen = own.filter_map(|file| {
+            let data = &file.data;
+            let last = data.last.as_ref().map(|last| last.context).or(data.codex_context)?;
+            Some((data.observed_at_ms, (last, data.first_context?)))
+        });
+        seen.max_by_key(|(at, _)| *at).map(|(_, context)| context)
     }
 
     #[must_use]

@@ -194,6 +194,27 @@ pub async fn launch_options(app: &App, request: LaunchRequest) -> ApiResult<Laun
     Ok(LaunchOptions { models: read.models, model: read.model.or(model), effort })
 }
 
+/// Niveau conseillé pour une demande, seulement si l'utilisateur n'en a enregistré aucun : sinon
+/// l'outil applique le sien.
+pub async fn advised_for(
+    app: &App,
+    kind: SessionKind,
+    account_id: Option<String>,
+    cwd: &str,
+    text: &str,
+) -> Option<String> {
+    let request = LaunchRequest {
+        kind,
+        assistant: None,
+        account_id,
+        cwd: Some(cwd.to_owned()),
+        model: None,
+        text: Some(text.to_owned()),
+    };
+    let chosen = launch_options(app, request).await.ok()?.effort?.chosen;
+    chosen.level.filter(|_| chosen.from == ChosenFrom::Advice)
+}
+
 /// Certains modèles gardent ce qu'ils ont lu quand l'effort change.
 fn cache_effect(model: Option<&str>) -> CacheEffect {
     let parsed = model.and_then(|model| {

@@ -18,11 +18,14 @@ export function Weight({
   session,
   busy,
   onSend,
+  onContinue,
 }: {
   server: string;
   session: string;
   busy: boolean;
   onSend: (command: string) => Promise<unknown>;
+  /** Absent quand la session ne peut pas écrire de reprise, ou en a déjà une. */
+  onContinue?: (() => void) | undefined;
 }) {
   const usage = useApi<Schemas["Usage"]>(server, "usage", "/v1/usage?days=30").data;
   const now = useNow();
@@ -40,6 +43,18 @@ export function Weight({
       {(close) => (
         <div className={css.weight}>
           <p>{cold ? text.cold(count(tokens)) : text.warm(count(tokens))}</p>
+          {onContinue && (
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                onContinue();
+              }}
+            >
+              <strong>{t.chat.recap.offer.title}</strong>
+              <small>{t.chat.recap.offer.body}</small>
+            </button>
+          )}
           {(["clear", "compact"] as const).map((command) => (
             <button
               key={command}

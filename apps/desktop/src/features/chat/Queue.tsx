@@ -12,7 +12,8 @@ import css from "./chat.module.css";
 const text = t.chat.queue;
 
 type Queue = Schemas["Queue"];
-export type Queued = Schemas["QueuedMessage"];
+// `recap` : la demande de reprise, écrite par Merja. Un agent plus ancien ne le dit pas.
+export type Queued = Schemas["QueuedMessage"] & { recap?: boolean };
 
 /** Demandes à la suite d'une session. `queue` manque si l'agent est trop ancien pour les garder. */
 export function useQueue(server: string, session: Session) {
@@ -70,7 +71,8 @@ export function Waiting({
   const { queue } = line;
   const act = useAction((action: () => Promise<void>) => action());
   if (!queue?.items.length) return null;
-  const { hold, resumes_at_ms: at, items } = queue;
+  const { hold, resumes_at_ms: at } = queue;
+  const items: Queued[] = queue.items;
   const paused = hold === "paused" || hold === "failed";
   /** Retirée d'abord : partie entre-temps, elle ne doit pas revenir une seconde fois. */
   const take = (item: Queued, then?: (item: Queued) => void) =>
@@ -99,9 +101,11 @@ export function Waiting({
         {items.map((item) => {
           const images = item.images?.length ?? 0;
           const files = item.files?.length ?? 0;
-          const label = item.resume
-            ? text.resumed
-            : item.text || (files ? text.attachments(images + files) : text.images(images));
+          const label = item.recap
+            ? text.recap
+            : item.resume
+              ? text.resumed
+              : item.text || (files ? text.attachments(images + files) : text.images(images));
           const pictures = item.text ? images : 0;
           return (
             <li key={item.id}>
@@ -119,12 +123,12 @@ export function Waiting({
                 </small>
               )}
               <div>
-                {onEdit && !item.resume && (
+                {onEdit && !item.resume && !item.recap && (
                   <IconButton label={text.edit} side="top" onClick={() => take(item, onEdit)}>
                     <PencilSimple size={15} />
                   </IconButton>
                 )}
-                {onSend && (
+                {onSend && !item.recap && (
                   <IconButton label={text.sendNow} side="top" onClick={() => take(item, onSend)}>
                     <ArrowUp size={15} />
                   </IconButton>
@@ -142,16 +146,32 @@ export function Waiting({
 }
 
 /** À la limite du compte, reprendre tout seul quand il revient. */
-export function Comeback({ line, until }: { line: Line; until: number | null }) {
+export function Comeback({
+  line,
+  until,
+  onContinue,
+}: {
+  line: Line;
+  until: number | null;
+  onContinue?: (() => void) | undefined;
+}) {
   const act = useAction(() => line.add({ text: "Continue", resume: true }));
-  if (!line.queue || line.queue.items.length > 0) return null;
+  // Une suite déjà prévue repartira seule : il reste à proposer d'aller ailleurs.
+  const resumable = line.queue?.items.length === 0;
+  if (!resumable && !onContinue) return null;
   return (
-    <section className={css.queue} aria-label={text.title}>
+    <section
+      className={`${css.queue} ${css.recap}`}
+      aria-label={resumable ? text.title : text.reached}
+    >
       <header>
         <p data-tone="warn">{text.reached}</p>
-        <Button busy={act.isPending} onClick={() => act.mutate(undefined)}>
-          {until === null ? text.comeBack : text.comeBackAt(when(until))}
-        </Button>
+        {onContinue && <Button onClick={onContinue}>{t.chat.recap.offer.title}</Button>}
+        {resumable && (
+          <Button busy={act.isPending} onClick={() => act.mutate(undefined)}>
+            {until === null ? text.comeBack : text.comeBackAt(when(until))}
+          </Button>
+        )}
       </header>
       {act.error && <FailureNotice failure={act.error} />}
     </section>

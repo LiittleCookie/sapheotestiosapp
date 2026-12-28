@@ -258,7 +258,8 @@ fn history_replays_turns_with_their_errors_and_merges_with_what_is_already_there
         json!({"id": "t2", "status": "inProgress"}),
     ];
     let user = json!({"type": "userMessage", "id": "u1", "content": [
-        {"type": "text", "text": "erreur"}, {"type": "localImage", "path": "/x.png"}]});
+        {"type": "text", "text": format!("erreur\n{}", crate::chat::TOPIC_TOOL)},
+        {"type": "localImage", "path": "/x.png"}]});
     let entries = [
         json!({"turnId": "t1", "item": user}),
         json!({"turnId": "t2", "item": command("inProgress")}),

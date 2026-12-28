@@ -558,10 +558,18 @@ le seul service central de Merja, et il ne peut ni lire ni parler à la place d'
   envoi, GitHub montre encore le commit d'avant.
 - Commandes courtes (`shortcmd.rs`) : le binaire de l'agent, appelé par un autre nom depuis `state/bin`, en tête du PATH de l'outil seul.
   Deux noms pour les autorisations : « toujours autoriser ce qui commence par merja » ne doit pas ouvrir `via-merja`, qui lance n'importe
-  quoi. **Constaté** : le bac à sable de Codex refuse la socket de l'agent. La demande est alors déposée dans un dossier privé de la session
+  quoi. Ses arguments restent séparés, sauf une commande entière entre guillemets, confiée à `sh` : les agents l'écrivent souvent ainsi.
+  **Constaté** : le bac à sable de Codex refuse la socket de l'agent. La demande est alors déposée dans un dossier privé de la session
   sous `/tmp` (`dropbox.rs`), et ne vaut que pour cette session.
 - **Constaté** avec Codex 0.180 : ses terminaux partagent un service en arrière-plan, qui ne reçoit pas tous les `-c` du lancement. Le relais
   (`chat/codex/bridge.rs`) joint donc les réglages de Merja à l'ouverture de chaque conversation.
+- Reprise (`recap.rs`) : une demande marquée passe par la file, la réponse est lue dans le fil une fois l'outil au repos. Sans réponse en
+  3 minutes, ou à la limite du compte, Merja l'écrit sans IA. L'ancienne conversation n'est jamais modifiée.
+- Changement de sujet (`topic.rs`) : l'IA signale, Merja décide si la carte vaut la peine, l'utilisateur choisit. Seuils : 100 000 tokens et
+  le double de la première réponse. **Constaté** avec Claude Code, Codex et Vibe : dite une fois au départ, la consigne est oubliée. Elle est
+  donc rappelée avec la demande, seulement quand une carte serait montrée : par le hook de Claude Code, qui vaut aussi pour ce qui est
+  tapé au terminal, et à la fin du message pour les autres, d'où les apps la retirent. La commande lit son texte dans l'entrée standard : en
+  argument, le shell exécuterait ce qui est entre accents graves.
 - **Mesuré et écarté** : une limite de sortie plus basse dans Claude Code (`bashOutputMaxChars`), sans gain net.
 - Une équipe passe par un serveur MCP propre à la session qui dirige (`team.rs`) : `merja-agent team`, lancé par l'outil,
   relaie chaque appel à l'agent par sa socket locale. Cinq outils : `start_agent`, `list_agents`, `read_agent`,

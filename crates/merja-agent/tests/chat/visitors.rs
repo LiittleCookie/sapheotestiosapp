@@ -267,6 +267,33 @@ async fn two_agents_in_one_folder_keep_their_own_conversation() {
     assert!(!says(&first, "second") && !says(&second, "premier"));
 }
 
+/// Une note dite une seule fois est oubliée : ce rappel suit chaque demande, mais seulement quand une
+/// carte serait montrée, donc ici à partir de la sixième, le contexte étant inconnu.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_without_mcp_is_reminded_to_report_a_subject_once_it_pays() {
+    let mut stage = stage();
+    stage.start().await;
+    let body = json!({
+        "kind": "assistant", "assistant": "vibe", "cwd": "atelier-velo", "prompt": "point 1",
+    });
+    let id = open(&stage, body).await["id"].as_str().unwrap().to_owned();
+    stage.chat(&id, "réponse", |chat| says(chat, "Reçu : point 1")).await;
+    stage.idle(&id).await;
+    let mut chat = Value::Null;
+    for n in 2..=6 {
+        let reminded = chat["items"].to_string().contains("compare d'abord cette demande");
+        assert!(!reminded, "trop tôt, avant la demande {n} : {chat:#}");
+        assert_eq!(stage.send(&id, &format!("point {n}")).await.0, StatusCode::ACCEPTED);
+        let said = format!("Reçu : point {n}");
+        chat = stage.chat(&id, "suite", |chat| says(chat, &said)).await;
+        stage.idle(&id).await;
+    }
+    let chat = stage.chat(&id, "rappel", |chat| says(chat, "compare d'abord cette demande")).await;
+    let mut items = chat["items"].as_array().unwrap().iter().map(|item| &item["content"]);
+    let last = items.rfind(|content| content["type"] == "user").unwrap();
+    assert_eq!(last["text"], "point 6", "le fil ne montre pas le rappel");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_without_hooks_opens_with_its_request() {
     let mut stage = stage();

@@ -154,6 +154,15 @@ async fn service(listener: UnixListener, turns: mpsc::UnboundedSender<Value>) {
                 let call: Value = serde_json::from_str(&text).unwrap();
                 let result = match call["method"].as_str() {
                     Some("thread/loaded/list") => json!({ "data": ["conv-1"] }),
+                    // Cinq demandes déjà faites : la prochaine porte le rappel de changement de sujet.
+                    Some("thread/items/list") => {
+                        let said = |n: u32| {
+                            json!({ "turnId": "t1", "item": { "type": "userMessage",
+                                "id": format!("u{n}"),
+                                "content": [{ "type": "text", "text": format!("point {n}") }] } })
+                        };
+                        json!({ "data": (1..=5).map(said).collect::<Vec<_>>() })
+                    }
                     Some("turn/start") => {
                         turns.send(call["params"].clone()).unwrap();
                         json!({})
@@ -170,7 +179,7 @@ async fn service(listener: UnixListener, turns: mpsc::UnboundedSender<Value>) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn codex_gets_the_new_level_with_the_next_message_only() {
+async fn codex_gets_the_new_level_once_and_the_subject_reminder_with_each_message() {
     let mut stage = Stage::new();
     stage.program("codex", CODEX);
     stage.program("codex-models.js", include_str!("../../../merja-client/dev/codex-models.js"));
@@ -206,7 +215,10 @@ async fn codex_gets_the_new_level_with_the_next_message_only() {
     assert_eq!(session["effort"], "high", "{session}");
     for expected in [json!("high"), Value::Null] {
         assert_eq!(stage.send(&id, "salut").await.0, StatusCode::ACCEPTED);
-        assert_eq!(started.recv().await.unwrap()["effort"], expected);
+        let turn = started.recv().await.unwrap();
+        assert_eq!(turn["effort"], expected);
+        let said = turn["input"][0]["text"].as_str().unwrap();
+        assert!(said.starts_with("salut\n[Merja : ") && said.contains("`new_topic`"), "{said}");
     }
 }
 

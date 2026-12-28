@@ -24,6 +24,11 @@ import SwiftUI
   private(set) var queue: Queue?
   /// Ce que la session attend avant de reprendre seule.
   private(set) var waits: [Wait] = []
+  /// La reprise en cours d'écriture ou à relire, et la carte de changement de sujet.
+  private(set) var recap: Recap?
+  private(set) var topic: SessionTopic?
+  /// La mesure d'une conversation longue au moment où une commande est partie.
+  var settled: Int?
   /// États gardés avant chaque demande, pour proposer le retour sur la demande elle-même.
   private(set) var points: [RestorePoint] = []
   /// Images jointes au prochain message.
@@ -80,11 +85,43 @@ import SwiftUI
     } while again
     if queue?.items.isEmpty == false { await readQueue() }
     if !waits.isEmpty { await readWaits(capable: true, count: waits.count) }
+    if recap != nil { await readRecap(capable: true, flagged: true) }
+    if topic != nil { await readTopic(capable: true, flagged: true) }
   }
 
   func readWaits(capable: Bool, count: Int) async { waits = await api.waiting(session, capable: capable, count: count, known: waits) }
 
   func stopWaiting(_ wait: Wait) async throws { waits = try await api.stopWaiting(session, wait.id).items }
+
+  // MARK: Continuer ailleurs
+
+  func readRecap(capable: Bool, flagged: Bool) async { recap = await api.carried(session, capable: capable, flagged: flagged, known: recap) }
+  func readTopic(capable: Bool, flagged: Bool) async { topic = await api.proposed(session, capable: capable, flagged: flagged, known: topic) }
+
+  func askRecap(_ source: RecapSource?) async throws { recap = try await api.askRecap(session, source: source) }
+
+  func forgetRecap() async throws {
+    try await api.forgetRecap(session)
+    carried()
+  }
+
+  /// La reprise a servi, ou n'est plus voulue.
+  func carried() { (recap, savedRecap) = (nil, nil) }
+
+  /// Le texte modifié survit à l'écran fermé et à un envoi manqué.
+  var savedRecap: String? {
+    get { Vault.shared.string(forKey: "recap.\(session)") }
+    set { Vault.shared.set(newValue, forKey: "recap.\(session)") }
+  }
+
+  /// `/clear` ou `/compact`, sans emporter les images ni les fichiers du champ.
+  func command(_ command: LongTalk.Command) async throws { try await api.say(session, command.rawValue) }
+
+  func decide(_ action: TopicAction) async throws -> TopicOutcome {
+    let done = try await api.decide(session, action)
+    topic = nil
+    return done
+  }
 
   /// Un agent plus ancien n'en garde pas : la liste reste vide.
   func readPoints() async { if let found = try? await api.points(session) { points = found.items } }
@@ -144,7 +181,10 @@ import SwiftUI
   }
 
   func pause(_ paused: Bool) async throws { queue = try await api.pauseQueue(session, paused) }
-  func unqueue(_ item: QueuedMessage) async throws { queue = try await api.unqueue(session, item.id) }
+  func unqueue(_ item: QueuedMessage) async throws {
+    queue = try await api.unqueue(session, item.id)
+    if item.recap { carried() }
+  }
 
   /// Revient dans le champ. Retirée d'abord : partie entre-temps, elle ne doit pas revenir.
   func edit(_ item: QueuedMessage) async throws {

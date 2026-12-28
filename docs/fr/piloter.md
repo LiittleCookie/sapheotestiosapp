@@ -38,6 +38,8 @@ ancien ignore un champ qu'il ne connaît pas, sans le dire.
 | `projects.worktrees` | tous les worktrees d'un projet |
 | `projects.labels` | nom et note d'un worktree, couleur d'un projet |
 | `sessions.waits` | attentes, commande `merja` et ses outils |
+| `sessions.recap` | reprise d'une conversation et `continues` |
+| `sessions.topic` | changement de sujet signalé par l'outil |
 | `usage.limits` | limites Claude relevées sans session ouverte |
 | `accounts.rename` | nom d'un compte |
 | `push.relay` | `relay` dans l'inscription d'un iPhone : un serveur sans clé d'Apple passe par le relais |
@@ -212,6 +214,39 @@ standard. Une autorisation durable n'est jamais proposée pour une commande qui 
 Claude Code et Codex reçoivent aussi le serveur MCP `merja` (`notify_when`, `cancel_notice`). Gemini et Mistral Vibe reçoivent une
 courte note à la fin du premier message, retirée du fil. Le bac à sable de Codex refuse la socket : la commande dépose alors sa
 demande dans un dossier propre à la session, sous `/tmp`, et `via-merja --later` reste au premier plan.
+
+## Reprise dans une nouvelle session
+
+Capacité `sessions.recap`.
+
+```bash
+merja http://merja/v1/sessions/$ID/recap -d '{"source": null}'
+merja http://merja/v1/sessions/$ID/recap
+merja -X DELETE http://merja/v1/sessions/$ID/recap
+```
+
+`state` vaut `none`, `writing`, `ready` ou `failed`. Avec `source` à `agent`, Merja met une courte demande dans la file
+(marquée `recap` ; la retirer annule la reprise) et lit la réponse une fois l'outil au repos. Avec `merja`, il l'écrit
+sans IA : demandes, dernière réponse, fichiers modifiés, dossier, branche. `null` laisse choisir. Si l'outil ne peut pas
+répondre, ou n'a rien rendu 3 minutes après l'envoi, la reprise de Merja la remplace et `source` le dit.
+
+`continues` à la création d'une session désigne celle qu'elle continue : la reprise de l'origine est alors effacée.
+
+## Changement de sujet
+
+Capacité `sessions.topic`. Claude et Codex ont l'outil `new_topic`, les autres la commande `merja topic <<'FIN'` : une
+ligne de titre, puis la demande, que le shell n'interprète pas. Merja décide seul d'afficher la carte : contexte d'au
+moins 100 000 tokens et deux fois celui de la première réponse (contexte inconnu : au moins 6 demandes), ni titre déjà refusé ni deux refus,
+ni équipe ni tâche programmée, et au moins 6 demandes depuis le dernier `stay`. Un rappel accompagne chaque demande pour laquelle la
+carte serait montrée : par son hook pour Claude Code, à la fin du message et retiré du fil pour les autres.
+
+```bash
+merja http://merja/v1/sessions/$ID/topic
+merja http://merja/v1/sessions/$ID/topic -d '{"action": "open"}'
+```
+
+`open` ouvre une session neuve (même outil, dossier, compte et mode) avec la demande, `stay` fait traiter la demande
+ici, `close` retire la carte. Écrire autre chose dans la session la retire aussi. `Session.waiting` n'est pas touché.
 
 ## Copies et worktrees
 

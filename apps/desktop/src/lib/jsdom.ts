@@ -17,6 +17,7 @@ Object.assign(window, {
 
 // jsdom ne sait pas animer : une animation y est finie dès qu'elle commence.
 Object.assign(Element.prototype, {
+  scrollIntoView: nothing,
   animate: () => {
     const animation = {
       cancel: nothing,

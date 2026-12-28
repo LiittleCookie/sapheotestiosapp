@@ -126,6 +126,9 @@ struct SessionView: View {
         // Pendant que l'agent travaille, le bouton du champ sert à l'arrêter : les mains libres restent ici.
         if store.conversing(session) == .open, session.state != .interrupted { Button("Mains libres", systemImage: "waveform") { talk(session) } }
         if session.kind.talks { Button("Changer de compte", systemImage: "person.crop.circle") { isMoving = true } }
+        if Carryover.offered(session, capable: store.can("sessions.recap")) {
+          Button(Carryover.offer, systemImage: "arrow.turn.up.right") { model.sheet = .carry(session.id) }
+        }
         if store.can("sessions.effort"), let level = session.effort, session.state != .interrupted {
           Button { isTuning = true } label: {
             Text(Effort.title)

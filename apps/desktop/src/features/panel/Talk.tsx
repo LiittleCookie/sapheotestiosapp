@@ -1,7 +1,7 @@
 import { ArrowSquareOut } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useCan } from "@/app/data";
-import { labelOf, resumesAlone, talkOf } from "@/app/layout";
+import { asksYou, labelOf, resumesAlone, talkOf } from "@/app/layout";
 import { ChatView } from "@/features/chat/ChatView";
 import type { Server, Session } from "@/lib/api";
 import { api, client, useAction } from "@/lib/server";
@@ -16,7 +16,7 @@ const text = t.panel;
 
 function stateOf(session: Session): string {
   if (session.state === "interrupted") return text.state.interrupted;
-  if (session.waiting) return text.state.asking;
+  if (asksYou(session)) return text.state.asking;
   if (resumesAlone(session)) return t.shell.session.resumes;
   return session.working ? text.state.working : text.state.idle;
 }
@@ -89,6 +89,7 @@ export function Talk({
             onTerminal={() => open("terminal")}
             onReopen={() => reopen.mutate(session.id)}
             onSettings={() => openMerja()}
+            onOpen={(next) => openMerja({ server: server.id, session: next.id, mode: "chat" })}
             since={since}
             stopKey={false}
           />

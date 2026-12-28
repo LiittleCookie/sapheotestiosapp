@@ -152,6 +152,15 @@ pub struct Session {
     /// Attentes en cours : la session n'a pas fini.
     #[serde(default)]
     pub waits: u32,
+    /// Une reprise s'écrit ou attend d'être relue. Capacité `sessions.recap`.
+    #[serde(default)]
+    pub recap: bool,
+    /// Un changement de sujet attend une décision. Capacité `sessions.topic`.
+    #[serde(default)]
+    pub topic: bool,
+    /// Session dont celle-ci continue le travail.
+    #[serde(default)]
+    pub continues: Option<String>,
     pub cols: u16,
     pub rows: u16,
     /// Clients reliés en ce moment au terminal.
@@ -211,6 +220,9 @@ pub struct CreateSession {
     pub min_cols: Option<u16>,
     #[serde(default)]
     pub min_rows: Option<u16>,
+    /// Session que celle-ci continue : sa reprise est alors oubliée. Capacité `sessions.recap`.
+    #[serde(default)]
+    pub continues: Option<String>,
 }
 
 impl CreateSession {
@@ -233,6 +245,7 @@ impl CreateSession {
             effort: None,
             min_cols: None,
             min_rows: None,
+            continues: None,
         }
     }
 }

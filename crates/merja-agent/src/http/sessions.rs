@@ -98,6 +98,8 @@ pub async fn close(State(app): Shared, Path(id): Path<String>) -> ApiResult<Stat
     app.sessions.close(&id).await?;
     app.queue.forget(&id);
     app.waits.forget(&app, &id);
+    app.recaps.forget(&app, &id);
+    app.topics.forget(&app.sessions, &id);
     app.chats.points().forget(&id).await;
     if let Some(member) = awaited {
         team::closed(&app, &member);

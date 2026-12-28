@@ -227,6 +227,18 @@ const failures: Record<string, { what: string; fix: string }> = {
     what: "Cette session n’existe plus",
     fix: "Elle a été terminée, peut-être depuis un autre appareil.",
   },
+  recap_unavailable: {
+    what: "Cette session ne peut pas préparer de reprise",
+    fix: "Ouvrez une conversation avec un outil d’IA.",
+  },
+  recap_empty: {
+    what: "Il n’y a encore rien à reprendre",
+    fix: "Écrivez une première demande, puis réessayez.",
+  },
+  topic_not_found: {
+    what: "Cette proposition n’est plus là",
+    fix: "Elle a déjà été réglée, ici ou sur un autre appareil.",
+  },
   session_starting: {
     what: "La session n’est pas encore prête",
     fix: "Attendez un instant, ou regardez le terminal : l’outil y pose peut-être une question.",
