@@ -13,8 +13,10 @@ extension MerjaUITests {
     let reason = find("Léger : un petit changement.")
     for _ in 0..<4 where !(reason.waitForExistence(timeout: 3) && reason.isHittable) { app.swipeUp() }
     expect(reason, "le conseil et sa raison")
-    XCTAssertTrue(app.buttons["Léger (low)"].isSelected, "le niveau conseillé est choisi")
-    XCTAssertFalse(app.buttons["Moyen (medium)"].isSelected, "un seul niveau choisi")
+    // Menu fermé, seul le niveau choisi est à l'écran.
+    let level = { (name: String) in self.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", name, name)).firstMatch }
+    expect(level("Léger (low)"), "le niveau conseillé est choisi")
+    XCTAssertFalse(level("Moyen (medium)").exists, "un seul niveau choisi")
     shoot("154 réflexion conseillée")
     app.navigationBars.buttons["Fermer"].tap()
   }

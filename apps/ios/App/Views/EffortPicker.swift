@@ -9,8 +9,8 @@ struct EffortPicker: View {
   var body: some View {
     if let options = pick.options, !options.models.isEmpty || options.effort != nil {
       Section {
-        if !options.models.isEmpty { menu(options.models) }
         if let effort = options.effort { levels(effort) }
+        if !options.models.isEmpty { menu(options.models) }
       }
       .listRowBackground(Ink.card)
     }
@@ -30,14 +30,17 @@ struct EffortPicker: View {
     }
   }
 
-  private func levels(_ effort: LaunchEffort) -> some View {
-    let selected = effort.selected(touched: pick.touched)
-    return VStack(alignment: .leading, spacing: 10) {
-      Text(Effort.title)
-      // Côte à côte ; en liste quand la largeur manque.
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: 4) { ForEach(effort.levels) { button($0, selected: selected) } }
-        VStack(spacing: 4) { ForEach(effort.levels) { button($0, selected: selected) } }
+  /// Une ligne à menu, comme l'outil et le modèle, et la raison dessous.
+  @ViewBuilder private func levels(_ effort: LaunchEffort) -> some View {
+    let selected = Binding<String?> { effort.selected(touched: pick.touched) } set: { level in
+      Haptics.tick()
+      pick.touched = level
+    }
+    VStack(alignment: .leading, spacing: 6) {
+      Picker(Effort.title, selection: selected) {
+        // Le niveau en cours peut manquer à la liste du modèle.
+        if selected.wrappedValue == nil { Text("Habituel").tag(String?.none) }
+        ForEach(effort.levels) { Text(Effort.name($0.id, step: $0.step)).tag(String?.some($0.id)) }
       }
       Text(effort.line(touched: pick.touched, tool: tool)).font(.footnote).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
       if let advice = effort.offered(touched: pick.touched) {
@@ -45,29 +48,6 @@ struct EffortPicker: View {
           .buttonStyle(.borderless).frame(minHeight: 44, alignment: .leading)
       }
     }
-    .padding(.vertical, 4)
-  }
-
-  private func button(_ level: EffortLevel, selected: String?) -> some View {
-    let isOn = level.id == selected
-    let plain = Effort.plainName(level.step)
-    return Button {
-      Haptics.tick()
-      pick.touched = level.id
-    } label: {
-      VStack(spacing: 0) {
-        Text(plain ?? level.id).font(.subheadline.weight(isOn ? .semibold : .regular))
-        if plain != nil { Text(level.id).font(.caption2) }
-      }
-      .lineLimit(1).fixedSize()
-      .foregroundStyle(isOn ? Ink.card : Color.primary)
-      .padding(.horizontal, 6)
-      .frame(maxWidth: .infinity, minHeight: 44)
-      .background(isOn ? Ink.action : Ink.sunken, in: .rect(cornerRadius: 14))
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(Effort.name(level.id, step: level.step))
-    .accessibilityAddTraits(isOn ? .isSelected : [])
   }
 }
 
