@@ -155,7 +155,7 @@ where
     }
     tokio::fs::rename(&partial, folder.join(&name)).await.map_err(failed)?;
     discard.0 = None;
-    Ok(SavedFile { id, name, size })
+    Ok(SavedFile { id, name, size, text: None })
 }
 
 /// Chemins des fichiers d'un message, dans l'ordre.

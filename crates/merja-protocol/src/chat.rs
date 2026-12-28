@@ -302,6 +302,19 @@ pub struct SavedFile {
     pub name: String,
     /// En octets.
     pub size: u64,
+    /// PDF : son texte est-il lisible sans l'ouvrir ? `None` : autre fichier, ou pas encore su.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<FileText>,
+}
+
+/// Texte d'un PDF joint. Capacité `files.pdf_text`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FileText {
+    /// Rangé à côté de l'original, dans `<nom>.md`.
+    Extracted,
+    /// Scan ou images seulement : l'original part seul.
+    Missing,
 }
 
 /// Image déposée pour une session, gardée quelques jours.

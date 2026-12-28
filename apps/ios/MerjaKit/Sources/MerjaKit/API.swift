@@ -1483,6 +1483,18 @@ public struct FileChange: Codable, Hashable, Sendable {
   }
 }
 
+/// Texte d'un PDF joint. Capacité `files.pdf_text`.
+public enum FileText: String, Codable, Hashable, Sendable, CaseIterable {
+  case extracted
+  case missing
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
 /// Réglage de Claude Code à revoir. Aucune valeur de fichier n'est transmise.
 public struct Finding: Codable, Hashable, Sendable, Identifiable {
   public var accountId: String?
@@ -4395,11 +4407,13 @@ public struct SavedFile: Codable, Hashable, Sendable, Identifiable {
   public var name: String
   /// En octets.
   public var size: Int
+  public var text: FileText?
 
-  public init(id: String, name: String, size: Int) {
+  public init(id: String, name: String, size: Int, text: FileText? = nil) {
     self.id = id
     self.name = name
     self.size = size
+    self.text = text
   }
 }
 
