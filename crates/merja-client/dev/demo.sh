@@ -19,6 +19,7 @@ mkdir -p "$HOME/projets"
 p="$HOME/projets/atelier-velo"
 git init -qb main "$p"
 mkdir -p "$p/src/pages" "$p/src/components"
+echo '{ "name": "atelier-velo", "scripts": { "build": "astro build", "test": "vitest run" } }' > "$p/package.json"
 echo '# Atelier vélo' > "$p/README.md"; commit "$p" 216 "Premier commit"
 printf 'export const heures = ["9h", "18h"];\n' > "$p/src/horaires.ts"; commit "$p" 144 "Ajouter les horaires d'ouverture"
 # Une branche revenue dans main, une ouverte ailleurs par un agent, et celle du dossier.

@@ -21,4 +21,24 @@ extension MerjaUITests {
     settle(2)
     shoot("162 PDF envoyés")
   }
+
+  /// Ce qui a tourné depuis la dernière modification, son détail, puis ce qui manque demandé à l'outil.
+  func test99Preuves() {
+    openDemo()
+    openInvoices()
+    let line = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Preuve de fin'")).firstMatch
+    expect(line, "la ligne de preuve", within: 12)
+    XCTAssertTrue(line.label.contains("Tests réussis") && line.label.contains("Lint pas lancé"), line.label)
+    settle()
+    shoot("163 preuve de fin")
+    let run = app.buttons["Lancer les contrôles"]
+    tap({ line.tap() }, "le détail") { run.exists }
+    XCTAssertTrue(find("npm run typecheck").exists && find("42 réussis").exists, "la commande et les comptes")
+    settle()
+    shoot("164 détail de la preuve")
+    run.tap()
+    XCTAssertTrue(run.waitForNonExistence(timeout: 8 * Self.patience), "le détail se ferme")
+    settle(2)
+    shoot("165 contrôles demandés")
+  }
 }

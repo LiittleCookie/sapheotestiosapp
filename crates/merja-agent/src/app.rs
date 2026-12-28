@@ -51,12 +51,12 @@ use crate::util::{now_ms, path_id, sha256_hex};
 use crate::voice::Dictation;
 use crate::waits::{self, Waits};
 use crate::{
-    aiconfig, dropbox, git, github, handover, history, legacy, library, needs, process, recap,
-    team, topic,
+    aiconfig, dropbox, git, github, handover, history, legacy, library, needs, process, proofs,
+    recap, team, topic,
 };
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CAPABILITIES: [&str; 71] = [
+const CAPABILITIES: [&str; 72] = [
     "sessions",
     "sessions.reopen",
     "sessions.account",
@@ -70,6 +70,7 @@ const CAPABILITIES: [&str; 71] = [
     "sessions.waits",
     "sessions.recap",
     "sessions.topic",
+    "sessions.proofs",
     "files.pdf_text",
     "sessions.trust",
     "sessions.prompt",
@@ -143,6 +144,7 @@ pub struct App {
     /// Ce que des sessions attendent.
     pub waits: Waits,
     pub recaps: Recaps,
+    pub proofs: proofs::Kept,
     /// Changements de sujet proposés.
     pub topics: Topics,
     /// Tâches programmées.
@@ -240,6 +242,7 @@ impl App {
             queue: Lines::load(&paths, events.clone())?,
             waits: Waits::load(&paths, events.clone())?,
             recaps: Recaps::load(&paths, events.clone())?,
+            proofs: proofs::Kept::default(),
             topics: Topics::load(&paths, events.clone())?,
             routines: Routines::load(&paths, events.clone())?,
             prompts: Prompts::load(&paths, events.clone())?,

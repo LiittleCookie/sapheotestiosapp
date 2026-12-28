@@ -157,6 +157,10 @@ public struct MerjaAPI: Sendable {
     do { return try Self.decode(from: await call("DELETE", "/v1/sessions/\(id)/waits/\(Self.segment(wait))")) }
     catch let failure as Failure where failure.code == "wait_not_found" { return try await waits(id) }
   }
+  /// Capacité `sessions.proofs`, comme `runProofs`.
+  public func proofs(_ id: String) async throws -> Proofs { try await get("/v1/sessions/\(id)/proofs") }
+  /// La demande part dans la file de l'outil.
+  public func runProofs(_ id: String) async throws -> Queue { try Self.decode(from: await call("POST", "/v1/sessions/\(id)/proofs/run")) }
   /// Capacité `sessions.recap`, comme les deux suivantes.
   public func recap(_ id: String) async throws -> Recap { try await get("/v1/sessions/\(id)/recap") }
   /// `nil` : l'agent écrit s'il le peut, Merja sinon.

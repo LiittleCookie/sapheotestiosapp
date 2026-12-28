@@ -18,6 +18,7 @@ pub mod points;
 pub mod ports;
 pub mod projects;
 pub mod prompts;
+pub mod proofs;
 pub mod pulls;
 pub mod push;
 pub mod queue;

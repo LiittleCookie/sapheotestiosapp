@@ -407,6 +407,8 @@ mod tests {
             agent_id: None,
             tasks,
             answers: Vec::new(),
+            exit_code: None,
+            cwd: None,
         }
     }
 

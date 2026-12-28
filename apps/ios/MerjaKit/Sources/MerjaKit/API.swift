@@ -865,7 +865,12 @@ public struct ChatTool: Codable, Hashable, Sendable {
   public var agentId: String?
   /// Questions posées, avec les réponses données.
   public var answers: [GivenAnswer]
+  /// Commande : dossier d'où elle est partie, si l'outil le dit.
+  public var cwd: String?
   public var durationMs: Int?
+  /// Commande : son code de sortie. `None` : l'outil ne le dit pas (arrière-plan, interruption), ou
+  /// la commande est coupée dans `subject`. Un état `done` ne vaut pas un code 0.
+  public var exitCode: Int?
   public var files: [FileChange]
   /// Nom donné par l'outil : `Bash`, `mcp__serveur__action`…
   public var name: String
@@ -879,11 +884,13 @@ public struct ChatTool: Codable, Hashable, Sendable {
   /// Phrase écrite par le modèle pour décrire l'appel, si elle existe.
   public var title: String?
 
-  public init(action: ToolAction, agentId: String? = nil, answers: [GivenAnswer], durationMs: Int? = nil, files: [FileChange], name: String, output: String? = nil, outputTruncated: Bool, state: ToolState, subject: String? = nil, tasks: [ChatTask], title: String? = nil) {
+  public init(action: ToolAction, agentId: String? = nil, answers: [GivenAnswer], cwd: String? = nil, durationMs: Int? = nil, exitCode: Int? = nil, files: [FileChange], name: String, output: String? = nil, outputTruncated: Bool, state: ToolState, subject: String? = nil, tasks: [ChatTask], title: String? = nil) {
     self.action = action
     self.agentId = agentId
     self.answers = answers
+    self.cwd = cwd
     self.durationMs = durationMs
+    self.exitCode = exitCode
     self.files = files
     self.name = name
     self.output = output
@@ -898,7 +905,9 @@ public struct ChatTool: Codable, Hashable, Sendable {
     case action
     case agentId = "agent_id"
     case answers
+    case cwd
     case durationMs = "duration_ms"
+    case exitCode = "exit_code"
     case files
     case name
     case output
@@ -3096,6 +3105,86 @@ public struct PromptSettings: Codable, Hashable, Sendable {
     case name
     case projectPath = "project_path"
     case text
+  }
+}
+
+public struct Proof: Codable, Hashable, Sendable {
+  public var atMs: Int?
+  public var failed: Int?
+  public var kind: ProofKind
+  /// Commande lancée, abrégée.
+  public var label: String?
+  /// Une partie seulement : un fichier, un filtre, un paquet.
+  public var partial: Bool
+  public var passed: Int?
+  public var skipped: Int?
+  public var state: ProofState
+
+  public init(atMs: Int? = nil, failed: Int? = nil, kind: ProofKind, label: String? = nil, partial: Bool, passed: Int? = nil, skipped: Int? = nil, state: ProofState) {
+    self.atMs = atMs
+    self.failed = failed
+    self.kind = kind
+    self.label = label
+    self.partial = partial
+    self.passed = passed
+    self.skipped = skipped
+    self.state = state
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case atMs = "at_ms"
+    case failed
+    case kind
+    case label
+    case partial
+    case passed
+    case skipped
+    case state
+  }
+}
+
+public enum ProofKind: String, Codable, Hashable, Sendable, CaseIterable {
+  case tests
+  case types
+  case lint
+  case build
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public enum ProofState: String, Codable, Hashable, Sendable, CaseIterable {
+  case passed
+  case failed
+  case stale
+  case notRun = "not_run"
+  case unconfirmed
+  case running
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public struct Proofs: Codable, Hashable, Sendable {
+  /// Dernière modification du code, si elle est datée.
+  public var changedAtMs: Int?
+  /// Vide si la session n'a pas modifié de code, ou tant que l'outil travaille.
+  public var items: [Proof]
+
+  public init(changedAtMs: Int? = nil, items: [Proof]) {
+    self.changedAtMs = changedAtMs
+    self.items = items
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case changedAtMs = "changed_at_ms"
+    case items
   }
 }
 

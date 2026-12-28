@@ -403,3 +403,17 @@ async fn follow_a_real_codex() {
         show(step);
     }
 }
+
+#[test]
+fn a_replayed_command_keeps_its_start_and_its_exit_code() {
+    let (mut c, mut thread) = conversation();
+    let mut item = command("failed");
+    item["exitCode"] = json!(2);
+    let turns = [json!({"id": "t1", "status": "completed"})];
+    let entries = [json!({"turnId": "t1", "startedAtMs": 1_800_000_000_000_i64, "item": item})];
+    c.history(&mut thread, "main", &turns, &entries);
+    let replayed = &thread.page(&Position::default()).items[0];
+    assert_eq!(replayed.at_ms, Some(1_800_000_000_000));
+    let ChatContent::Tool(tool) = &replayed.content else { panic!("{replayed:?}") };
+    assert_eq!((tool.exit_code, tool.cwd.as_deref()), (Some(2), Some("/projet")));
+}

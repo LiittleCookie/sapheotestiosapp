@@ -23,6 +23,7 @@ import { Pulse, Stream } from "@/ui/Water";
 import css from "./chat.module.css";
 import { Composer } from "./Composer";
 import { Lineage } from "./Lineage";
+import { ProofLine } from "./Proofs";
 import { RecapDialog } from "./RecapDialog";
 import { RecapLine, useRecap } from "./Recap";
 import { TopicCard } from "./Topic";
@@ -421,6 +422,13 @@ export function ChatView({
                   onBack={setGoing}
                 />
               )}
+              <ProofLine
+                key={session.id}
+                server={server}
+                session={session}
+                chat={chat}
+                quiet={request === undefined && outgoing.length === 0}
+              />
             </>
           )}
         </div>

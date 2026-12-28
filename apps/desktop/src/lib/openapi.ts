@@ -1554,6 +1554,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/proofs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ce qui a vraiment tourné depuis la dernière modification. Capacité `sessions.proofs`. */
+        get: operations["get_sessions_id_proofs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/proofs/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Demande à l'outil, par la file, de lancer ce qui n'est pas prouvé. Merja n'exécute rien. */
+        post: operations["post_sessions_id_proofs_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/queue": {
         parameters: {
             query?: never;
@@ -2203,8 +2237,16 @@ export interface components {
             agent_id?: string | null;
             /** @description Questions posées, avec les réponses données. */
             answers: components["schemas"]["GivenAnswer"][];
+            /** @description Commande : dossier d'où elle est partie, si l'outil le dit. */
+            cwd?: string | null;
             /** Format: int64 */
             duration_ms?: number | null;
+            /**
+             * Format: int32
+             * @description Commande : son code de sortie. `None` : l'outil ne le dit pas (arrière-plan, interruption), ou
+             *     la commande est coupée dans `subject`. Un état `done` ne vaut pas un code 0.
+             */
+            exit_code?: number | null;
             files: components["schemas"]["FileChange"][];
             /** @description Nom donné par l'outil : `Bash`, `mcp__serveur__action`… */
             name: string;
@@ -3215,6 +3257,35 @@ export interface components {
             /** @description Projet où la proposer. Partout, s'il est absent. */
             project_path?: string | null;
             text: string;
+        };
+        Proof: {
+            /** Format: int64 */
+            at_ms?: number | null;
+            /** Format: int32 */
+            failed?: number | null;
+            kind: components["schemas"]["ProofKind"];
+            /** @description Commande lancée, abrégée. */
+            label?: string | null;
+            /** @description Une partie seulement : un fichier, un filtre, un paquet. */
+            partial: boolean;
+            /** Format: int32 */
+            passed?: number | null;
+            /** Format: int32 */
+            skipped?: number | null;
+            state: components["schemas"]["ProofState"];
+        };
+        /** @enum {string} */
+        ProofKind: "tests" | "types" | "lint" | "build";
+        /** @enum {string} */
+        ProofState: "passed" | "failed" | "stale" | "not_run" | "unconfirmed" | "running";
+        Proofs: {
+            /**
+             * Format: int64
+             * @description Dernière modification du code, si elle est datée.
+             */
+            changed_at_ms?: number | null;
+            /** @description Vide si la session n'a pas modifié de code, ou tant que l'outil travaille. */
+            items: components["schemas"]["Proof"][];
         };
         /** @description Port ouvert par un programme du serveur sur une adresse visible de l'extérieur. */
         PublicPort: {
@@ -6666,6 +6737,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Restored"];
+                };
+            };
+        };
+    };
+    get_sessions_id_proofs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proofs"];
+                };
+            };
+        };
+    };
+    post_sessions_id_proofs_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queue"];
                 };
             };
         };

@@ -115,6 +115,8 @@ fn bare(name: &str, heading: &[String]) -> ChatTool {
         agent_id: None,
         tasks: Vec::new(),
         answers: Vec::new(),
+        exit_code: None,
+        cwd: None,
     }
 }
 

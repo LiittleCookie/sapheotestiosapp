@@ -33,6 +33,17 @@ use super::Position;
 use super::thread::Thread;
 use crate::error::{ApiError, ApiResult};
 
+/// Le fil que donnent ces messages du service, pour les essais d'autres modules.
+#[cfg(test)]
+pub(crate) fn replay(cwd: &std::path::Path, messages: &[Value]) -> Thread {
+    let mut conversation = Conversation::new("t".to_owned(), cwd.to_path_buf());
+    let mut thread = Thread::default();
+    for message in messages {
+        conversation.apply(&mut thread, message);
+    }
+    thread
+}
+
 const SOCKET: &str = "app-server-control/app-server-control.sock";
 const CALL_TIMEOUT: Duration = Duration::from_secs(20);
 const RETRY: Duration = Duration::from_secs(1);

@@ -27,6 +27,8 @@ import SwiftUI
   /// La reprise en cours d'écriture ou à relire, et la carte de changement de sujet.
   private(set) var recap: Recap?
   private(set) var topic: SessionTopic?
+  /// Les contrôles passés depuis la dernière modification du code.
+  private(set) var proofs: [Proof] = []
   /// La mesure d'une conversation longue au moment où une commande est partie.
   var settled: Int?
   /// États gardés avant chaque demande, pour proposer le retour sur la demande elle-même.
@@ -93,6 +95,19 @@ import SwiftUI
 
   func stopWaiting(_ wait: Wait) async throws { waits = try await api.stopWaiting(session, wait.id).items }
 
+  // MARK: Preuve de fin
+
+  func readProofs(capable: Bool) async {
+    let asked = chat?.revision
+    let found = await api.proven(session, capable: capable && chat?.busy == false)
+    // La conversation a bougé pendant la lecture : la suivante dira vrai.
+    if !Task.isCancelled, chat?.revision == asked { proofs = found }
+  }
+
+  func runChecks() async throws {
+    if let queued = try await api.checking(session) { queue = queued } else { await readProofs(capable: true) }
+  }
+
   // MARK: Continuer ailleurs
 
   func readRecap(capable: Bool, flagged: Bool) async { recap = await api.carried(session, capable: capable, flagged: flagged, known: recap) }
@@ -132,9 +147,12 @@ import SwiftUI
 
   private func adopt(_ next: Chat) {
     let seen = next.lastUserOrder
+    let seenBefore = chat?.lastUserOrder
     let hadRequests = chat?.requests
     if chat?.items != next.items { passages = Passage.group(next.items) }
     chat = next
+    // Un tour commence, ou a eu lieu sans être vu : l'ancienne preuve ne vaut plus.
+    if next.busy || next.lastUserOrder != seenBefore { proofs = [] }
     outgoing.removeAll { seen > $0.after }
     if hadRequests != next.requests { changed() }
   }

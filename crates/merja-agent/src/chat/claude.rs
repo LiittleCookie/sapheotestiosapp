@@ -407,16 +407,19 @@ impl Parser {
                         thread.put(&id, at, ChatContent::Reasoning { text });
                     }
                 }
-                Some("tool_use") => self.tool_use(block, at, thread),
+                Some("tool_use") => self.tool_use(block, record["cwd"].as_str(), at, thread),
                 _ => {}
             }
         }
     }
 
-    fn tool_use(&mut self, block: &Value, at: Option<i64>, thread: &mut Thread) {
+    fn tool_use(&mut self, block: &Value, cwd: Option<&str>, at: Option<i64>, thread: &mut Thread) {
         let (Some(id), Some(name)) = (block["id"].as_str(), block["name"].as_str()) else { return };
         let input = block["input"].clone();
         let mut tool = tools::call(name, &input, &self.cwd);
+        if tool.action == ToolAction::Command {
+            tool.cwd = cwd.map(str::to_owned);
+        }
         if name == "TodoWrite" {
             self.tasks = todos(&input);
         }

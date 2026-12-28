@@ -28,6 +28,12 @@
   / An agent waiting for a pull request's checks, a port, another session or a long command ends its turn instead of looping: Merja watches
   and writes to it when it is ready. The wait can be seen and stopped on Mac and iPhone. Claude Code, Codex and Mistral Vibe; Gemini CLI to be
   proven.
+- Preuve de fin, dans l'agent et les apps Mac et iPhone. Après une modification du code, il dit quels tests, types, lint et build ont vraiment tourné depuis, d'après les codes
+  de sortie notés par l'outil, et sait lui demander de lancer ce qui manque (capacité `sessions.proofs`). Une ligne sous la dernière réponse le montre,
+  avec le détail et un bouton **Lancer les contrôles**. Gemini CLI et le rendu sur un vrai iPhone à prouver.
+  / Proof of completion, in the agent and the Mac and iPhone apps. After a code change, it tells which tests, types, lint and build really ran since, from the exit codes the tool
+  recorded, and can ask it to run what is missing (`sessions.proofs` capability). A line under the last reply shows it,
+  with the detail and a **Lancer les contrôles** (run the checks) button. Gemini CLI and the display on a real iPhone to be proven.
 - Codex et Mistral Vibe : tests et builds rendus en bref par `via-merja`, journal complet dans un fichier, code de sortie conservé.
   / Codex and Mistral Vibe: tests and builds shortened by `via-merja`, full log in a file, exit code kept.
 - Mac : une nouvelle session accepte une première demande.
@@ -35,6 +41,8 @@
 
 ### Corrigé / Fixed
 
+- Conversation Mistral Vibe : la sortie des commandes terminées s'affiche.
+  / Mistral Vibe conversation: the output of finished commands is shown.
 - Une session Codex qui dirige une équipe retrouve ses outils avec les versions récentes de Codex.
   / A Codex session leading a team has its tools again with recent versions of Codex.
 

@@ -23,6 +23,7 @@ option.
 | Start from a recap | yes | yes | yes, to be proven | yes | unavailable |
 | Report a change of subject | native | native | by command, to be proven | by command | unavailable |
 | Read the text of an attached PDF | yes | yes | yes, to be proven | yes | unavailable |
+| See what was checked after a change | yes | yes | yes, to be proven | yes | unavailable |
 
 ## Waiting without a loop
 

@@ -66,6 +66,8 @@ pub fn call_as(name: &str, action: ToolAction, input: &Value, cwd: &Path) -> Cha
         agent_id: None,
         tasks: Vec::new(),
         answers: Vec::new(),
+        exit_code: None,
+        cwd: None,
     }
 }
 
@@ -123,6 +125,8 @@ pub fn finish(tool: &mut ChatTool, input: &Value, block: &Value, record: &Value,
         !record["toolDenialKind"].is_null() || record["permissionDecision"]["decision"] == "reject";
     // Arrêté en cours de route : ce n'est pas un refus, même si le journal le note ainsi.
     let stopped = record["toolCallEnded"] == "stopped_during_run";
+    let said = tool.action == ToolAction::Command && tool.name == "Bash";
+    tool.exit_code = None;
     tool.state = if denied && !stopped {
         ToolState::Denied
     } else if stopped || details["interrupted"] == true {
@@ -132,6 +136,9 @@ pub fn finish(tool: &mut ChatTool, input: &Value, block: &Value, record: &Value,
     } else {
         ToolState::Done
     };
+    if said && !clipped(input) {
+        tool.exit_code = exit_code(tool.state, block, details);
+    }
     if tool.action == ToolAction::Question {
         tool.answers = answers(input, &details["answers"]);
         return;
@@ -148,6 +155,29 @@ pub fn finish(tool: &mut ChatTool, input: &Value, block: &Value, record: &Value,
     let (output, truncated) = cut(&result_text(&block["content"]), OUTPUT_LIMIT);
     tool.output = (!output.is_empty() && !denied).then_some(output);
     tool.output_truncated = truncated;
+}
+
+/// La commande montrée est coupée : ce qui suit la coupure peut changer le sens de son code.
+pub fn clipped(input: &Value) -> bool {
+    input["command"].as_str().is_some_and(|command| command.len() > OUTPUT_LIMIT)
+}
+
+/// Claude Code note un code non nul en tête du résultat, et rien pour un code 0. **Constaté.** Une
+/// commande passée en arrière-plan, ou dont il interprète le code (`grep` sans résultat), n'en a pas.
+fn exit_code(state: ToolState, block: &Value, details: &Value) -> Option<i32> {
+    let text = result_text(&block["content"]);
+    let detached = details["backgroundTaskId"].is_string()
+        || ["Command running in background", "Command was moved", "Command was manually"]
+            .iter()
+            .any(|start| text.starts_with(start));
+    if detached || details["returnCodeInterpretation"].is_string() {
+        return None;
+    }
+    match state {
+        ToolState::Done => Some(0),
+        ToolState::Failed => text.strip_prefix("Exit code ")?.lines().next()?.trim().parse().ok(),
+        _ => None,
+    }
 }
 
 fn answers(input: &Value, given: &Value) -> Vec<GivenAnswer> {

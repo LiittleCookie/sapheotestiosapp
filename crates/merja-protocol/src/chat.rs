@@ -62,6 +62,9 @@ pub struct ChatItem {
     pub content: ChatContent,
 }
 
+// Un appel d'outil est de loin le plus gros élément, et aussi le plus fréquent : le mettre à part ne
+// gagnerait rien.
+#[expect(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ChatContent {
@@ -150,6 +153,13 @@ pub struct ChatTool {
     pub tasks: Vec<ChatTask>,
     /// Questions posées, avec les réponses données.
     pub answers: Vec<GivenAnswer>,
+    /// Commande : son code de sortie. `None` : l'outil ne le dit pas (arrière-plan, interruption), ou
+    /// la commande est coupée dans `subject`. Un état `done` ne vaut pas un code 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_code: Option<i32>,
+    /// Commande : dossier d'où elle est partie, si l'outil le dit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
