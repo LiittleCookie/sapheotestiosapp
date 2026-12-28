@@ -9,7 +9,7 @@ private func symbol(_ proof: Proof) -> String {
   }
 }
 
-private func tint(_ proof: Proof) -> Color { proof.state == .failed ? Ink.danger : Ink.soft }
+private func shade(_ proof: Proof) -> Color { proof.state == .failed ? Ink.danger : Ink.soft }
 
 /// La ligne sous la dernière réponse. Au toucher : le détail.
 struct ProofLine: View {
@@ -29,7 +29,7 @@ struct ProofLine: View {
 
   private var line: Text {
     conversation.proofs.enumerated().reduce(Text(verbatim: "")) { line, item in
-      let part = Text("\(Image(systemName: symbol(item.element)))\u{a0}\(ProofWords.words(item.element))").foregroundStyle(tint(item.element))
+      let part = Text("\(Image(systemName: symbol(item.element)))\u{a0}\(ProofWords.words(item.element))").foregroundStyle(shade(item.element))
       return item.offset == 0 ? part : Text("\(line)\(Text(verbatim: "  ·  ").foregroundStyle(Ink.soft))\(part)")
     }
   }
@@ -65,7 +65,7 @@ private struct ProofSheet: View {
   private func row(_ proof: Proof) -> some View {
     let facts = [proof.atMs.map { Format.moment(ms: $0) }, ProofWords.counts(proof)].compactMap { $0 }
     return HStack(alignment: .firstTextBaseline, spacing: 10) {
-      Image(systemName: symbol(proof)).foregroundStyle(tint(proof)).accessibilityHidden(true)
+      Image(systemName: symbol(proof)).foregroundStyle(shade(proof)).accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 3) {
         Text(ProofWords.words(proof)).font(.headline).foregroundStyle(proof.state == .failed ? Ink.danger : .primary)
         if let note = ProofWords.note(proof) { Text(note).font(.subheadline).foregroundStyle(Ink.soft) }
