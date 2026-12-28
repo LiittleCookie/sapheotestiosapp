@@ -101,6 +101,10 @@ conseillé, avec la raison. La même liste sert à changer de compte en cours de
 [comment Merja conseille](app.md#plusieurs-comptes). *Réglages → Comptes* ajoute un compte trouvé sur le serveur, le renomme ou
 l'oublie.
 
+**Choisir la réflexion de l'IA.** Sous la première demande, Merja conseille combien l'IA doit réfléchir, avec la raison. Votre réglage
+enregistré dans l'outil reste choisi s'il existe. Le même choix sert aux tâches programmées et aux tickets confiés ; dans une
+conversation, il est dans le menu **Plus**. [Ce que permet chaque outil](outils.md#la-réflexion-de-lia).
+
 **Dicter.** Touchez le micro du champ, parlez, puis la coche. Le texte rejoint votre brouillon et ne part jamais seul. Par
 défaut, l'iPhone transcrit lui-même, sans rien envoyer à Apple. Pour mieux reconnaître les mots techniques, choisissez un
 service dans **Réglages**, **Dictée** : [les mêmes que sur le Mac](app.md#dicter-un-message), avec un réglage partagé. Avant

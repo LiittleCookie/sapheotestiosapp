@@ -240,12 +240,17 @@ export function Segments<Value extends string>({
   value,
   options,
   onChange,
+  className,
 }: {
   label: string;
   value: Value;
-  options: { value: Value; label: string }[];
+  /** `name` : le nom lu, quand `label` ne suffit pas. */
+  options: { value: Value; label: ReactNode; name?: string }[];
   onChange: (value: Value) => void;
+  className?: string | undefined;
 }) {
+  // Rien de choisi : le premier reste atteignable au clavier.
+  const reached = options.find((option) => option.value === value)?.value ?? options[0]?.value;
   const group = useRef<HTMLDivElement>(null);
   const move = (event: KeyboardEvent) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
@@ -259,7 +264,13 @@ export function Segments<Value extends string>({
     group.current?.querySelectorAll("button")[index]?.focus();
   };
   return (
-    <div ref={group} className={css.segments} role="radiogroup" aria-label={label} onKeyDown={move}>
+    <div
+      ref={group}
+      className={names(css.segments, className)}
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={move}
+    >
       <Drop selector="[aria-checked=true]" />
       {options.map((option) => (
         <button
@@ -268,7 +279,8 @@ export function Segments<Value extends string>({
           role="radio"
           className={css.segment}
           aria-checked={option.value === value}
-          tabIndex={option.value === value ? 0 : -1}
+          aria-label={option.name}
+          tabIndex={option.value === reached ? 0 : -1}
           onClick={() => onChange(option.value)}
         >
           {option.label}
@@ -516,11 +528,13 @@ export function Popover({
   trigger,
   label,
   side = "top",
+  className,
   children,
 }: {
   trigger: ReactElement;
   label: string;
   side?: "top" | "bottom";
+  className?: string | undefined;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -529,7 +543,10 @@ export function Popover({
       <BasePopover.Trigger render={trigger} />
       <BasePopover.Portal>
         <BasePopover.Positioner side={side} align="start" sideOffset={8} collisionPadding={12}>
-          <BasePopover.Popup className={names("glass", css.menu, css.popover)} aria-label={label}>
+          <BasePopover.Popup
+            className={names("glass", css.menu, css.popover, className)}
+            aria-label={label}
+          >
             {children(() => setOpen(false))}
           </BasePopover.Popup>
         </BasePopover.Positioner>

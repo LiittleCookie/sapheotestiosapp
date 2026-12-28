@@ -1,0 +1,46 @@
+# What Merja does with each tool
+
+[Français](../fr/outils.md) · [Documentation](README.md)
+
+A feature is first sought in Merja, around the tool, so it works with all of them. A tool that cannot do something does not show the
+option.
+
+- **Native**: the tool allows it, Merja uses it.
+- **By command**: the agent goes through a short Merja command, in its terminal.
+- **Unavailable**: the option is not shown.
+
+| Feature | Claude Code | Codex | Gemini CLI | Mistral Vibe | Others, in a terminal |
+|---|---|---|---|---|---|
+| Choose the model when opening | native | native | native | native | unavailable |
+| Choose the reasoning when opening | native | native | unavailable | native | unavailable |
+| Level advised from the request | yes | yes | unavailable | yes | unavailable |
+| Change the reasoning during a session | native, for the session | native, from the next message | unavailable | native, also changes your setting | unavailable |
+| Keep the reasoning when reopening | yes | yes | unavailable | no, Vibe goes back to your setting | unavailable |
+
+## The AI's reasoning
+
+The tools say "effort", "reasoning" or "thinking": the time the model spends thinking. More reasoning helps with a hard problem, and
+costs time and tokens for nothing on a small change.
+
+Merja reads the models, their levels and your saved setting from the tool, without calling a model. The advice comes from the words of
+your request, with simple rules and no AI.
+
+| Level | Advised for |
+|---|---|
+| Léger (low) | a small change, a draft, a short question |
+| Moyen (medium) | a well-defined feature |
+| Poussé (high) | a bug, edge cases, code to reorganise, tests |
+| Très poussé (xhigh) | an architecture, security, slowness, several parts at once |
+| Maximal (max) | never advised |
+
+- **Your setting comes first.** A level saved in the tool stays selected; the advice is shown beside it. The advice is only preselected
+  when nothing is saved.
+- When in doubt, no advice: the model keeps its usual level.
+- **Changing during a session** does not touch your settings with Claude Code and Codex. Vibe always saves the new level for later: the
+  app asks for your consent.
+- On older Claude models, changing makes the whole conversation be read again, and so counted again: the app says so first. Codex and
+  Vibe do not document this point.
+- Vibe refuses a model or a level when resuming a conversation: it applies your saved setting.
+
+Reading models and levels was tried with the real Claude Code, Codex, Gemini CLI and Mistral Vibe. Changing during a session was tried
+with the real Claude Code and Vibe, and with Codex's service. To be proven: that change from the app in a real Codex session.

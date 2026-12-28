@@ -9,9 +9,10 @@ import {
   type RefObject,
 } from "react";
 import { useCan } from "@/app/data";
-import { talkerName } from "@/app/layout";
+import { isVisitor, talkerName } from "@/app/layout";
 import { anchors, keepsPoints, usePoints } from "@/features/points/points";
 import { PointsDialog } from "@/features/points/PointsDialog";
+import { SessionEffort } from "@/features/effort/SessionEffort";
 import { limitOf } from "@/features/usage/advice";
 import { accountOf, useQuotas } from "@/features/usage/quotas";
 import type { Chat, ChatAgent, Session } from "@/lib/api";
@@ -152,6 +153,9 @@ export function ChatView({
   const { tray } = useTray(server, session.id);
   const anyFile = useCan(server)("sessions.files");
   const line = useQueue(server, session);
+  const tunes = useCan(server)("sessions.effort") && !isVisitor(session);
+  // Vibe ne reçoit pas de niveau à la reprise : autant le dire avant de rouvrir.
+  const resumed = tunes && session.assistant === "vibe" ? ` ${t.effort.reopen}` : "";
   const quotas = useQuotas(server);
   const account = accountOf(session, quotas.accounts);
   const limit = session.limited
@@ -237,7 +241,7 @@ export function ChatView({
               </Button>
             }
           >
-            {text.status.interruptedBody}
+            {text.status.interruptedBody + resumed}
           </Notice>
         </>
       );
@@ -257,7 +261,7 @@ export function ChatView({
               </>
             }
           >
-            {text.status.closedBody}
+            {text.status.closedBody + resumed}
           </Notice>
         </>
       );
@@ -428,6 +432,15 @@ export function ChatView({
               session={session.id}
               busy={busy || request !== undefined}
               onSend={(command) => reader.send(command)}
+            />
+          )}
+          {tunes && !agent && chat?.state === "ready" && (
+            <SessionEffort
+              server={server}
+              session={session}
+              tool={tool}
+              busy={busy || request !== undefined}
+              className={`glass ${css.pill}`}
             />
           )}
           {away && (

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useHome, useProjects } from "@/app/data";
 import { useNames } from "@/features/projects/trees";
 import { useNow } from "@/features/usage/data";
+import { Effort } from "@/features/effort/Effort";
+import { resolve, useLaunchOptions, type Picked } from "@/features/effort/choice";
 import { useChoices } from "@/app/NewSession";
 import { chats, homeOf } from "@/app/layout";
 import type { Schemas } from "@/lib/api";
@@ -33,6 +35,8 @@ export const settingsOf = (routine: Routine): Settings => ({
   rhythm: routine.rhythm,
   timezone: routine.timezone,
   enabled: routine.enabled,
+  model: routine.model ?? null,
+  effort: routine.effort ?? null,
 });
 
 /** Le réglage d'une tâche, à lire comme une phrase : quoi, où, quand. */
@@ -72,6 +76,10 @@ export function RoutineForm({
   });
   const [checked, setChecked] = useState(false);
   const now = useNow();
+  const [pick, setPick] = useState<Picked>({
+    model: routine?.model ?? undefined,
+    effort: routine?.effort ?? undefined,
+  });
 
   const chosen =
     choices.find((choice) => choice.key === picked || choice.account === picked) ?? choices[0];
@@ -84,6 +92,16 @@ export function RoutineForm({
   const names = useNames(server, [source?.id]);
   const copyable = Boolean(project?.git?.head) || (routine?.copy === true && asked === routine.cwd);
   const zone = deviceZone();
+  const { options, usual } = useLaunchOptions(
+    server,
+    chosen && {
+      kind: chosen.kind,
+      account: chosen.account,
+      cwd: where,
+      model: pick.model,
+      text: request,
+    },
+  );
 
   const wanted: Schemas["Rhythm"] | undefined = !at
     ? undefined
@@ -129,6 +147,8 @@ export function RoutineForm({
         rhythm: wanted,
         timezone: zone,
         enabled: routine?.enabled ?? true,
+        model: pick.model ?? null,
+        effort: resolve(options?.effort, pick.effort).sent ?? null,
       },
       { onSuccess: onClose },
     );
@@ -181,7 +201,14 @@ export function RoutineForm({
           {checked && !request.trim() && <small role="alert">{text.textMissing}</small>}
         </label>
         <div className={css.pair}>
-          <Select label={text.tool} value={chosen?.key ?? ""} onChange={setPicked}>
+          <Select
+            label={text.tool}
+            value={chosen?.key ?? ""}
+            onChange={(key) => {
+              setPick({});
+              setPicked(key);
+            }}
+          >
             {choices.map((choice) => (
               <option key={choice.key} value={choice.key}>
                 {choice.name}
@@ -200,6 +227,17 @@ export function RoutineForm({
             <option value="~">{t.routines.home}</option>
           </Select>
         </div>
+        {chosen && (
+          <Effort
+            key={chosen.kind}
+            options={options}
+            usual={usual}
+            tool={t.shell.session.kinds[chosen.kind]}
+            picked={pick}
+            onChange={setPick}
+            withModel
+          />
+        )}
         {copyable && (
           <div className={css.group}>
             <Segments

@@ -169,6 +169,17 @@ macOS asks for the microphone the first time. With an app that Apple has not sig
 
 Tried with a simulated microphone and fake services; real accounts and a real Mac are still to be proven.
 
+### Choose the AI's reasoning
+
+**Nouvelle session** (new session) accepts a first request. Reading it, Merja advises how much the AI should think and says why, for
+example "Moyen : une fonction bien définie." (medium: a well-defined feature). Another level is one click away, and so is the model. A
+level already saved in the tool stays selected, with the advice beside it.
+
+The same choice exists for a scheduled task, a handed-over issue and the menu bar panel. The agents of a team follow the same rule, each
+from its own task. In a conversation, the current level is near the field: click it to change it.
+
+[What each tool allows](tools.md#the-ais-reasoning).
+
 ### Line up requests
 
 While the agent works, ⌘Enter or the button next to "Envoyer" (send) lines your message up. Each request leaves once the

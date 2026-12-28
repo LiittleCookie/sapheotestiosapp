@@ -1,0 +1,143 @@
+.effort {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.caption {
+  font-weight: 500;
+}
+
+/* Cinq niveaux tiennent sur une ligne. Au-delà, deux rangs réguliers. */
+.levels.levels {
+  display: grid;
+  grid-auto-flow: column;
+  /* Le nom le plus long garde sa marge : les colonnes suivent les mots. */
+  grid-auto-columns: minmax(max-content, 1fr);
+  border-radius: var(--radius-l);
+}
+
+.levels.levels:has(> button:nth-of-type(6)) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.levels.levels:has(> button:nth-of-type(7)) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.levels > button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  height: auto;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 15px;
+  font-size: var(--text-s);
+  line-height: 1.25;
+  white-space: normal;
+  text-align: center;
+}
+
+.levels small {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.why:not(:last-child) {
+  margin-bottom: 8px;
+}
+
+.why p {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: var(--text-s);
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+/* --- Dans une session ouverte */
+.popover.popover {
+  width: min(280px, calc(100vw - 32px));
+}
+
+.menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.menu > strong,
+.menu > p {
+  margin: 0;
+  padding: 6px 12px 2px;
+}
+
+.menu > p {
+  font-size: var(--text-s);
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu li button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu li button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.menu li small {
+  flex: 1;
+  font-size: var(--text-s);
+  color: var(--ink-3);
+}
+
+.menu li button > span:first-child:last-of-type {
+  flex: none;
+}
+
+.menu li button[aria-current] {
+  background: var(--active);
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .menu li button:enabled:hover {
+    background: var(--hover);
+  }
+}
+
+.confirm {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 6px;
+}

@@ -548,6 +548,10 @@ le seul service central de Merja, et il ne peut ni lire ni parler à la place d'
   `projects`. L'agent les pose lui-même dans `LiveLine.folder`, que l'activité en direct reçoit app fermée.
 - Retirer ne perd rien : refus si une session y est ouverte, si un programme y travaille, même lancé hors de Merja, si du travail n'est pas enregistré ou si des commits ne sont sur
   aucune branche.
+- Réflexion conseillée (`effort/`) : `advice.rs` lit les mots de la demande, sans IA ni réseau ; `read.rs` demande à l'outil ses modèles,
+  leurs niveaux et l'effort qu'il appliquera. Pour Claude Code, `get_settings` rend aussi des réglages qui peuvent contenir des secrets :
+  seuls `applied`, `effortLevel` et `modelSettings` sont lus. **Constaté** : `/effort niveau` et `/thinking niveau` écrivent le réglage par
+  défaut de l'utilisateur. Merja passe donc par le curseur de Claude Code, touche `s`, et demande l'accord pour Vibe (`chat/effort.rs`).
 - Une équipe passe par un serveur MCP propre à la session qui dirige (`team.rs`) : `merja-agent team`, lancé par l'outil,
   relaie chaque appel à l'agent par sa socket locale. Cinq outils : `start_agent`, `list_agents`, `read_agent`,
   `message_agent`, `close_agent`. Il est donné au lancement (`--mcp-config` pour Claude Code, `-c mcp_servers.merja` pour
