@@ -42,6 +42,7 @@ field it does not know.
 | `sessions.recap` | recap of a conversation and `continues` |
 | `sessions.topic` | change of subject reported by the tool |
 | `sessions.proofs` | proof of completion: what ran since the last change |
+| `projects.weight` | starting weight of a session in a project, and what is turned off there |
 | `usage.limits` | Claude limits read without an open session |
 | `accounts.rename` | name of an account |
 | `push.relay` | `relay` when an iPhone registers: a server without an Apple key goes through the relay |
@@ -282,6 +283,34 @@ itself. Checks run in another repository are ignored. When several repositories 
 
 Limits: commands run by a sub-agent are not read; what a script with an unknown name does (`./check.sh`, `npm run check`)
 is not guessed; outside a Git repository, or beyond 20,000 files, nothing is said to have passed.
+
+## Starting weight
+
+Capability `projects.weight`. What a session weighs before any work, by tool, account and project. No model is called.
+
+```bash
+merja "http://merja/v1/projects/$ID/weight?tool=claude&account_id=claude"           # last measure
+merja -X POST "http://merja/v1/projects/$ID/weight?tool=claude&account_id=claude"   # measure
+merja -X PUT http://merja/v1/projects/$ID/cuts -d '{"tool": "claude", "account_id": "claude", "mcp": ["figma"], "skills": []}'
+```
+
+`tool`: `claude`, `codex` or the identifier of a tool whose `weighs` is true in `/v1/assistants`. Without `account_id`, the original
+account. The measure runs in the background: `state` is `measuring`, then a `projects` event invites you to read again.
+
+| `state` | meaning |
+|---|---|
+| `ready` | measured |
+| `measuring` | being measured |
+| `missing` | never measured, no result, or a cut has changed since: `total` is then `null` |
+| `needs_session` | this tool only says so after a session in this project |
+| `unavailable` | this tool does not say |
+
+`total` and every `amount` carry `tokens` and `source` (`measured` or `estimated`); `null` means unknown. `first` is the first reply of the
+last session. `parts` details `system`, `tools`, `instructions`, `skills`, `mcp` and `other`, with their items: `can_cut`, `off`, `used`
+(sessions that used it, out of `sessions`) and `advice` (`never_used`, `duplicate`).
+
+`cuts` replaces the whole list for this tool in this project; an empty list restores everything. It starts a new measure and holds for
+sessions opened or reopened afterwards. `cannot_cut` (422) if the tool cannot do it.
 
 ## Copies and worktrees
 

@@ -594,6 +594,13 @@ Ce qui a tourné ailleurs est compté sous « Hors projet ». La page d'un proje
 panneau à droite d'une session rappelle celle des 7 derniers jours. Ce sont des jetons, pas un
 pourcentage de vos limites : les outils ne donnent pas ce chiffre par projet.
 
+## Au départ d'une session
+
+Sur la page d'un projet, **Mesurer** montre ce qu'une session y pèse avant tout travail : consignes, outils intégrés, skills et serveurs
+MCP. Rien n'est mesuré sans votre clic, et aucun modèle n'est appelé. Dépliez une ligne pour voir chaque élément, et combien de sessions
+s'en sont servies ; son interrupteur le coupe pour ce projet et le rétablit. Un élément jamais utilisé est signalé avec **Couper ici**.
+Vos réglages ne sont pas modifiés. [Ce que permet chaque outil](outils.md#le-poids-de-départ).
+
 ## Consommer moins
 
 À chaque réponse, un agent relit toute la conversation. Le cache rend cette relecture moins chère, sans la

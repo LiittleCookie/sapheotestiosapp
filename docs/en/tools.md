@@ -24,6 +24,9 @@ option.
 | Report a change of subject | native | native | by command, to be proven | by command | unavailable |
 | Read the text of an attached PDF | yes | yes | yes, to be proven | yes | unavailable |
 | See what was checked after a change | yes | yes | yes, to be proven | yes | unavailable |
+| See what a session weighs at the start | measured | estimated | unavailable | estimated, after one session | unavailable |
+| Turn a skill off for a project | native | native | unavailable | native | unavailable |
+| Turn an MCP server off for a project | native | native, if it is in your settings | unavailable | unavailable, it only weighs its name there | unavailable |
 
 ## Waiting without a loop
 
@@ -68,6 +71,24 @@ table is flagged. A scan, a protected or damaged PDF goes alone, and the AI is t
 
 Measured on a 15-page paper and four questions, with right answers every time: the AI answers in 6 to 8 seconds instead of 20 to 23, and
 Claude Code and Codex read three to five times less context again. Vibe only gains time. On a two-page document, the gain is small.
+
+## The starting weight
+
+Instructions, skills and MCP servers are read again with every message, even when they are not used. Merja starts the tool without writing
+to it, reads what it loads, and calls no model.
+
+- **Measured**: the number comes from the tool, or from the first reply of a real session. **Estimated**: worked out from the length of
+  the text, or after a cut that no session has confirmed yet. **Unknown**: the tool does not say.
+- Started without a terminal, a tool does not load all that it loads inside one. The total is therefore set on the first reply of your last
+  five sessions in the project, and the difference shows under "Non détaillé" (not detailed).
+- A cut holds for one project and goes through the launch options: your settings files are not changed. So it only holds for sessions opened
+  with Merja. Merja's own tools and the skills of a Claude Code plugin cannot be turned off here.
+- Merja points out what has not been used in the project's sessions for 30 days, from five sessions and 300 tokens up. It never turns
+  anything off by itself.
+
+Tried on real sessions, compared with their first reply: for Claude Code, two MCP servers and three skills turned off lower the start by
+12%, within 1% of what Merja announced; for Codex, ten skills turned off, 3% less; for Vibe, one long skill turned off, 5% less. To be
+proven: an MCP server turned off in a Codex conversation. Gemini CLI does not give this detail.
 
 ## The AI's reasoning
 

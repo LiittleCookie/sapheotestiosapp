@@ -42,7 +42,7 @@ une machine partagée. Les autres tests lisent un faux système par `MERJA_SYSTE
   `aiconfig/`, `tools.rs` et `accounts.rs`, `install.rs`, `service.rs`, `update.rs`. `chat/` : le mode
   chat, lu dans les journaux et les hooks de Claude Code, et dans le service de Codex ; `folder.rs` lit à
   l'écran la demande d'approbation d'un dossier. Agent lancé hors de Merja : `present.rs` le reconnaît par ses processus,
-  `chat/outside.rs`, `reader.rs` et `dialog.rs` le suivent sans hook. `options.rs` : mode, modèle, effort. `waits.rs` : attentes ; `shortcmd.rs` : `merja` et `via-merja`, avec `dropbox.rs` pour un bac à sable. `recap.rs` : reprise dans une session neuve ; `topic.rs` : changement de sujet ; `proofs.rs` : preuve de fin, jamais de faux « réussi ». `effort/` : niveaux lus dans l'outil et conseil sans IA, le réglage de l'utilisateur passe avant. `advice/` :
+  `chat/outside.rs`, `reader.rs` et `dialog.rs` le suivent sans hook. `options.rs` : mode, modèle, effort. `waits.rs` : attentes ; `shortcmd.rs` : `merja` et `via-merja`, avec `dropbox.rs` pour un bac à sable. `recap.rs` : reprise dans une session neuve ; `topic.rs` : changement de sujet ; `proofs.rs` : preuve de fin, jamais de faux « réussi ». `weight/` : poids de départ d'une session, et coupures par projet passées au lancement. `effort/` : niveaux lus dans l'outil et conseil sans IA, le réglage de l'utilisateur passe avant. `advice/` :
   réglages coûteux. `library/` : skills lues dans des dépôts GitHub nus, `catalog.json` les conseille.
   `assistants/` : outils des autres éditeurs, un `catalog.json` et un logo chacun, terminal seulement sauf Vibe et Gemini (chat).
   `legacy.rs` : reprise d'un agent installé sous l'ancien nom du projet, lu dans l'installation et jamais écrit dans le code.

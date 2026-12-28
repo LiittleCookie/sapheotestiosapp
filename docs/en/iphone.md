@@ -106,6 +106,9 @@ the tool stays selected if there is one. The same choice serves scheduled tasks 
 **See what was checked.** After a code change, a line under the last reply tells which tests, types, lint and build ran. A tap shows
 the detail and **Lancer les contrôles** (run the checks). [As on the Mac](app.md#what-was-checked).
 
+**See what a session weighs at the start.** In a project, **Au départ d'une session** (at the start of a session) measures instructions,
+skills and MCP servers, and turns off what is not used there. [As on the Mac](app.md#at-the-start-of-a-session).
+
 **See what an agent is waiting for.** A pull request's checks, a server, another session: the wait is shown above the field, with its time
 limit and a **Ne plus attendre** (stop waiting) button. Merja writes to the agent when it is ready, whether the iPhone is on or off.
 

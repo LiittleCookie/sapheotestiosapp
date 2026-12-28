@@ -4,6 +4,12 @@
 
 ### Ajouté / Added
 
+- Projet, sur Mac et iPhone : ce qu'une session pèse avant tout travail (consignes, skills, serveurs MCP), avec ce qui est mesuré, estimé ou
+  inconnu. Un serveur MCP ou une skill se coupe pour un projet et se rétablit, sans toucher à vos réglages. Claude Code et Codex ; Mistral
+  Vibe pour les skills.
+  / Project, on Mac and iPhone: what a session weighs before any work (instructions, skills, MCP servers), telling measured, estimated and
+  unknown apart. An MCP server or a skill can be turned off for one project and back on, without touching your settings. Claude Code and
+  Codex; Mistral Vibe for skills.
 - PDF joints : l'agent en tire le texte et le donne à l'IA avec l'original, pour tous les outils. Un scan ou un PDF illisible part seul,
   et c'est dit. Essayé avec Claude Code, Codex et Vibe ; Gemini CLI reste à prouver.
   / Attached PDFs: the agent extracts their text and hands it to the AI along with the original, for every tool. A scan or an unreadable
