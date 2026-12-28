@@ -1,0 +1,14 @@
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      number state
+      commits(last: 1) { nodes { commit {
+        statusCheckRollup { state contexts(first: 100) { nodes {
+          ... on CheckRun { name status conclusion }
+          ... on StatusContext { context state }
+        } } }
+        checkSuites(first: 100) { nodes { status checkRuns { totalCount } workflowRun { id } } }
+      } } }
+    }
+  }
+}

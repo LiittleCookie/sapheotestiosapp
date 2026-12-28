@@ -105,6 +105,9 @@ l'oublie.
 enregistré dans l'outil reste choisi s'il existe. Le même choix sert aux tâches programmées et aux tickets confiés ; dans une
 conversation, il est dans le menu **Plus**. [Ce que permet chaque outil](outils.md#la-réflexion-de-lia).
 
+**Voir ce qu'un agent attend.** Contrôles d'une pull request, serveur, autre session : l'attente est affichée au-dessus du champ, avec
+son heure limite et un bouton **Ne plus attendre**. Merja écrit à l'agent quand c'est prêt, iPhone éteint ou non.
+
 **Dicter.** Touchez le micro du champ, parlez, puis la coche. Le texte rejoint votre brouillon et ne part jamais seul. Par
 défaut, l'iPhone transcrit lui-même, sans rien envoyer à Apple. Pour mieux reconnaître les mots techniques, choisissez un
 service dans **Réglages**, **Dictée** : [les mêmes que sur le Mac](app.md#dicter-un-message), avec un réglage partagé. Avant

@@ -404,3 +404,27 @@ async fn without_an_answer_from_github_the_pulls_are_unknown() {
         assert!(pulls.is_none(), "{script}");
     }
 }
+
+#[test]
+fn checks_are_unfinished_while_a_workflow_still_has_steps_to_start() {
+    let slug = Slug::parse("github.com:exemple/atelier").unwrap();
+    let read = |suites: Value| {
+        let data = json!({ "repository": { "pullRequest": {
+            "number": 12, "state": "OPEN", "commits": { "nodes": [{ "commit": {
+                "statusCheckRollup": { "state": "SUCCESS", "contexts": { "nodes": [
+                    { "name": "construire", "status": "COMPLETED", "conclusion": "SUCCESS" }
+                ] } },
+                "checkSuites": { "nodes": suites }
+            } }] }
+        } } });
+        read::checks(&data, &slug).unwrap()
+    };
+    let suite = |status: &str, runs: u32, workflow: Value| json!({ "status": status, "checkRuns": { "totalCount": runs }, "workflowRun": workflow });
+    // « essais » dépend de « construire » : GitHub ne le liste pas encore.
+    let early = read(json!([suite("IN_PROGRESS", 1, json!({ "id": "W" }))]));
+    assert_eq!((early.list.len(), early.unfinished), (1, true));
+    // Une application sans contrôle reste « en file » pour toujours.
+    let idle = suite("QUEUED", 0, Value::Null);
+    let done = read(json!([suite("COMPLETED", 1, json!({ "id": "W" })), idle]));
+    assert!(!done.unfinished);
+}

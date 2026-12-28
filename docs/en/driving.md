@@ -37,6 +37,7 @@ field it does not know.
 | `projects.copies.guard` | a copy where a program is running is not removed |
 | `projects.worktrees` | every worktree of a project |
 | `projects.labels` | name and note of a worktree, color of a project |
+| `sessions.waits` | waits, the `merja` command and its tools |
 | `usage.limits` | Claude limits read without an open session |
 | `accounts.rename` | name of an account |
 | `push.relay` | `relay` when an iPhone registers: a server without an Apple key goes through the relay |
@@ -167,6 +168,50 @@ through the keyboard after the screen is read again.
 `POST …/chat/requests/{request}` then answers `terminal_only`.
 
 Restore points and account changes remain reserved for sessions opened by Merja.
+
+## Wait without polling
+
+A session says what it is waiting for, ends its turn, and Merja writes to it. Capability `sessions.waits`.
+
+```bash
+merja http://merja/v1/sessions/$ID/waits -d '{"event": "checks", "target": "12", "minutes": 90}'
+merja http://merja/v1/sessions/$ID/waits
+merja -X DELETE http://merja/v1/sessions/$ID/waits/$WAIT
+```
+
+| `event` | `target` | Done when |
+|---|---|---|
+| `checks` | number of a PR of the folder's repository | whole workflows have ended and there is at least one check; or the PR is merged or closed |
+| `port` | port | `127.0.0.1` accepts a connection |
+| `session` | name or identifier of another session | it ended its turn, was closed or is interrupted |
+| `command` | identifier of a `via-merja` launch | the command has ended |
+
+`minutes`: 60 by default, 720 at most. `note`: 100 characters repeated in the notice. The answer holds `wait`, or `result` when it
+was already done: nothing is recorded then. For an open PR, the answer is never immediate. 10 waits per session (`waits_full`). Without a usable `gh`, `checks` is refused right
+away.
+
+The notice goes through the queued requests, at most once, even after the agent restarts. A waiting session is counted in
+`Session.waits`: it stays "working" and is not announced as finished. Waits are removed with the session. The session's `chat`
+event asks to read the list again.
+
+In the tool sessions Merja opens, two commands come first in the PATH (the tool only, not the shell left after it). Their
+messages are in French:
+
+```
+merja wait checks 12 | port 3000 | session name  [--minutes N]
+merja cancel ID
+via-merja command args…          shortened output, exit code kept
+via-merja --later command args…  Merja writes when it ends
+```
+
+`merja` never launches anything: allowing it for good opens no command. `via-merja` starts the command without a shell and exits with
+its code (signal: 128 + n). Above 4,000 characters it shows the code, the duration, the error lines, the end and the path of the log, kept
+7 days. Output and errors are merged on standard output. No
+lasting permission is ever offered for a command that goes through `via-merja`.
+
+Claude Code and Codex also get the `merja` MCP server (`notify_when`, `cancel_notice`). Gemini and Mistral Vibe get a short note at
+the end of the first message, removed from the thread. Codex's sandbox refuses the socket: the command then drops its request in a
+folder of the session under `/tmp`, and `via-merja --later` stays in the foreground.
 
 ## Copies and worktrees
 

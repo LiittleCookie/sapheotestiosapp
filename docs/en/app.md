@@ -200,6 +200,12 @@ Merja tries again every 30 minutes. Changing account restarts the line right awa
 Fifty requests at most per session. A subagent still marked as running 30 minutes after the agent's answer no longer holds
 the line. Tried with a simulated tool; resuming after a real limit is still to be proven.
 
+### Waiting without a loop
+
+When an agent waits for a pull request's checks, a server or another session, Merja watches in its place and writes to it when it is ready.
+The wait is shown above the field, with its time limit; **Ne plus attendre** (stop waiting) ends it. In the list, the session shows
+"Reprendra seul" (will carry on by itself). [What each tool allows](tools.md#waiting-without-a-loop).
+
 ### Reuse a request
 
 The bookmark next to the field opens **Demandes enregistrées** (saved requests). Type to filter, then Enter: the request is

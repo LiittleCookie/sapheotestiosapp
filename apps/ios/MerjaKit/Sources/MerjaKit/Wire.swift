@@ -151,6 +151,12 @@ public struct MerjaAPI: Sendable {
   public func enqueue(_ id: String, _ message: AddToQueue) async throws -> Queue { try Self.decode(from: await call("POST", "/v1/sessions/\(id)/queue", message)) }
   public func unqueue(_ id: String, _ item: String) async throws -> Queue { try Self.decode(from: await call("DELETE", "/v1/sessions/\(id)/queue/\(Self.segment(item))")) }
   public func pauseQueue(_ id: String, _ paused: Bool) async throws -> Queue { try Self.decode(from: await call("PUT", "/v1/sessions/\(id)/queue", SetQueue(paused: paused))) }
+  public func waits(_ id: String) async throws -> Waits { try await get("/v1/sessions/\(id)/waits") }
+  /// Une attente déjà finie n'est pas une erreur : la liste est relue.
+  public func stopWaiting(_ id: String, _ wait: String) async throws -> Waits {
+    do { return try Self.decode(from: await call("DELETE", "/v1/sessions/\(id)/waits/\(Self.segment(wait))")) }
+    catch let failure as Failure where failure.code == "wait_not_found" { return try await waits(id) }
+  }
   /// Dépose une image pour le prochain message. Elle attend sur le serveur.
   public func add(image: Data, to id: String) async throws -> SavedImage {
     try Self.decode(from: await wire.send(WireRequest("POST", "/v1/sessions/\(id)/images", body: image, type: "application/octet-stream", timeout: 60)))

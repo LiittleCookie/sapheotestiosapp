@@ -127,6 +127,24 @@ fn file_changes_become_unified_hunks_relative_to_the_session_folder() {
 }
 
 #[test]
+fn a_launch_through_merja_is_only_allowed_once() {
+    let (mut c, mut thread) = conversation();
+    let mut asked = approval(0);
+    asked["params"]["command"] = json!("/bin/bash -lc '/x/bin/via-merja ls'");
+    asked["params"]["availableDecisions"] = json!(["accept", "acceptForSession",
+        {"acceptWithExecpolicyAmendment": {"execpolicy_amendment": ["/x/bin/via-merja"]}}]);
+    apply(&mut c, &mut thread, &[started(command("inProgress")), asked]);
+    let request = thread.requests()[0].clone();
+    let RequestContent::Approval { choices, .. } = &request.content else {
+        panic!("autorisation attendue")
+    };
+    let ids: Vec<&str> = choices.iter().map(|choice| choice.id.as_str()).collect();
+    assert_eq!(ids, ["accept", "decline"]);
+    let forced = ChatReply::Choice { id: "accept_rule".into(), message: None };
+    assert_eq!(c.reply(&request.id, forced), Err(ReplyError::Invalid));
+}
+
+#[test]
 fn a_request_is_answered_once_here_or_in_the_terminal() {
     let (mut c, mut thread) = conversation();
     apply(&mut c, &mut thread, &[started(command("inProgress")), approval(0)]);

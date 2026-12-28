@@ -149,6 +149,9 @@ pub struct Session {
     /// Ce qui retient la suivante.
     #[serde(default)]
     pub queue_hold: Option<QueueHold>,
+    /// Attentes en cours : la session n'a pas fini.
+    #[serde(default)]
+    pub waits: u32,
     pub cols: u16,
     pub rows: u16,
     /// Clients reliés en ce moment au terminal.

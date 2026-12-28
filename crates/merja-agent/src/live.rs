@@ -66,6 +66,8 @@ fn works(session: &Session) -> bool {
     session.working == Some(true)
         // Entre deux demandes à la suite, rien n'est fini.
         || (session.queued > 0 && session.queue_hold.is_none())
+        // Qui attend reprendra.
+        || session.waits > 0
         || session.agents.iter().any(|agent| agent.state == ToolState::Running)
 }
 
@@ -376,6 +378,7 @@ mod tests {
             agents: Vec::new(),
             queued: 0,
             queue_hold: None,
+            waits: 0,
             cols: 80,
             rows: 24,
             viewers: 0,

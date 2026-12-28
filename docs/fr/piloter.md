@@ -37,6 +37,7 @@ ancien ignore un champ qu'il ne connaît pas, sans le dire.
 | `projects.copies.guard` | une copie où un programme tourne n'est pas supprimée |
 | `projects.worktrees` | tous les worktrees d'un projet |
 | `projects.labels` | nom et note d'un worktree, couleur d'un projet |
+| `sessions.waits` | attentes, commande `merja` et ses outils |
 | `usage.limits` | limites Claude relevées sans session ouverte |
 | `accounts.rename` | nom d'un compte |
 | `push.relay` | `relay` dans l'inscription d'un iPhone : un serveur sans clé d'Apple passe par le relais |
@@ -167,6 +168,50 @@ réponses passent par le clavier après relecture de l'écran.
 `POST …/chat/requests/{demande}` répond alors `terminal_only`.
 
 Les points de retour et le changement de compte restent réservés aux sessions ouvertes par Merja.
+
+## Attendre sans boucle
+
+Une session dit ce qu'elle attend, finit son tour, et Merja lui écrit. Capacité `sessions.waits`.
+
+```bash
+merja http://merja/v1/sessions/$ID/waits -d '{"event": "checks", "target": "12", "minutes": 90}'
+merja http://merja/v1/sessions/$ID/waits
+merja -X DELETE http://merja/v1/sessions/$ID/waits/$ATTENTE
+```
+
+| `event` | `target` | Fini quand |
+|---|---|---|
+| `checks` | numéro de la PR du dépôt du dossier | les workflows entiers sont finis, et il existe au moins un contrôle ; ou la PR est fusionnée ou fermée |
+| `port` | port | `127.0.0.1` accepte une connexion |
+| `session` | nom ou identifiant d'une autre session | elle a rendu la main, a été fermée ou est interrompue |
+| `command` | identifiant d'un lancement de `via-merja` | la commande est terminée |
+
+`minutes` : 60 par défaut, 720 au plus. `note` : 100 caractères rappelés dans l'avis. La réponse porte `wait`, ou `result` si
+c'était déjà fait : rien n'est alors enregistré. Pour une PR ouverte, la réponse n'est jamais immédiate. 10 attentes par session (`waits_full`). Sans `gh` utilisable, `checks` est refusé
+à la demande.
+
+L'avis arrive par les demandes à la suite, au plus une fois, même après un redémarrage de l'agent. Une session qui attend compte
+dans `Session.waits` : elle reste « au travail » et n'est pas annoncée terminée. Les attentes partent avec la session. L'événement
+`chat` de la session demande de relire la liste.
+
+Dans les sessions d'outils que Merja ouvre, deux commandes sont en tête du PATH (la session seule, pas le shell qui reste après
+l'outil) :
+
+```
+merja wait checks 12 | port 3000 | session nom  [--minutes N]
+merja cancel ID
+via-merja commande args…          sortie abrégée, code conservé
+via-merja --later commande args…  Merja écrit à la fin
+```
+
+`merja` ne lance jamais rien : l'autoriser une fois pour toutes n'ouvre aucune commande. `via-merja` lance la commande sans shell et
+sort avec son code (signal : 128 + n). Au-delà de 4 000 caractères, il montre le code, la durée, les lignes d'erreur, la fin et le chemin
+du journal, gardé 7 jours. Sortie et erreurs y sont réunies sur la sortie
+standard. Une autorisation durable n'est jamais proposée pour une commande qui passe par `via-merja`.
+
+Claude Code et Codex reçoivent aussi le serveur MCP `merja` (`notify_when`, `cancel_notice`). Gemini et Mistral Vibe reçoivent une
+courte note à la fin du premier message, retirée du fil. Le bac à sable de Codex refuse la socket : la commande dépose alors sa
+demande dans un dossier propre à la session, sous `/tmp`, et `via-merja --later` reste au premier plan.
 
 ## Copies et worktrees
 

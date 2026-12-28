@@ -310,7 +310,8 @@ import Testing
 
   @Test func reactsToAnApproval() async throws {
     let live = try await api.live()
-    #expect(live.waiting == 3 && live.working == 1 && live.lines[0].mood == .asking)
+    // Celle qui travaille, et celle qui attend des contrôles.
+    #expect(live.waiting == 3 && live.working == 2 && live.lines[0].mood == .asking)
     let ask = try #require(live.ask)
     try await api.reply(ask.session, request: ask.request, .choice(.init(id: "allow")))
     await #expect(throws: Failure("request_closed")) { try await api.reply(ask.session, request: ask.request, .dismiss) }

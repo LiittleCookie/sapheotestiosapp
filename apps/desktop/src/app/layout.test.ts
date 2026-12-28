@@ -8,6 +8,7 @@ import {
   isVisitor,
   KEPT_MODES,
   labelOf,
+  resumesAlone,
   modeOf,
   setMode,
   talkOf,
@@ -164,4 +165,17 @@ describe("conversation ou terminal", () => {
     expect(labelOf({ ...visitor, name: "Serveur" })).toBe("Serveur");
     expect(labelOf({ ...visitor, title: "Tarifs" })).toBe("Tarifs");
   });
+});
+
+it("une session au repos avec une attente reprendra seule, sauf si l’on a besoin de vous", () => {
+  const rest = { state: "running", working: false, waits: 1, last_activity_ms: 0 } as Session;
+  expect(resumesAlone(rest)).toBe(true);
+  expect(resumesAlone({ ...rest, waits: 0 })).toBe(false);
+  expect(resumesAlone({ ...rest, working: true })).toBe(false);
+  expect(resumesAlone({ ...rest, waiting: true })).toBe(false);
+  expect(resumesAlone({ ...rest, limited: true })).toBe(false);
+  expect(resumesAlone({ ...rest, state: "interrupted" })).toBe(false);
+  // Un outil suivi au seul terminal ne dit pas s'il travaille.
+  expect(resumesAlone({ ...rest, working: null, last_activity_ms: 1000 }, 2000)).toBe(false);
+  expect(resumesAlone({ ...rest, working: null }, 60_000)).toBe(true);
 });

@@ -39,7 +39,7 @@ public enum Car {
     }
     if open.isEmpty { return .notice(Notice("Aucune conversation ouverte", "Lancez un agent depuis l’iPhone ou le Mac")) }
     return .conversations(open.prefix(most).map { session in
-      Line(id: session.id, name: session.name, detail: session.waiting ? "Vous attend" : session.working == true ? "Au travail" : folders[session.id] ?? session.place)
+      Line(id: session.id, name: session.name, detail: session.waiting ? "Vous attend" : session.working == true ? "Au travail" : session.resumesAlone ? Session.resuming : folders[session.id] ?? session.place)
     })
   }
 

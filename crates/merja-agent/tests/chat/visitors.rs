@@ -278,7 +278,18 @@ async fn a_tool_without_hooks_opens_with_its_request() {
     let opened = open(&stage, body).await;
     assert_eq!((&opened["queued"], &opened["permission_mode"]), (&json!(1), &json!("bypass")));
     let id = opened["id"].as_str().unwrap().to_owned();
-    stage.chat(&id, "réponse", |chat| says(chat, "Reçu : deux\nlignes")).await;
+    // La note sur la commande `merja` part avec la première demande, et le fil ne la montre pas.
+    let chat = stage.chat(&id, "réponse", |chat| says(chat, "Reçu : deux\nlignes")).await;
+    assert!(says(&chat, "[Merja : "), "{chat:#}");
+    let users = chat["items"].as_array().unwrap().iter().map(|item| &item["content"]);
+    let mut users = users.filter(|content| content["type"] == "user");
+    assert_eq!(users.next().unwrap()["text"], "deux\nlignes");
+    stage.idle(&id).await;
+    assert_eq!(stage.send(&id, "encore").await.0, StatusCode::ACCEPTED);
+    let chat = stage.chat(&id, "suite", |chat| says(chat, "Reçu : encore")).await;
+    let noted = chat["items"].to_string().matches("[Merja : ").count();
+    assert_eq!(noted, 1, "{chat:#}");
+    stage.idle(&id).await;
     let asked = stage.ask(&id, "autorisation").await;
     assert_eq!(asked["content"]["tool"]["subject"], "touch essai.txt");
     assert!(stage.waiting(&id).await);

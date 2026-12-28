@@ -108,12 +108,12 @@ struct AgentsView: View {
               Button("Renommer", systemImage: "pencil") { rename(session) }.tint(Ink.action)
             }
             .swipeActions(edge: .leading) {
-              if session.mood == .working { Button("Arrêter", systemImage: "stop.fill") { stop(session) }.tint(Ink.action) }
+              if session.mood == .working, !session.resumesAlone { Button("Arrêter", systemImage: "stop.fill") { stop(session) }.tint(Ink.action) }
               if session.state == .interrupted { Button("Rouvrir", systemImage: "arrow.clockwise") { reopen(session) }.tint(Ink.ok) }
             }
             .contextMenu {
               if session.state == .interrupted { Button("Rouvrir", systemImage: "arrow.clockwise") { reopen(session) } }
-              if session.mood == .working { Button("Arrêter", systemImage: "stop.fill") { stop(session) } }
+              if session.mood == .working, !session.resumesAlone { Button("Arrêter", systemImage: "stop.fill") { stop(session) } }
               Button("Renommer", systemImage: "pencil") { rename(session) }
               Button("Nouvelle session ici", systemImage: "plus") { model.sheet = .newSession(folder: session.cwd, draft: "") }
               Button("Terminer", systemImage: "xmark", role: .destructive) { closing = session }
@@ -130,18 +130,6 @@ struct AgentsView: View {
   }
   private func reopen(_ session: Session) {
     Task { await model.attempt { _ = try await store.api.reopen(session.id); await store.read(.sessions) } }
-  }
-}
-
-extension Session {
-  var mood: LiveMood {
-    if state == .interrupted { return .unknown }
-    if waiting { return .asking }
-    if working == true || agents.contains(where: { $0.state == .running }) { return .working }
-    // Entre deux demandes à la suite, rien n'est fini.
-    if queued > 0, queueHold == nil { return .working }
-    if limited { return .limited }
-    return kind.talks || agent != nil ? .done : .unknown
   }
 }
 
@@ -213,7 +201,7 @@ struct SessionRow: View {
     }
     .padding(.vertical, 4)
     .accessibilityElement(children: .combine)
-    .accessibilityValue(session.mood.words)
+    .accessibilityValue(session.resumesAlone ? Session.resuming.lowercased() : session.mood.words)
   }
 
   /// Le projet, puis ce qui distingue cette session des autres : son équipe, sa copie ou son outil.
@@ -232,7 +220,7 @@ struct SessionRow: View {
 
   private func time(_ side: HorizontalAlignment) -> some View {
     Group {
-      if session.mood == .working, let since = line?.sinceMs {
+      if session.mood == .working, !session.resumesAlone, let since = line?.sinceMs {
         Text(Format.date(ms: since), style: .timer).multilineTextAlignment(side == .leading ? .leading : .trailing)
           .frame(maxWidth: isLarge ? .infinity : 70, alignment: side == .leading ? .leading : .trailing)
       } else { Text(Format.ago(ms: session.lastActivityMs ?? session.createdAtMs)) }
@@ -241,6 +229,7 @@ struct SessionRow: View {
   }
 
   private var doing: String? {
+    if session.resumesAlone { return Session.resuming }
     switch session.mood {
     case .working:
       let agents = session.agents.count { $0.state == .running }

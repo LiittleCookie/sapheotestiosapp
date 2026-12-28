@@ -13,6 +13,7 @@ public actor DemoServer: Wire {
   private var step: [String: LiveStep] = [:]
   var since: [String: Int] = [:]
   private var queues: [String: Queue] = [:]
+  var waits: [String: [Wait]] = [:]
   private var typed: [String: String] = [:]
   private var merged: Set<Int> = []
   /// Copies de travail ouvertes pendant la visite, et celles qui ont été retirées.
@@ -83,6 +84,7 @@ public actor DemoServer: Wire {
       since[session.id] = session.lastActivityMs ?? now
     }
     step["demo-1"] = LiveStep(action: .edit, text: "src/components/Reservation.astro")
+    awaitChecks(12)
     addWorker()
     addVisitor()
     var stopped = sessions[0]
@@ -325,7 +327,8 @@ public actor DemoServer: Wire {
       // Un agent reconnu au repos ne prend pas de place sur l'île.
       guard session.state == .running, let chat = chats[session.id], session.id != Self.visitor || chat.busy || !chat.requests.isEmpty else { return nil }
       // Un sous-agent qui travaille encore compte, comme pour l'agent.
-      let works = chat.busy || session.agents.contains { $0.state == .running }
+      // Qui attend reprendra, comme pour l'agent.
+      let works = chat.busy || session.waits > 0 || session.agents.contains { $0.state == .running }
       let mood: LiveMood = !chat.requests.isEmpty ? .asking : works ? .working : .done
       var tasks: LiveTasks?
       if mood == .working, let list = WorkSummary(chat.items).tasks.nonEmpty {
@@ -378,7 +381,7 @@ public actor DemoServer: Wire {
     func body<T: Decodable>(_ type: T.Type) throws -> T { try MerjaAPI.decode(type, from: request.body ?? Data()) }
     let path = request.path.split(separator: "/").dropFirst().map { String($0).removingPercentEncoding ?? String($0) }
     let id = path.count > 1 ? path[1] : ""
-    if let data = try effortAnswer(request, path) ?? features(request, path) ?? agentAnswer(request, path) ?? deskAnswer(request, path) { return data }
+    if let data = try effortAnswer(request, path) ?? waitsAnswer(request, path) ?? features(request, path) ?? agentAnswer(request, path) ?? deskAnswer(request, path) { return data }
 
     switch (request.method, path.first ?? "", path.count) {
     case ("GET", "sessions", 1): return try answer(sessions)

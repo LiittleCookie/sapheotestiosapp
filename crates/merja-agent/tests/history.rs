@@ -197,7 +197,8 @@ async fn a_found_conversation_is_reopened_once_in_its_folder() {
     assert_eq!(sessions.as_array().unwrap().len(), 1);
     let line = std::fs::read_to_string(launched).unwrap();
     assert!(line.starts_with(folder.to_str().unwrap()), "{line}");
-    assert!(line.trim_end().ends_with(&format!("--resume {id}")), "{line}");
+    // Seul le serveur MCP de Merja suit la reprise.
+    assert!(line.contains(&format!("--resume {id} --mcp-config {{")), "{line}");
 
     let (_, found) = stage.get("/v1/search?q=portail").await;
     assert_eq!(found["conversations"][0]["session_id"], session["id"]);

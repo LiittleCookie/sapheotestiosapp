@@ -61,11 +61,16 @@ private struct Featured: View {
       }
       .buttonStyle(.plain)
       .accessibilityElement(children: .combine)
-      .accessibilityValue(session.mood?.words ?? "au repos")
+      .accessibilityValue(session.words)
       MicButton(session: session)
     }
     .padding(.bottom, 6)
   }
+}
+
+extension WristSession {
+  /// L'état dit sous le nom.
+  var words: String { resumes == true ? Session.resuming.lowercased() : mood?.words ?? "au repos" }
 }
 
 private struct SessionRow: View {
@@ -77,7 +82,7 @@ private struct SessionRow: View {
         Mark(mood: session.mood)
         VStack(alignment: .leading, spacing: 1) {
           Text(session.name).font(.body.weight(.medium)).lineLimit(2)
-          Text(session.mood?.words ?? "au repos").font(.footnote).foregroundStyle(session.mood?.tint ?? Ink.soft)
+          Text(session.words).font(.footnote).foregroundStyle(session.mood?.tint ?? Ink.soft)
         }
         Spacer(minLength: 0)
       }

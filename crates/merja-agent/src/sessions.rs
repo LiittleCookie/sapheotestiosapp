@@ -36,7 +36,7 @@ use crate::traits;
 use crate::upkeep::Target;
 use crate::usage::{SESSION_VARIABLE, SessionLink, forget_link, linked_conversation};
 use crate::util::{expand_home, now_ms, random_hex, read_json, uuid, write_json};
-use crate::{accounts, git, github, images, launch, needs, process, team, tools};
+use crate::{accounts, dropbox, git, github, images, launch, needs, process, team, tools};
 
 const PREFIX: &str = "r-";
 const DEFAULT_SIZE: (u16, u16) = (120, 32);
@@ -113,6 +113,12 @@ struct Record {
     /// Taille à retrouver quand le dernier client s'en va.
     #[serde(default)]
     base: Option<(u16, u16)>,
+    /// Nom aléatoire de son dossier de dépôt, voir `dropbox`.
+    #[serde(default)]
+    drop: Option<String>,
+    /// La note sur la commande `merja` a déjà accompagné un message.
+    #[serde(default)]
+    noted: bool,
 }
 
 impl Record {
@@ -133,6 +139,8 @@ impl Record {
             config_dir: None,
             conversation_id: None,
             created_at_ms: now_ms(),
+            drop: random_hex(16).ok(),
+            noted: false,
             reopened_at_ms: 0,
             cols: DEFAULT_SIZE.0,
             rows: DEFAULT_SIZE.1,
@@ -176,6 +184,8 @@ struct Entry {
     agents: Vec<SessionAgent>,
     /// Demandes à la suite, et ce qui les retient.
     queue: (u32, Option<QueueHold>),
+    /// Attentes en cours.
+    waits: u32,
     /// Processus de départ du terminal, le même tant que la session vit.
     root: Option<u32>,
     /// Agent vu au premier plan, et son compte s'il est déclaré.
@@ -200,6 +210,7 @@ impl Entry {
             limited: false,
             agents: Vec::new(),
             queue: (0, None),
+            waits: 0,
             root: None,
             present: None,
             traits: traits::Known::default(),
@@ -756,6 +767,51 @@ impl Sessions {
         self.announce(id);
     }
 
+    pub fn set_waits(&self, id: &str, count: u32) {
+        let mut state = self.lock();
+        let Some(entry) = state.entries.get_mut(id).filter(|entry| entry.waits != count) else {
+            return;
+        };
+        entry.waits = count;
+        drop(state);
+        self.announce(id);
+    }
+
+    /// Dossiers de dépôt des sessions d'outils ouvertes.
+    pub fn drops(&self) -> Vec<(String, PathBuf)> {
+        let state = self.lock();
+        let open = state.entries.values().filter(|entry| entry.hub.is_some());
+        open.filter(|entry| entry.record.kind != SessionKind::Shell)
+            .filter_map(|entry| {
+                let folder = dropbox::folder(entry.record.drop.as_deref()?)?;
+                Some((entry.record.id.clone(), folder))
+            })
+            .collect()
+    }
+
+    pub fn drop_folder(&self, id: &str) -> Option<PathBuf> {
+        dropbox::folder(self.lock().entries.get(id)?.record.drop.as_deref()?)
+    }
+
+    /// Outil qui attend encore la note sur la commande `merja` : Gemini et Vibe n'ont pas le serveur
+    /// MCP.
+    pub fn wants_note(&self, id: &str) -> bool {
+        self.lock().entries.get(id).is_some_and(|entry| {
+            let record = &entry.record;
+            !record.noted
+                && entry.visitor().is_none()
+                && matches!(record.tool(), Some(Tool::Assistant(GEMINI | VIBE)))
+        })
+    }
+
+    pub fn noted(&self, id: &str) {
+        let mut state = self.lock();
+        if let Some(entry) = state.entries.get_mut(id) {
+            entry.record.noted = true;
+            self.save(&state);
+        }
+    }
+
     /// Ce que l'outil fait en ce moment, sous-agents compris.
     pub fn set_work(
         &self,
@@ -1076,6 +1132,9 @@ impl Sessions {
             record.account_id = Some(account.id.clone());
             record.config_dir = Some(account.config_dir.clone());
         }
+        if record.drop.is_none() {
+            record.drop = random_hex(16).ok();
+        }
         record.tracked = Tracked::default();
         record.quit = false;
         // La commande de réouverture le donne déjà.
@@ -1132,11 +1191,6 @@ impl Sessions {
             SessionKind::Claude => {
                 let program = self.program(ToolId::Claude)?;
                 let mut args = Vec::new();
-                if record.team {
-                    let tools = team::server(&self.paths, &record.id).for_claude();
-                    // `--mcp-config` prend tout ce qui le suit jusqu'à l'option suivante.
-                    args.extend(["--mcp-config".to_owned(), tools]);
-                }
                 args.extend(["--settings".to_owned(), self.claude_settings(record)]);
                 args.extend(options::arguments(Tool::Claude, &program, &wanted).await);
                 if let Some(id) = conversation {
@@ -1151,14 +1205,22 @@ impl Sessions {
                         id,
                     ]);
                 }
-                Ok(launch::tool(&shell, &self.paths.binary(), &program, &args))
+                // En dernier : `--mcp-config` prend tout ce qui le suit jusqu'à l'option suivante.
+                let tools = team::server(&self.paths, &record.id).for_claude();
+                args.extend(["--mcp-config".to_owned(), tools]);
+                Ok(launch::tool(
+                    &shell,
+                    &self.paths.binary(),
+                    &self.paths.tools_bin(),
+                    &program,
+                    &args,
+                ))
             }
             SessionKind::Codex => {
                 let program = self.program(ToolId::Codex)?;
                 let mut args = Vec::new();
-                if record.team {
-                    args.extend(team::server(&self.paths, &record.id).for_codex());
-                }
+                args.extend(team::server(&self.paths, &record.id).for_codex());
+                args.extend(codex_environment(record));
                 args.extend(options::arguments(Tool::Codex, &program, &wanted).await);
                 if let Some(id) = conversation.filter(|_| reopening) {
                     args.extend(["resume".to_owned(), id]);
@@ -1182,7 +1244,13 @@ impl Sessions {
                     args.push(if resumed { "--resume" } else { "--session-id" }.to_owned());
                     args.push(id);
                 }
-                Ok(launch::tool(&shell, &self.paths.binary(), &found.path, &args))
+                Ok(launch::tool(
+                    &shell,
+                    &self.paths.binary(),
+                    &self.paths.tools_bin(),
+                    &found.path,
+                    &args,
+                ))
             }
         }
     }
@@ -1197,7 +1265,7 @@ impl Sessions {
     ) -> Vec<String> {
         let binary = self.paths.binary();
         if !binary.is_file() {
-            return launch::tool(shell, &binary, program, &args);
+            return launch::tool(shell, &binary, &self.paths.tools_bin(), program, &args);
         }
         let text = |path: &Path| path.to_string_lossy().into_owned();
         let state = text(&self.paths.state());
@@ -1205,7 +1273,7 @@ impl Sessions {
             [bridge::COMMAND, "--state", &state, "--session", session].map(str::to_owned).into();
         bridged.extend(["--".to_owned(), text(program)]);
         bridged.extend(args);
-        launch::tool(shell, &binary, &binary, &bridged)
+        launch::tool(shell, &binary, &self.paths.tools_bin(), &binary, &bridged)
     }
 
     /// Ligne d'état et hooks ajoutés pour cette seule session, sans toucher aux réglages de
@@ -1231,10 +1299,10 @@ impl Sessions {
             "hooks": hooks,
         });
         // S'ajoute aux autorisations de l'utilisateur : lire ce qu'il a joint à cette session, et se
-        // servir des outils d'équipe.
+        // servir des outils de Merja.
         let joined = crate::files::folder(&self.paths, &record.id);
         let mut allow = vec![format!("Read(/{}/**)", joined.display())];
-        allow.extend(record.team.then(|| team::PERMISSION.to_owned()));
+        allow.push(team::PERMISSION.to_owned());
         settings["permissions"] = serde_json::json!({ "allow": allow });
         settings.to_string()
     }
@@ -1255,6 +1323,15 @@ impl Sessions {
         let tmux = self.server().await?;
         let mut env = vec![(SESSION_VARIABLE.to_owned(), record.id.clone())];
         env.extend(account.and_then(AccountRef::environment));
+        if record.kind != SessionKind::Shell {
+            if let Err(error) = dropbox::link(&self.paths) {
+                tracing::warn!(%error, "the merja command could not be linked");
+            }
+            let folder = record.drop.as_deref().and_then(dropbox::prepare);
+            env.extend(folder.map(|folder| {
+                (dropbox::VARIABLE.to_owned(), folder.to_string_lossy().into_owned())
+            }));
+        }
         if std::env::var_os("LANG").is_none() && std::env::var_os("LC_ALL").is_none() {
             env.push(("LANG".to_owned(), "C.UTF-8".to_owned()));
         }
@@ -1385,11 +1462,15 @@ impl Sessions {
         {
             return Err(ApiError::internal("the session could not be closed", error));
         }
+        let folder = self.drop_folder(id);
         let mut state = self.lock();
         state.entries.remove(id);
         self.save(&state);
         drop(state);
         forget_link(&self.paths.state(), id);
+        if let Some(folder) = folder {
+            dropbox::remove(&folder);
+        }
         bridge::forget(&self.paths.state(), id);
         images::forget(&self.paths, id);
         self.announce(id);
@@ -1446,6 +1527,18 @@ impl Sessions {
 }
 
 /// Compte déclaré dont ce processus utilise le dossier.
+/// Le bac à sable de Codex ne transmet pas l'environnement du volet : ces réglages le font.
+fn codex_environment(record: &Record) -> Vec<String> {
+    let folder = record.drop.as_deref().and_then(dropbox::folder);
+    let folder = folder.map(|folder| folder.to_string_lossy().into_owned());
+    let set = [(SESSION_VARIABLE, Some(record.id.clone())), (dropbox::VARIABLE, folder)];
+    let set = set.into_iter().filter_map(|(name, value)| Some((name, toml::Value::String(value?))));
+    set.flat_map(|(name, value)| {
+        ["-c".to_owned(), format!("shell_environment_policy.set.{name}={value}")]
+    })
+    .collect()
+}
+
 fn account_of(present: &Present, accounts: &[AccountRef]) -> Option<String> {
     let tool = match present.tool {
         Tool::Claude => ToolId::Claude,
@@ -1620,7 +1713,7 @@ fn text_of(path: Option<&Path>) -> Option<String> {
 }
 
 fn describe(entry: &Entry) -> Session {
-    let Entry { record, hub, waiting, working, limited, agents, queue, .. } = entry;
+    let Entry { record, hub, waiting, working, limited, agents, queue, waits, .. } = entry;
     let hub = hub.as_ref();
     let visitor = entry.visitor();
     // Sans outil au premier plan, plus rien ne travaille.
@@ -1640,6 +1733,7 @@ fn describe(entry: &Entry) -> Session {
         project_path: record.project.as_ref().map(|path| path.to_string_lossy().into_owned()),
         lead: record.lead.clone(),
         team: record.team,
+        waits: if alive { *waits } else { 0 },
         account_id: match visitor {
             Some((_, account)) => account.clone(),
             None => record.account_id.clone(),

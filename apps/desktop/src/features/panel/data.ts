@@ -1,4 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { resumesAlone } from "@/app/layout";
 import type { Server, Session } from "@/lib/api";
 import { api, useLinks } from "@/lib/server";
 import { call, type Failure } from "@/lib/transport";
@@ -34,7 +35,7 @@ export function arrange(entries: Entry[], pulse: Pulse | undefined): Record<Grou
     if (running && session.waiting) groups.asking.push(entry);
     // La liste lue ici peut dater de quelques secondes de moins que la barre de menus, et inversement.
     else if (running && (session.working || mood === "working")) groups.working.push(entry);
-    else if (running && mood === "done") groups.done.push(entry);
+    else if (running && mood === "done" && !resumesAlone(session)) groups.done.push(entry);
     else groups.recent.push(entry);
   }
   return groups;

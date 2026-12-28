@@ -33,7 +33,7 @@ struct ReviewView: View {
             .accessibilityElement(children: .combine).rowCard().id(Self.top)
           }
         }
-        if let session, store.session(session)?.mood == .working {
+        if let session, let open = store.session(session), open.mood == .working, !open.resumesAlone {
           Quiet(title: "L’agent travaille encore", message: "Ses prochaines modifications n’apparaîtront ici qu’après une nouvelle lecture. Tirez la page vers le bas pour relire.").bare()
         }
         Loaded(value: changes, failure: failure, retry: read) { changes in

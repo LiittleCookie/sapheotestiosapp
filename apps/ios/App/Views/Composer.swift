@@ -40,6 +40,7 @@ struct Composer: View {
     .animation(.snappy(duration: 0.25), value: conversation.files.map(\.id))
     .animation(.snappy(duration: 0.25), value: isBusy)
     .animation(.snappy(duration: 0.25), value: conversation.queue)
+    .animation(.snappy(duration: 0.25), value: conversation.waits)
     .animation(.snappy(duration: 0.25), value: dictation.step)
     .task(id: conversation.draft.hasPrefix("/")) { if conversation.draft.hasPrefix("/") { await conversation.loadCommands() } }
     // Hors de l'écran, un micro ouvert ne se voit plus : ce qui est dit rejoint le brouillon.

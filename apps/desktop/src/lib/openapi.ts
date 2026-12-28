@@ -1658,6 +1658,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/waits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Attentes d'une session. Capacité `sessions.waits`. */
+        get: operations["get_sessions_id_waits"];
+        put?: never;
+        /** Demande à être prévenu. Déjà fait, le résultat revient aussitôt et rien n'est enregistré. */
+        post: operations["post_sessions_id_waits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/waits/{wait}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Ne plus attendre. */
+        delete: operations["delete_sessions_id_waits_wait"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tools": {
         parameters: {
             query?: never;
@@ -1854,6 +1889,17 @@ export interface components {
             resume?: boolean;
             /** @description Peut être vide si une image ou un fichier est joint. */
             text: string;
+        };
+        AddWait: {
+            event: components["schemas"]["WaitEvent"];
+            /**
+             * Format: int32
+             * @description 60 par défaut, 720 au plus.
+             */
+            minutes?: number | null;
+            /** @description 100 caractères au plus, rappelés dans l'avis. */
+            note?: string | null;
+            target: string;
         };
         Advice: {
             findings: components["schemas"]["Finding"][];
@@ -3809,6 +3855,11 @@ export interface components {
              */
             waiting_since_ms?: number | null;
             /**
+             * Format: int32
+             * @description Attentes en cours : la session n'a pas fini.
+             */
+            waits?: number;
+            /**
              * @description L'outil travaille ou non, d'après lui-même. Absent quand il ne le dit pas : terminal, outil du
              *     catalogue, session que l'agent vient de retrouver.
              */
@@ -4086,11 +4137,36 @@ export interface components {
         VoiceStatus: {
             voice?: components["schemas"]["Voice"] | null;
         };
+        Wait: {
+            /** Format: int64 */
+            created_at_ms: number;
+            event: components["schemas"]["WaitEvent"];
+            id: string;
+            note?: string | null;
+            /** @description À montrer : numéro de la PR, port, nom de la session ou commande. */
+            target: string;
+            /**
+             * Format: int64
+             * @description Échéance.
+             */
+            until_ms: number;
+        };
+        /** @description Une attente enregistrée, ou son résultat si c'était déjà fait. */
+        WaitAnswer: {
+            result?: string | null;
+            wait?: components["schemas"]["Wait"] | null;
+        };
+        /** @enum {string} */
+        WaitEvent: "checks" | "port" | "session" | "command";
         /**
          * @description Ce que l'outil attend de l'utilisateur.
          * @enum {string}
          */
         WaitingKind: "question" | "permission" | "startup";
+        Waits: {
+            /** @description De la plus ancienne à la plus récente. */
+            items: components["schemas"]["Wait"][];
+        };
         /** @enum {string} */
         Weekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
         WorkingProcess: {
@@ -6696,6 +6772,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_sessions_id_waits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Waits"];
+                };
+            };
+        };
+    };
+    post_sessions_id_waits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddWait"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitAnswer"];
+                };
+            };
+        };
+    };
+    delete_sessions_id_waits_wait: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                wait: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Waits"];
+                };
             };
         };
     };

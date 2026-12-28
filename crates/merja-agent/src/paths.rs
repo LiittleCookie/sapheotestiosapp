@@ -42,6 +42,12 @@ impl Paths {
         self.data().join("versions")
     }
 
+    /// Dossier mis en tête du PATH des outils : il ne contient que `merja` et `via-merja`.
+    #[must_use]
+    pub fn tools_bin(&self) -> PathBuf {
+        self.state().join("bin")
+    }
+
     /// Lien vers la version active.
     #[must_use]
     pub fn binary(&self) -> PathBuf {

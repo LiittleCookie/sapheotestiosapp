@@ -14,8 +14,21 @@
   l'enregistre aussi pour la suite : l'app demande avant.
   / Conversation: the current level is shown and can be changed, without touching your settings with Claude Code and Codex. Mistral Vibe
   also saves it for later: the app asks first.
+- Un agent qui attend les contrôles d'une pull request, un port, une autre session ou une commande longue rend la main au lieu de boucler :
+  Merja surveille et lui écrit quand c'est prêt. L'attente se voit et s'arrête sur le Mac et l'iPhone. Claude Code, Codex et Mistral Vibe ;
+  Gemini CLI à prouver.
+  / An agent waiting for a pull request's checks, a port, another session or a long command ends its turn instead of looping: Merja watches
+  and writes to it when it is ready. The wait can be seen and stopped on Mac and iPhone. Claude Code, Codex and Mistral Vibe; Gemini CLI to be
+  proven.
+- Codex et Mistral Vibe : tests et builds rendus en bref par `via-merja`, journal complet dans un fichier, code de sortie conservé.
+  / Codex and Mistral Vibe: tests and builds shortened by `via-merja`, full log in a file, exit code kept.
 - Mac : une nouvelle session accepte une première demande.
   / Mac: a new session accepts a first request.
+
+### Corrigé / Fixed
+
+- Une session Codex qui dirige une équipe retrouve ses outils avec les versions récentes de Codex.
+  / A Codex session leading a team has its tools again with recent versions of Codex.
 
 ## 0.8.0, 28/12/2026
 

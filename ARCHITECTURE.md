@@ -552,6 +552,17 @@ le seul service central de Merja, et il ne peut ni lire ni parler à la place d'
   leurs niveaux et l'effort qu'il appliquera. Pour Claude Code, `get_settings` rend aussi des réglages qui peuvent contenir des secrets :
   seuls `applied`, `effortLevel` et `modelSettings` sont lus. **Constaté** : `/effort niveau` et `/thinking niveau` écrivent le réglage par
   défaut de l'utilisateur. Merja passe donc par le curseur de Claude Code, touche `s`, et demande l'accord pour Vibe (`chat/effort.rs`).
+- Attentes (`waits.rs`) : rangées dans `state/waits.json`, retirées du disque avant que l'avis parte, donc une fois au plus. Contrôles d'une
+  PR : la liste ne suffit pas, une étape qui dépend d'une autre n'y entre qu'à son tour ; l'état des groupes de contrôles est lu aussi, sans
+  ceux qu'une application installée laisse vides et « en file » pour toujours. Aucune réponse immédiate pour une PR ouverte : juste après un
+  envoi, GitHub montre encore le commit d'avant.
+- Commandes courtes (`shortcmd.rs`) : le binaire de l'agent, appelé par un autre nom depuis `state/bin`, en tête du PATH de l'outil seul.
+  Deux noms pour les autorisations : « toujours autoriser ce qui commence par merja » ne doit pas ouvrir `via-merja`, qui lance n'importe
+  quoi. **Constaté** : le bac à sable de Codex refuse la socket de l'agent. La demande est alors déposée dans un dossier privé de la session
+  sous `/tmp` (`dropbox.rs`), et ne vaut que pour cette session.
+- **Constaté** avec Codex 0.180 : ses terminaux partagent un service en arrière-plan, qui ne reçoit pas tous les `-c` du lancement. Le relais
+  (`chat/codex/bridge.rs`) joint donc les réglages de Merja à l'ouverture de chaque conversation.
+- **Mesuré et écarté** : une limite de sortie plus basse dans Claude Code (`bashOutputMaxChars`), sans gain net.
 - Une équipe passe par un serveur MCP propre à la session qui dirige (`team.rs`) : `merja-agent team`, lancé par l'outil,
   relaie chaque appel à l'agent par sa socket locale. Cinq outils : `start_agent`, `list_agents`, `read_agent`,
   `message_agent`, `close_agent`. Il est donné au lancement (`--mcp-config` pour Claude Code, `-c mcp_servers.merja` pour

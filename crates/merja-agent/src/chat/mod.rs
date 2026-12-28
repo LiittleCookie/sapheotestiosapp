@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use merja_protocol::chat::{
     Chat, ChatAgent, ChatCommand, ChatContent, ChatReply, ChatRequest, ChatState, ToolState,
 };
-use merja_protocol::sessions::{ChatAccess, InputStep, SessionAgent, WaitingKind};
+use merja_protocol::sessions::{ChatAccess, InputStep, PermissionMode, SessionAgent, WaitingKind};
 use merja_protocol::system::Topic;
 use merja_protocol::tools::ToolId;
 use serde::Deserialize;
@@ -65,6 +65,19 @@ const AGENTS_EVERY: Duration = Duration::from_secs(2);
 const FOLDERS_EVERY: Duration = Duration::from_millis(500);
 /// Entre le collage et Entrée : l'outil doit avoir pris le texte.
 const PASTE_PAUSE: Duration = Duration::from_millis(150);
+/// Jointe une fois au premier message de Gemini et Vibe ; retirée du fil montré par les apps.
+pub(crate) const NOTE: &str = "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera.]";
+/// La même, pour une session qui lance ses commandes sans demander. Ailleurs, `via-merja` ferait
+/// redemander des autorisations déjà données : il n'est pas proposé.
+pub(crate) const FREE_NOTE: &str = "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera. Tests, build : lance-les par `via-merja commande`, sortie abrégée.]";
+
+/// Le message sans la note que Merja y a jointe.
+pub(crate) fn unnoted(text: &str) -> &str {
+    let text = text.trim_end();
+    let note = [NOTE, FREE_NOTE].into_iter().find_map(|note| text.strip_suffix(note));
+    note.map_or(text, str::trim_end)
+}
+
 const MESSAGE_LIMIT: usize = 100_000;
 /// Le journal peut s'écrire après l'annonce de la fin du tour : le texte provisoire l'attend.
 const LINGER: Duration = Duration::from_secs(2);
@@ -918,7 +931,7 @@ impl Chats {
             if !self.clear(id, info.tool).await {
                 return Err(pending_request());
             }
-            return self.paste(id, &info, &text, &images).await;
+            return self.paste_noting(id, &info, &text, &images).await;
         }
         if info.tool == Some(Tool::Codex) {
             let (follower, asked) = self.0.codex(id, &info, |view| {
@@ -977,6 +990,26 @@ impl Chats {
         self.paste(id, &info, &text, &images).await
     }
 
+    /// Comme `paste`, avec au premier message la note que Gemini et Vibe reçoivent à la place des
+    /// consignes d'un serveur MCP. Une commande « / » ou une image seule ne la portent pas.
+    async fn paste_noting(
+        &self,
+        id: &str,
+        info: &Watched,
+        text: &str,
+        images: &[String],
+    ) -> ApiResult<()> {
+        let wanted = !text.is_empty() && !text.starts_with('/') && self.0.sessions.wants_note(id);
+        let mode = self.0.sessions.get(id)?.permission_mode;
+        let note = if mode == Some(PermissionMode::Bypass) { FREE_NOTE } else { NOTE };
+        let noted = wanted.then(|| format!("{text}\n{note}")).filter(|t| t.len() <= MESSAGE_LIMIT);
+        self.paste(id, info, noted.as_deref().unwrap_or(text), images).await?;
+        if noted.is_some() {
+            self.0.sessions.noted(id);
+        }
+        Ok(())
+    }
+
     /// Rien à l'écran ne prendrait un message pour une réponse.
     async fn clear(&self, id: &str, tool: Option<Tool>) -> bool {
         self.0.capture(id).await.is_some_and(|screen| {
@@ -1011,7 +1044,7 @@ impl Chats {
         }
         let text = pasteable(text)?;
         let _turn = self.0.sending.lock().await;
-        self.paste(id, &info, &text, &[]).await.map(|()| true)
+        self.paste_noting(id, &info, &text, &[]).await.map(|()| true)
     }
 
     /// Joue une saisie dans l'ordre, comme au clavier.

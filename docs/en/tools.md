@@ -16,6 +16,33 @@ option.
 | Level advised from the request | yes | yes | unavailable | yes | unavailable |
 | Change the reasoning during a session | native, for the session | native, from the next message | unavailable | native, also changes your setting | unavailable |
 | Keep the reasoning when reopening | yes | yes | unavailable | no, Vibe goes back to your setting | unavailable |
+| Wait without a loop (pull request checks, port, another session) | native | native | by command, to be proven | by command | unavailable |
+| Be told when a long command ends | native, without Merja | by command, to be proven | by command, to be proven | by command | unavailable |
+| Short output for tests and builds | native, without Merja | by command | by command, to be proven | by command | unavailable |
+
+## Waiting without a loop
+
+An agent that waits reads its whole conversation again at every check. With Merja, it says what it waits for and ends its turn; Merja
+watches from your server, then writes to it, in French: "Reprends où tu en étais." (carry on where you were).
+
+- **What can be waited for**: the end of a pull request's checks, a port that answers, another session that ends its turn, the end of a
+  long command. One hour by default, twelve at most.
+- **You see the wait** above the message field, with its time limit, and **Ne plus attendre** (stop waiting) ends it. The session shows
+  "Reprendra seul" (will carry on by itself). A wait survives a restart of the agent.
+- Claude Code and Codex have an MCP tool for this, `notify_when`. Gemini CLI and Mistral Vibe have the `merja` command, which a short note
+  tells them about in the first message; it does not appear in the thread.
+- A pull request's checks need `gh`, signed in to GitHub. Merja waits for whole workflows to end, not only for the steps already shown.
+
+**`via-merja command`** runs tests or a build, keeps the full log in a file, and only returns the exit code, the errors, the end and the
+path of the log. The original exit code is kept. The command goes through the tool's terminal, so through its permissions. Merja never
+offers to allow it for good: that would open every command. In the terminal, that option comes from the tool: do not take it for
+`via-merja`. `merja` itself launches nothing.
+
+Gemini CLI and Mistral Vibe only hear about `via-merja` in a session that runs its commands without asking. Claude Code already shortens
+its output: Merja does not mention it there.
+
+Tried with the real Claude Code, Codex and Mistral Vibe: each waits for a port without a loop and carries on by itself. On noisy tests,
+three runs per case, Vibe's conversation drops from 21,000 to 7,000 tokens on average. To be proven: Gemini CLI.
 
 ## The AI's reasoning
 

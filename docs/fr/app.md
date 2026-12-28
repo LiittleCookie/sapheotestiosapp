@@ -204,6 +204,12 @@ réessaie toutes les 30 minutes. Un changement de compte relance la suite sans a
 Cinquante demandes au plus par session. Un sous-agent encore annoncé au travail 30 minutes après la réponse de l'agent ne
 retient plus la suite. Essayé avec un outil simulé ; la reprise après une vraie limite reste à prouver.
 
+### Attendre sans boucle
+
+Quand un agent attend les contrôles d'une pull request, un serveur ou une autre session, Merja surveille à sa place et lui écrit quand
+c'est prêt. L'attente est affichée au-dessus du champ, avec son heure limite ; **Ne plus attendre** l'arrête. Dans la liste, la session
+affiche « Reprendra seul ». [Ce que permet chaque outil](outils.md#attendre-sans-boucle).
+
 ### Réutiliser une demande
 
 Le signet à côté du champ ouvre **Demandes enregistrées**. Tapez pour filtrer, puis Entrée : la demande s'ajoute à votre

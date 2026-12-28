@@ -14,7 +14,7 @@ extension WristState {
     let ranked = all.filter { $0.kind.talks && $0.state == .running }
       .map { session in
         let line = lines[session.id]
-        let mood = line?.mood ?? (session.waiting ? .asking : session.working == true ? .working : session.limited ? .limited : nil)
+        let mood = line?.mood ?? (session.waiting ? .asking : session.working == true ? .working : session.limited ? .limited : session.resumesAlone ? .working : nil)
         let since = line?.sinceMs ?? session.lastActivityMs ?? session.createdAtMs
         return (session: session, line: line, mood: mood, since: since)
       }
@@ -46,7 +46,8 @@ extension WristState {
       }
       return WristSession(
         id: row.session.id, name: row.session.name, folder: row.line?.folder ?? folders[row.session.id] ?? row.session.place, mood: row.mood,
-        excerpt: cut(reply, 140), reply: cut(reply, 1500), ask: ask)
+        excerpt: cut(reply, 140), reply: cut(reply, 1500), ask: ask,
+        resumes: row.session.resumesAlone ? true : nil)
     }
     return WristState(server: server, sessions: sessions)
   }

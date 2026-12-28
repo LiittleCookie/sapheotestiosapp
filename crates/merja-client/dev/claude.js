@@ -4,7 +4,8 @@
 // Selon le message : « question », « autorisation », « plan », « longue » (conversation de
 // 212 000 tokens), « limite » (le compte refuse, limite de 5 heures atteinte), « relectures » (les
 // sous-agents rendent leur travail), « équipe » (deux agents ouverts par les outils que Merja donne à
-// celle qui dirige), sinon une courte réponse diffusée. Avec `~/.demo/ask-folder`, il demande d'abord
+// celle qui dirige), « attends » (demande à Merja de prévenir quand le port
+// de `~/.demo/port`, 4321 sinon, répond), sinon une courte réponse diffusée. Avec `~/.demo/ask-folder`, il demande d'abord
 // d'approuver chaque dossier. `/effort` ouvre le curseur d'effort. Sans rien, aucun effort n'est
 // enregistré ; `~/.demo/saved-effort` en donne un. `~/.demo/effort-screen` fait montrer un écran
 // inattendu : `inconnu` à la place du curseur, `confirmation` après `s`. Lancé à la main, sans `--settings`, il n'a aucun hook : il note ce qu'il
@@ -328,27 +329,43 @@ function converse() {
   }
 
   // Passe par le vrai serveur MCP reçu au lancement, comme Claude Code.
-  async function team() {
+  async function connect() {
     const server = JSON.parse(option("--mcp-config") || "{}").mcpServers?.merja;
-    if (!server) return stream("Je n'ai pas d'équipe dans cette session.");
-    await stream("Je confie chaque page à un agent.");
+    if (!server) return null;
     const child = spawn(server.command, server.args, { stdio: ["pipe", "pipe", "ignore"] });
     const answers = require("node:readline").createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-    const call = async (id, method, params) => {
-      child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+    let number = 0;
+    const ask = async (method, params) => {
+      child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: number++, method, params })}\n`);
       return JSON.parse((await answers.next()).value).result;
     };
-    await call(0, "initialize", { protocolVersion: "2025-06-18" });
+    await ask("initialize", { protocolVersion: "2025-06-18" });
+    return { child, call: (name, input) => ask("tools/call", { name, arguments: input }) };
+  }
+
+  async function tool(merja, name, input, title) {
+    const id = use(`mcp__merja__${name}`, input);
+    const { content } = await merja.call(name, input);
+    result(id, content, content);
+    finishLines(title, content[0].text);
+  }
+
+  async function team() {
+    const merja = await connect();
+    if (!merja) return stream("Je n'ai pas d'équipe dans cette session.");
+    await stream("Je confie chaque page à un agent.");
     const tasks = { "Page des tarifs": "autorisation", "Page de contact": "Écris la page de contact" };
-    for (const [at, [name, task]] of Object.entries(tasks).entries()) {
-      const input = { name, task };
-      const id = use("mcp__merja__start_agent", input);
-      const { content } = await call(at + 1, "tools/call", { name: "start_agent", arguments: input });
-      result(id, content, content);
-      finishLines(`merja, start_agent (${name})`, content[0].text);
-    }
-    child.kill();
+    for (const [name, task] of Object.entries(tasks)) await tool(merja, "start_agent", { name, task }, `merja, start_agent (${name})`);
+    merja.child.kill();
     await stream("Deux agents travaillent. Je relis leur branche dès qu'ils ont fini.");
+  }
+
+  async function wait() {
+    const merja = await connect();
+    if (!merja) return stream("Je ne peux pas attendre dans cette session.");
+    await tool(merja, "notify_when", { event: "port", target: setting("port") || "4321" }, "merja, notify_when");
+    merja.child.kill();
+    await stream("J'attends que le port réponde : Merja m'écrira.");
   }
 
   function finishLines(title, detail) {
@@ -465,6 +482,7 @@ function converse() {
     else if (word === "autorisation") await approval();
     else if (word === "plan") await plan();
     else if (word === "équipe") await team();
+    else if (word === "attends") await wait();
     else if (word === "longue") block({ type: "text", text: "Nous en avons déjà beaucoup parlé." }, undefined, { input_tokens: 40, cache_read_input_tokens: 211_800, cache_creation_input_tokens: 160, output_tokens: 90 });
     else if (word === "patience") {
       await sleep(8000);

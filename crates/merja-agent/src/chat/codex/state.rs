@@ -1,5 +1,6 @@
 //! Ce que le protocole raconte d'une conversation, appliqué au fil. Aucune entrée-sortie.
 
+use crate::chat::dialog::once_for_merja;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -134,6 +135,8 @@ fn command_choices(params: &Value) -> (Vec<ApprovalChoice>, Vec<(String, Value)>
     }
     choices.push(choice("decline", ChoiceEffect::Deny, None));
     decisions.push(("decline".to_owned(), json!({"decision": "decline"})));
+    once_for_merja(str_of(params, "command").unwrap_or_default(), &mut choices);
+    decisions.retain(|(id, _)| choices.iter().any(|choice| choice.id == *id));
     (choices, decisions)
 }
 

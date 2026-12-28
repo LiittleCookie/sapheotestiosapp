@@ -1,6 +1,6 @@
 import { FolderSimple, GitBranch, LinkSimple, Plus } from "@phosphor-icons/react";
 import { useCan, useHome } from "@/app/data";
-import { isActive, labelOf, type View } from "@/app/layout";
+import { isActive, labelOf, resumesAlone, type View } from "@/app/layout";
 import { NewSessionItems, type Launch } from "@/app/NewSession";
 import { Page, Section } from "@/app/Page";
 import { PortButtons } from "@/features/ports/PortButton";
@@ -111,9 +111,11 @@ export function ProjectView({
                   <KindIcon of={session} />
                   <span className={css.main}>{labelOf(session)}</span>
                   <span className={css.side}>
-                    {isActive(session)
-                      ? t.shell.session.active
-                      : session.last_activity_ms && ago(session.last_activity_ms)}
+                    {resumesAlone(session)
+                      ? t.shell.session.resumes
+                      : isActive(session)
+                        ? t.shell.session.active
+                        : session.last_activity_ms && ago(session.last_activity_ms)}
                   </span>
                 </button>
               </li>
