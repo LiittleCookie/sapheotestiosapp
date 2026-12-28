@@ -16,6 +16,8 @@ pub const ASK_GRACE_MS: i64 = 3_000;
 /// Un travail plus court ne mérite pas d'activité, ni qu'on annonce sa fin.
 const WORTH_MS: i64 = 20_000;
 const PROGRESS_EVERY_MS: i64 = 15_000;
+/// Le relais sert tout le monde : ce qui n'est qu'un avancement y passe quatre fois moins souvent.
+const RELAYED_EVERY_MS: i64 = 60_000;
 /// Sans nouvelle depuis ce délai, iOS grise l'activité : on l'entretient avant.
 const HEARTBEAT_MS: i64 = 8 * 60_000;
 pub const STALE_MS: i64 = 20 * 60_000;
@@ -77,6 +79,8 @@ pub struct Reach {
     pub activity: Option<i64>,
     /// Dernier signe de vie de l'appareil.
     pub seen_ms: Option<i64>,
+    /// Joint par le relais de l'éditeur, faute de clé sur ce serveur.
+    pub relayed: bool,
 }
 
 /// Ce qui a déjà été dit à un appareil.
@@ -244,7 +248,8 @@ impl Memory {
         }
         let urgent = note.is_some() || press != self.pressing;
         let elapsed = now - self.sent_at_ms;
-        let progress = all != self.detail && elapsed >= PROGRESS_EVERY_MS;
+        let every = if reach.relayed { RELAYED_EVERY_MS } else { PROGRESS_EVERY_MS };
+        let progress = all != self.detail && elapsed >= every;
         if urgent || progress || (active && elapsed >= HEARTBEAT_MS) {
             (self.pressing, self.detail, self.sent_at_ms) = (press, all, now);
             steps.push(Step::Update { urgent, note: note.filter(|_| !rings) });
@@ -310,6 +315,7 @@ mod tests {
         start: true,
         activity: None,
         seen_ms: None,
+        relayed: false,
     };
 
     fn line(id: &str, mood: LiveMood, since_ms: i64, worked_ms: Option<i64>) -> LiveLine {
@@ -423,6 +429,19 @@ mod tests {
         let steps = memory.next(&working(0), reach, 23_000 + 1_000);
         assert_eq!(steps, [Step::Withdraw(vec!["r".into()]), update(true, None)]);
         assert_eq!(memory.next(&working(0), reach, 24_000 + HEARTBEAT_MS), [update(false, None)]);
+    }
+
+    #[test]
+    fn through_the_relay_progress_waits_longer_and_a_question_does_not() {
+        let reach = Reach { activity: Some(0), relayed: true, ..REACH };
+        let mut memory = Memory::default();
+        let update = |urgent, note| Step::Update { urgent, note };
+        assert_eq!(memory.next(&working(0), reach, 1_000), [update(true, None)]);
+        let mut moved = working(0);
+        moved.live.lines[0].tasks = Some(LiveTasks { done: 1, total: 3, current: None });
+        assert_eq!(memory.next(&moved, reach, 60_000), []);
+        assert_eq!(memory.next(&moved, reach, 61_000), [update(false, None)]);
+        assert_eq!(memory.next(&asking(61_500), reach, 62_000), [update(true, None)]);
     }
 
     #[test]

@@ -87,7 +87,7 @@ struct SettingsView: View {
             Toggle("Un compte atteint sa limite", isOn: $limits).tint(Ink.action)
           }
           NavigationLink("Sons") { SoundsView() }
-          if let store, !store.server.isDemo { NavigationLink { PushView() } label: { LabeledContent("Envois du serveur", value: Phone.pushEnvironment == nil ? "Indisponibles" : store.push.map { $0.key == nil ? "À configurer" : $0.registered ? "Prêts" : "En attente" } ?? "") } }
+          if let store, !store.server.isDemo { NavigationLink { PushView() } label: { LabeledContent("Envois du serveur", value: Phone.pushEnvironment == nil ? "Indisponibles" : store.push.map(store.pushState) ?? "") } }
         } header: { SectionTitle("Être prévenu") } footer: { Note(explanation) }
           .listRowBackground(Ink.card)
 
@@ -262,7 +262,7 @@ private struct DevicesView: View {
   }
 }
 
-/// La clé d'envoi d'Apple, gardée par le serveur : c'est elle qui fait vivre l'île quand l'app est fermée.
+/// Ce qui fait vivre l'île et les notifications quand l'app est fermée : le relais de Merja, ou la clé d'Apple du serveur.
 private struct PushView: View {
   @Environment(AppModel.self) private var model
   @Environment(ServerStore.self) private var store
@@ -283,19 +283,36 @@ private struct PushView: View {
       if Phone.pushEnvironment == nil {
         Section { Text("Cette copie de Merja a été signée sans le droit de recevoir des envois d’Apple, comme avec un compte Apple gratuit. L’île et les notifications ne vivent que lorsque l’app est ouverte.") }.listRowBackground(Ink.card)
       } else if let push = store.push {
-        if let key = push.key {
+        switch store.pushPath(push) {
+        case .key, .relay:
           Section {
-            LabeledContent("Clé", value: key.keyId)
-            LabeledContent("Équipe", value: key.teamId)
+            if let key = push.key {
+              LabeledContent("Clé", value: key.keyId)
+              LabeledContent("Équipe", value: key.teamId)
+            } else { LabeledContent("Passage", value: "Relais de Merja") }
             LabeledContent("Cet iPhone", value: push.registered ? "Inscrit" : "Pas encore inscrit")
             if let last = push.last { LabeledContent("Dernier envoi", value: last.accepted ? "Accepté \(Format.when(ms: last.atMs))" : "Refusé \(Format.when(ms: last.atMs))") }
-          }.listRowBackground(Ink.card)
+          } footer: { if push.key == nil { Note("Votre serveur chiffre chaque notification. Le relais la signe et la passe à Apple : il ne peut pas la lire et ne la garde pas.") } }.listRowBackground(Ink.card)
           Section {
             Button("Envoyer une notification d’essai") { test() }.disabled(isWorking || !push.registered)
-            if let tested, !tested.accepted { Text("Apple a refusé l’envoi : \(tested.reason ?? "raison inconnue").").font(.subheadline).foregroundStyle(Ink.danger) }
-            Button("Retirer la clé du serveur", role: .destructive) { change { try await store.api.removePushKey() } }.disabled(isWorking)
+            if let tested, !tested.accepted { Text("L’envoi a été refusé : \(tested.reason ?? "raison inconnue").").font(.subheadline).foregroundStyle(Ink.danger) }
+            if push.key != nil {
+              Button("Retirer la clé du serveur", role: .destructive) {
+                change {
+                  try await store.api.removePushKey()
+                  await IslandKeeper.shared.register()
+                }
+              }.disabled(isWorking)
+            }
           } footer: { if !push.registered { Note("L’inscription se fait seule, dès qu’iOS a donné son jeton à Merja. Vérifiez que les notifications sont autorisées.") } }.listRowBackground(Ink.card)
-        } else {
+        case .waiting:
+          Section {
+            Text("Le relais de Merja n’a pas encore répondu. Vos notifications arriveront app fermée dès qu’il l’aura fait.")
+            Button { change { await IslandKeeper.shared.register() } } label: { if isWorking { ProgressView() } else { Text("Réessayer") } }.disabled(isWorking)
+          }.listRowBackground(Ink.card)
+        case .outdated:
+          Section { Text("L’agent de ce serveur est trop ancien pour vous prévenir app fermée. Mettez-le à jour depuis les réglages.") }.listRowBackground(Ink.card)
+        case .keyless:
           Section { Text("Votre serveur écrit lui-même à Apple pour tenir l’île à jour. Il lui faut une clé d’envoi, créée une fois dans votre compte développeur : Certificates, Identifiers & Profiles, Keys, Apple Push Notifications service.") }.listRowBackground(Ink.card)
           Section {
             Button(pem == nil ? "Choisir le fichier AuthKey.p8" : "Fichier choisi", systemImage: pem == nil ? "doc.badge.plus" : "checkmark") { isPicking = true }

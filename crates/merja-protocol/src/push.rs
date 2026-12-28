@@ -1,7 +1,7 @@
 //! Notifications d'un iPhone : clé du compte développeur, inscription de l'appareil, activité en cours.
 //!
-//! L'agent parle directement à Apple. Ce qu'il envoie est chiffré avec une clé créée par l'iPhone :
-//! Apple transporte la notification sans pouvoir la lire.
+//! L'agent parle à Apple avec la clé qu'on lui a confiée, ou passe par le relais de l'éditeur de l'app. Ce qu'il
+//! envoie est chiffré avec une clé créée par l'iPhone : ni l'un ni l'autre ne peut le lire.
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -84,6 +84,21 @@ pub struct PushSounds {
     pub error: Option<String>,
 }
 
+/// Relais de l'éditeur de l'app, qui signe à la place d'un serveur sans clé APNs.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct PushRelay {
+    /// Nom d'hôte, joint en HTTPS.
+    pub host: String,
+    /// Accordé par le relais à l'app de cet appareil. Il ne donne droit qu'à des notifications de cette app.
+    pub permit: String,
+}
+
+impl std::fmt::Debug for PushRelay {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("PushRelay").field("host", &self.host).finish_non_exhaustive()
+    }
+}
+
 /// Inscription de l'appareil qui appelle : `PUT /v1/push/device`. Remplace la précédente.
 #[derive(Clone, Serialize, Deserialize, ToSchema)]
 pub struct PushDevice {
@@ -103,6 +118,9 @@ pub struct PushDevice {
     /// Absent : le son d'iOS, comme avant la capacité `push.sounds`.
     #[serde(default)]
     pub sounds: Option<PushSounds>,
+    /// Capacité `push.relay`. Ne sert que si le serveur n'a pas de clé APNs.
+    #[serde(default)]
+    pub relay: Option<PushRelay>,
 }
 
 impl std::fmt::Debug for PushDevice {
@@ -114,6 +132,7 @@ impl std::fmt::Debug for PushDevice {
             .field("alert", &self.alert_token.is_some())
             .field("start", &self.start_token.is_some())
             .field("preferences", &self.preferences)
+            .field("relay", &self.relay)
             .finish_non_exhaustive()
     }
 }
@@ -138,6 +157,9 @@ pub struct PushStatus {
     pub registered: bool,
     /// L'agent connaît le jeton d'une activité affichée par cet appareil.
     pub activity: bool,
+    /// Sans clé sur ce serveur, les envois à cet appareil passent par le relais. Capacité `push.relay`.
+    #[serde(default)]
+    pub relay: bool,
     pub last: Option<PushOutcome>,
 }
 
@@ -146,6 +168,6 @@ pub struct PushStatus {
 pub struct PushOutcome {
     pub at_ms: i64,
     pub accepted: bool,
-    /// Raison donnée par Apple (`BadDeviceToken`…), ou `unreachable`.
+    /// Raison donnée par Apple (`BadDeviceToken`…) ou par le relais (`BadPermit`…), ou `unreachable`.
     pub reason: Option<String>,
 }

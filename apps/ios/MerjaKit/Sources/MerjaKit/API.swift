@@ -3292,17 +3292,19 @@ public struct PushDevice: Codable, Hashable, Sendable {
   public var bundle: String
   public var environment: PushEnvironment
   public var preferences: PushPreferences?
+  public var relay: PushRelay?
   /// Clé AES de 256 bits créée par l'appareil, en base64.
   public var sealKey: String
   public var sounds: PushSounds?
   /// Jeton qui permet de lancer une activité app fermée.
   public var startToken: String?
 
-  public init(alertToken: String? = nil, bundle: String, environment: PushEnvironment, preferences: PushPreferences? = nil, sealKey: String, sounds: PushSounds? = nil, startToken: String? = nil) {
+  public init(alertToken: String? = nil, bundle: String, environment: PushEnvironment, preferences: PushPreferences? = nil, relay: PushRelay? = nil, sealKey: String, sounds: PushSounds? = nil, startToken: String? = nil) {
     self.alertToken = alertToken
     self.bundle = bundle
     self.environment = environment
     self.preferences = preferences
+    self.relay = relay
     self.sealKey = sealKey
     self.sounds = sounds
     self.startToken = startToken
@@ -3313,6 +3315,7 @@ public struct PushDevice: Codable, Hashable, Sendable {
     case bundle
     case environment
     case preferences
+    case relay
     case sealKey = "seal_key"
     case sounds
     case startToken = "start_token"
@@ -3373,7 +3376,7 @@ public struct PushKeyInfo: Codable, Hashable, Sendable {
 public struct PushOutcome: Codable, Hashable, Sendable {
   public var accepted: Bool
   public var atMs: Int
-  /// Raison donnée par Apple (`BadDeviceToken`…), ou `unreachable`.
+  /// Raison donnée par Apple (`BadDeviceToken`…) ou par le relais (`BadPermit`…), ou `unreachable`.
   public var reason: String?
 
   public init(accepted: Bool, atMs: Int, reason: String? = nil) {
@@ -3428,6 +3431,19 @@ public struct PushPreferences: Codable, Hashable, Sendable {
   }
 }
 
+/// Relais de l'éditeur de l'app, qui signe à la place d'un serveur sans clé APNs.
+public struct PushRelay: Codable, Hashable, Sendable {
+  /// Nom d'hôte, joint en HTTPS.
+  public var host: String
+  /// Accordé par le relais à l'app de cet appareil. Il ne donne droit qu'à des notifications de cette app.
+  public var permit: String
+
+  public init(host: String, permit: String) {
+    self.host = host
+    self.permit = permit
+  }
+}
+
 /// Son de chaque notification : un fichier livré avec l'app, ou `null` pour une notification muette.
 public struct PushSounds: Codable, Hashable, Sendable {
   /// Une question ou une autorisation attend.
@@ -3451,12 +3467,32 @@ public struct PushStatus: Codable, Hashable, Sendable {
   public var last: PushOutcome?
   /// Cet appareil est inscrit.
   public var registered: Bool
+  /// Sans clé sur ce serveur, les envois à cet appareil passent par le relais. Capacité `push.relay`.
+  public var relay: Bool
 
-  public init(activity: Bool, key: PushKeyInfo? = nil, last: PushOutcome? = nil, registered: Bool) {
+  public init(activity: Bool, key: PushKeyInfo? = nil, last: PushOutcome? = nil, registered: Bool, relay: Bool = false) {
     self.activity = activity
     self.key = key
     self.last = last
     self.registered = registered
+    self.relay = relay
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case activity
+    case key
+    case last
+    case registered
+    case relay
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    activity = try box.decode(Bool.self, forKey: .activity)
+    key = try box.decodeIfPresent(PushKeyInfo.self, forKey: .key)
+    last = try box.decodeIfPresent(PushOutcome.self, forKey: .last)
+    registered = try box.decode(Bool.self, forKey: .registered)
+    relay = try box.decodeIfPresent(Bool.self, forKey: .relay) ?? false
   }
 }
 

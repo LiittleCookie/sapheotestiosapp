@@ -2,5 +2,6 @@
  "key": null,
  "registered": false,
  "activity": false,
+ "relay": false,
  "last": null
 }

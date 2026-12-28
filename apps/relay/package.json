@@ -1,0 +1,16 @@
+{
+  "name": "merja-relay",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc",
+    "wrangler": "npx --yes wrangler@4.177.0",
+    "deploy": "npx --yes wrangler@4.177.0 deploy"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "5.9"
+  }
+}

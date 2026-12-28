@@ -1,11 +1,15 @@
 // Identité de l'app. Pour signer avec votre compte, créez Config/Local.xcconfig (ignoré par Git) :
 //   DEVELOPMENT_TEAM = votre Team ID
 //   MERJA_BUNDLE_ID = votre identifiant, s'il diffère
+//   MERJA_RELAY =
 // Un compte Apple gratuit, ou pas encore validé, n'a pas droit aux envois d'Apple. L'app s'en passe avec :
 //   MERJA_APP_ENTITLEMENTS = Config/Extension.entitlements
 DEVELOPMENT_TEAM =
 MERJA_BUNDLE_ID = fr.hugoinformatique.merja.ios
 MERJA_GROUP = group.$(MERJA_BUNDLE_ID)
+// Relais des notifications (apps/relay). Il ne reconnaît que l'app signée par son éditeur : vide, chaque serveur
+// demande une clé d'envoi d'Apple.
+MERJA_RELAY = push.hugoinformatique.fr
 // CarPlay, inactif tant qu'Apple n'a pas accordé le droit « voice-based conversational » : signer avec lui avant
 // ferait échouer l'export. Une fois accordé, et seulement alors :
 //   MERJA_CARPLAY = 1

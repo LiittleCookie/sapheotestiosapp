@@ -47,6 +47,8 @@
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<true/>
+	<key>MerjaRelay</key>
+	<string>$(MERJA_RELAY)</string>
 	<key>MerjaGroup</key>
 	<string>$(MERJA_GROUP)</string>
 #if MERJA_CARPLAY

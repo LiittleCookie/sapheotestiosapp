@@ -8778,6 +8778,17 @@
           "preferences": {
             "$ref": "#/components/schemas/PushPreferences"
           },
+          "relay": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PushRelay",
+                "description": "Capacité `push.relay`. Ne sert que si le serveur n'a pas de clé APNs."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "seal_key": {
             "type": "string",
             "description": "Clé AES de 256 bits créée par l'appareil, en base64."
@@ -8868,7 +8879,7 @@
               "string",
               "null"
             ],
-            "description": "Raison donnée par Apple (`BadDeviceToken`…), ou `unreachable`."
+            "description": "Raison donnée par Apple (`BadDeviceToken`…) ou par le relais (`BadPermit`…), ou `unreachable`."
           }
         }
       },
@@ -8900,6 +8911,24 @@
             "$ref": "#/components/schemas/PushWhen",
             "description": "Capacité `push.when`.",
             "default": "always"
+          }
+        }
+      },
+      "PushRelay": {
+        "type": "object",
+        "description": "Relais de l'éditeur de l'app, qui signe à la place d'un serveur sans clé APNs.",
+        "required": [
+          "host",
+          "permit"
+        ],
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Nom d'hôte, joint en HTTPS."
+          },
+          "permit": {
+            "type": "string",
+            "description": "Accordé par le relais à l'app de cet appareil. Il ne donne droit qu'à des notifications de cette app."
           }
         }
       },
@@ -8968,6 +8997,10 @@
           "registered": {
             "type": "boolean",
             "description": "Cet appareil est inscrit."
+          },
+          "relay": {
+            "type": "boolean",
+            "description": "Sans clé sur ce serveur, les envois à cet appareil passent par le relais. Capacité `push.relay`."
           }
         }
       },
