@@ -67,7 +67,7 @@ impl Readings {
     }
 }
 
-fn vibe_dir(home: &Path) -> PathBuf {
+pub(crate) fn vibe_dir(home: &Path) -> PathBuf {
     std::env::var_os("VIBE_HOME").map_or_else(|| home.join(".vibe"), PathBuf::from)
 }
 

@@ -1729,6 +1729,48 @@
         ]
       }
     },
+    "/v1/projects/{id}/cuts": {
+      "put": {
+        "summary": "Coupe des serveurs MCP et des skills pour ce projet, ou les rétablit. Aucun réglage de l'outil\nn'est réécrit.",
+        "operationId": "put_projects_id_cuts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCuts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Weight"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/projects/{id}/graph": {
       "get": {
         "summary": "Branches récentes et leurs liens, de quoi les dessiner.",
@@ -2005,6 +2047,104 @@
         },
         "responses": {
           "204": {}
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/projects/{id}/weight": {
+      "get": {
+        "summary": "Dernière mesure de ce que pèse une session au départ. Capacité `projects.weight`.",
+        "operationId": "get_projects_id_weight",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tool",
+            "in": "query",
+            "description": "`claude`, `codex`, ou un outil du catalogue.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "account_id",
+            "in": "query",
+            "description": "Par défaut, le compte d'origine de l'outil.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Weight"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Mesure de nouveau, sans appel à un modèle. Un événement `projects` en annonce la fin.",
+        "operationId": "post_projects_id_weight",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tool",
+            "in": "query",
+            "description": "`claude`, `codex`, ou un outil du catalogue.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "account_id",
+            "in": "query",
+            "description": "Par défaut, le compte d'origine de l'outil.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Weight"
+                }
+              }
+            }
+          }
         },
         "security": [
           {
@@ -4870,6 +5010,10 @@
               "string",
               "null"
             ]
+          },
+          "weighs": {
+            "type": "boolean",
+            "description": "Son poids au départ d'une session se lit. Capacité `projects.weight`."
           }
         }
       },
@@ -6623,6 +6767,25 @@
           "compaction_off",
           "long_instructions"
         ]
+      },
+      "FirstReply": {
+        "type": "object",
+        "description": "Contexte réel de la première réponse de la dernière session, lu dans son journal.",
+        "required": [
+          "tokens",
+          "at_ms"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
       },
       "FoundConversation": {
         "type": "object",
@@ -11479,6 +11642,36 @@
           }
         }
       },
+      "SetCuts": {
+        "type": "object",
+        "description": "Ce qui est coupé pour un outil dans un projet, en entier : une liste vide rétablit tout.\nVaut pour les sessions ouvertes ou rouvertes ensuite.",
+        "required": [
+          "tool"
+        ],
+        "properties": {
+          "account_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mcp": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tool": {
+            "type": "string"
+          }
+        }
+      },
       "SetEffort": {
         "type": "object",
         "description": "`POST /v1/sessions/{id}/effort`. Refus : `effort_unavailable`, `invalid_effort`, `session_busy`,\n`effort_needs_default`, `effort_unchanged_screen`.",
@@ -12357,6 +12550,208 @@
           "friday",
           "saturday",
           "sunday"
+        ]
+      },
+      "Weight": {
+        "type": "object",
+        "required": [
+          "tool",
+          "state",
+          "parts"
+        ],
+        "properties": {
+          "account_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FirstReply"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "measured_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeightPart"
+            }
+          },
+          "sessions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Sessions de ce projet relues pour `used`, sur 30 jours.",
+            "minimum": 0
+          },
+          "state": {
+            "$ref": "#/components/schemas/WeightState"
+          },
+          "tool": {
+            "type": "string",
+            "description": "`claude`, `codex`, ou un outil du catalogue."
+          },
+          "total": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WeightAmount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "WeightAdvice": {
+        "type": "string",
+        "enum": [
+          "never_used",
+          "duplicate"
+        ]
+      },
+      "WeightAmount": {
+        "type": "object",
+        "required": [
+          "tokens",
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/WeightSource"
+          },
+          "tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "WeightItem": {
+        "type": "object",
+        "required": [
+          "name",
+          "off",
+          "can_cut"
+        ],
+        "properties": {
+          "advice": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WeightAdvice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WeightAmount",
+                "description": "`null` : inconnu."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_cut": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "off": {
+            "type": "boolean",
+            "description": "Coupé pour ce projet. `amount` est alors le dernier poids connu."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "used": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Sessions de ce projet qui s'en sont servies, parmi `sessions`. `null` : inconnu.",
+            "minimum": 0
+          }
+        }
+      },
+      "WeightKind": {
+        "type": "string",
+        "enum": [
+          "system",
+          "tools",
+          "instructions",
+          "skills",
+          "mcp",
+          "other"
+        ]
+      },
+      "WeightPart": {
+        "type": "object",
+        "required": [
+          "kind",
+          "items"
+        ],
+        "properties": {
+          "amount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WeightAmount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeightItem"
+            },
+            "description": "Du plus lourd au plus léger."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WeightKind"
+          }
+        }
+      },
+      "WeightSource": {
+        "type": "string",
+        "enum": [
+          "measured",
+          "estimated"
+        ]
+      },
+      "WeightState": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "measuring",
+          "missing",
+          "needs_session",
+          "unavailable"
         ]
       },
       "WorkingProcess": {

@@ -106,6 +106,9 @@ struct ProjectView: View {
             }
           } header: { SectionTitle("Sessions ici") }
         }
+        if store.can("projects.weight") {
+          Section { NavigationLink(value: Route.weight(project: id)) { Label(WeightWords.title, systemImage: "scalemass") }.rowCard() }
+        }
         if !project.files.isEmpty {
           Section {
             if store.can("projects.commit") {

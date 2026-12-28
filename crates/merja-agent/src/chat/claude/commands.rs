@@ -2,7 +2,7 @@
 //! sans écrire de journal. Sa réponse décrit aussi le compte : elle n'est ni gardée ni journalisée.
 
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use merja_protocol::chat::ChatCommand;
 use serde_json::{Value, json};
@@ -10,6 +10,9 @@ use serde_json::{Value, json};
 use crate::{launch, run};
 
 const LIMIT: Duration = Duration::from_secs(20);
+/// Temps laissé aux serveurs MCP pour paraître, puis pour se connecter.
+const SETTLE: Duration = Duration::from_secs(2);
+const CONNECT: Duration = Duration::from_secs(15);
 /// Dit cette seule variable d'environnement, puis laisse la place à l'outil.
 const PROBE: &str = r#"printf 'merja-effort %s\n' "$CLAUDE_CODE_EFFORT_LEVEL"; exec "$0" "$@""#;
 const MARK: &str = "merja-effort ";
@@ -59,6 +62,79 @@ pub(crate) struct Answers {
     pub effort_variable: Option<String>,
 }
 
+/// Un `claude` sans terminal ni session gardée, qui attend des demandes de contrôle.
+fn start(
+    program: &Path,
+    cwd: &Path,
+    environment: Option<(String, String)>,
+    own: &[&str],
+) -> Option<run::Talk> {
+    let mut args: Vec<String> = ["-c", PROBE].map(str::to_owned).into();
+    args.push(program.to_string_lossy().into_owned());
+    let common = [
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--no-session-persistence",
+    ];
+    args.extend(common.iter().chain(own).map(|arg| (*arg).to_owned()));
+    let line = launch::program(&launch::login_shell(), Path::new("/bin/sh"), &args);
+    let (first, rest) = line.split_first()?;
+    let mut command = run::command(first);
+    command.args(rest).current_dir(cwd);
+    run::forget_ai_session(&mut command);
+    command.envs(environment);
+    run::Talk::start(command)
+}
+
+/// La répartition du contexte au départ, donnée par l'outil sans appeler le modèle, une fois ses
+/// serveurs MCP connectés ; et ces serveurs, chacun avec « pas encore connecté ».
+pub(crate) async fn context(
+    program: &Path,
+    cwd: &Path,
+    environment: Option<(String, String)>,
+    own: &[&str],
+) -> Option<(Value, Vec<(String, bool)>)> {
+    let mut talk = start(program, cwd, environment, own)?;
+    let exchange = async {
+        ask(&mut talk, "initialize", 0).await?;
+        let begun = Instant::now();
+        let mut turn = 0;
+        let servers = loop {
+            turn += 1;
+            let status = ask(&mut talk, "mcp_status", turn).await?;
+            let servers = status["mcpServers"].as_array().cloned().unwrap_or_default();
+            let read = servers.iter().filter_map(|server| {
+                Some((server["name"].as_str()?.to_owned(), server["status"] == "pending"))
+            });
+            let servers: Vec<(String, bool)> = read.collect();
+            // Juste après le départ, la liste n'est pas encore complète.
+            let connected = servers.iter().all(|(_, pending)| !pending);
+            if (connected && begun.elapsed() >= SETTLE) || begun.elapsed() >= CONNECT {
+                break servers;
+            }
+            tokio::time::sleep(Duration::from_millis(400)).await;
+        };
+        Some((ask(&mut talk, "get_context_usage", 0).await?, servers))
+    };
+    tokio::time::timeout(CONNECT + LIMIT, exchange).await.ok()?
+}
+
+async fn ask(talk: &mut run::Talk, subtype: &str, turn: u32) -> Option<Value> {
+    let id = format!("{subtype}-{turn}");
+    let request = json!({ "subtype": subtype });
+    talk.say(&json!({ "type": "control_request", "request_id": id, "request": request })).await?;
+    loop {
+        let (_, mut message) = talk.hear().await?;
+        if message["type"] == "control_response" && message["response"]["request_id"] == *id {
+            return Some(message["response"]["response"].take());
+        }
+    }
+}
+
 /// Ce qu'un `claude` sans terminal répond à ces demandes de contrôle.
 pub(crate) async fn control(
     program: &Path,
@@ -67,31 +143,9 @@ pub(crate) async fn control(
     model: Option<&str>,
     subtypes: &[&str],
 ) -> Option<Answers> {
-    let mut args: Vec<String> = ["-c", PROBE].map(str::to_owned).into();
-    args.push(program.to_string_lossy().into_owned());
-    args.extend(
-        [
-            "-p",
-            "--input-format",
-            "stream-json",
-            "--output-format",
-            "stream-json",
-            "--verbose",
-            "--strict-mcp-config",
-            "--no-session-persistence",
-        ]
-        .map(str::to_owned),
-    );
-    if let Some(model) = model {
-        args.extend(["--model".to_owned(), model.to_owned()]);
-    }
-    let line = launch::program(&launch::login_shell(), Path::new("/bin/sh"), &args);
-    let (first, rest) = line.split_first()?;
-    let mut command = run::command(first);
-    command.args(rest).current_dir(cwd);
-    run::forget_ai_session(&mut command);
-    command.envs(environment);
-    let mut talk = run::Talk::start(command)?;
+    let mut own = vec!["--strict-mcp-config"];
+    own.extend(model.into_iter().flat_map(|model| ["--model", model]));
+    let mut talk = start(program, cwd, environment, &own)?;
     let exchange = async {
         for subtype in subtypes {
             let request = json!({ "subtype": subtype });

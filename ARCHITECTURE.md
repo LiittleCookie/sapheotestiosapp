@@ -584,6 +584,13 @@ le seul service central de Merja, et il ne peut ni lire ni parler à la place d'
 - Jamais dit réussi : un contrôle filtré, masqué, interrompu, en arrière-plan, sans test exécuté, plus ancien que la dernière modification (outil
   de modification ou date des fichiers suivis et nouveaux), ou quand cette date est inconnue. Chaque dossier et chaque lanceur garde son résultat :
   un `npm test` réussi n'efface pas un `cargo test` échoué.
+- Poids de départ (`weight/`) : Claude Code répond `get_context_usage` par ses demandes de contrôle, une fois ses serveurs MCP connectés ; Codex
+  rend son texte de départ par `codex debug prompt-input` ; Vibe l'écrit dans le journal de sa session. **Constaté** : sans terminal, Claude Code ne
+  charge pas tout, un quart manque. Le total est donc calé sur la plus légère première réponse des cinq dernières sessions, sauf au-delà du
+  double, où c'est le premier message qui était long.
+- Coupures (`weight/cuts.rs`, `cuts.json`) : `--settings` pour Claude Code (`deniedMcpServers`, `skillOverrides`), `-c` pour Codex, la variable
+  `VIBE_DISABLED_SKILLS` pour Vibe. Les deux derniers remplacent la liste de l'utilisateur : elle y est remise. **Constaté** : Codex ne démarre plus
+  si l'on coupe un serveur absent de ses réglages. Il est donc retiré de la liste à chaque lancement.
 - **Mesuré et écarté** : une limite de sortie plus basse dans Claude Code (`bashOutputMaxChars`), sans gain net.
 - Une équipe passe par un serveur MCP propre à la session qui dirige (`team.rs`) : `merja-agent team`, lancé par l'outil,
   relaie chaque appel à l'agent par sa socket locale. Cinq outils : `start_agent`, `list_agents`, `read_agent`,

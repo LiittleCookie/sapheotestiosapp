@@ -33,6 +33,7 @@ public actor DemoServer: Wire {
   private var dropped: [String: String] = [:]
   /// Sessions dont les contrôles manquants ont été demandés.
   private var checked: Set<String> = []
+  private var weights: [String: DemoWeight] = [:]
   private var listeners: [Int: AsyncStream<WireMessage>.Continuation] = [:]
   /// Ce que la visite a changé aux tâches, aux demandes, aux états gardés et aux tickets.
   var routines: [Routine]?
@@ -462,6 +463,13 @@ public actor DemoServer: Wire {
       commit = made
       announce(.projects)
       return try answer(made)
+    case ("GET", "projects", 3) where path[2] == "weight": return try answer((weights[id] ?? DemoWeight()).read(now))
+    case ("POST", "projects", 3) where path[2] == "weight":
+      weights[id, default: DemoWeight()].measured = now
+      return try answer(weights[id, default: DemoWeight()].read(now))
+    case ("PUT", "projects", 3) where path[2] == "cuts":
+      weights[id, default: DemoWeight()].cut(try MerjaAPI.decode(SetCuts.self, from: request.body ?? Data()), now)
+      return try answer(weights[id, default: DemoWeight()].read(now))
     case ("GET", "projects", 3): return try recorded("\(path[2])-\(id.dropFirst(7))")
     case ("GET", "projects", 4):
       guard let number = Int(path[3]), merged.contains(number) else { return try recorded("pull-\(path[3])") }

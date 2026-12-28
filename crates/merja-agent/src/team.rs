@@ -36,7 +36,7 @@ use crate::{shortcmd, topic, waits};
 pub const COMMAND: &str = "team";
 pub const ROUTE: &str = "/admin/team";
 /// Nom du serveur MCP, qui précède celui de ses outils.
-const SERVER: &str = "merja";
+pub(crate) const SERVER: &str = "merja";
 /// Autorisation donnée à Claude Code pour ces seuls outils.
 pub const PERMISSION: &str = "mcp__merja";
 /// Au-delà, les agents se gênent plus qu'ils ne s'aident.

@@ -148,7 +148,7 @@ fn parse_codex(success: bool, text: &str) -> Login {
     Login { state, ..UNKNOWN }
 }
 
-fn default_dir(tool: ToolId, home: &Path) -> PathBuf {
+pub(crate) fn default_dir(tool: ToolId, home: &Path) -> PathBuf {
     home.join(match tool {
         ToolId::Claude => ".claude",
         ToolId::Codex => ".codex",

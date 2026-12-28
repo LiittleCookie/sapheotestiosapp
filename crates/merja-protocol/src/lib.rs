@@ -33,6 +33,7 @@ pub mod topic;
 pub mod usage;
 pub mod voice;
 pub mod waits;
+pub mod weight;
 
 /// Version de l'API servie sous `/v1`.
 pub const API_VERSION: &str = "v1";

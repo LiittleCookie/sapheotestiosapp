@@ -41,4 +41,33 @@ extension MerjaUITests {
     settle(2)
     shoot("165 contrôles demandés")
   }
+
+  /// Le poids d'une session avant tout travail : le mesurer, couper le serveur conseillé, puis le rétablir.
+  func test100Poids() {
+    openDemo()
+    show("atelier-velo")
+    let row = app.buttons["Au départ d’une session"]
+    for _ in 0..<4 where !(row.waitForExistence(timeout: 2) && row.isHittable) { app.swipeUp() }
+    expect(row, "la ligne du projet")
+    row.tap()
+    let measure = app.buttons["Mesurer"]
+    expect(measure, "rien n'est mesuré sans le demander")
+    measure.tap()
+    let advice = find("« figma » n’a servi dans aucune des 12 dernières sessions")
+    expect(advice, "le conseil", within: 12)
+    settle()
+    shoot("166 poids de départ")
+    app.buttons["Couper ici"].tap()
+    XCTAssertTrue(advice.waitForNonExistence(timeout: 12 * Self.patience), "le conseil suivi disparaît")
+    expect(find("Environ"), "la somme redevient une estimation", within: 12)
+    let servers = find("Serveurs MCP")
+    for _ in 0..<4 where !servers.isHittable { app.swipeUp() }
+    servers.tap()
+    let figma = app.switches.matching(NSPredicate(format: "label CONTAINS 'figma'")).firstMatch
+    expect(figma, "le serveur coupé reste en vue")
+    XCTAssertEqual(figma.value as? String, "0")
+    for _ in 0..<3 where !figma.isHittable { app.swipeUp() }
+    settle()
+    shoot("167 serveur coupé")
+  }
 }

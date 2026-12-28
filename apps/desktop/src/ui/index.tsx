@@ -361,6 +361,31 @@ export function Technical({ children }: { children: string }) {
   );
 }
 
+/** Marche ou arrêt, sans autre validation. */
+export function Switch({
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <input
+      type="checkbox"
+      role="switch"
+      className={css.switch}
+      aria-label={label}
+      checked={checked}
+      disabled={disabled}
+      onChange={onChange}
+    />
+  );
+}
+
 export function Disclosure({ label, children }: { label: string; children: ReactNode }) {
   return (
     <details className={css.disclosure}>

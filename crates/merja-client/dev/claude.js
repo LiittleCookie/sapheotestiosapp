@@ -132,12 +132,34 @@ function listCommands() {
   require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
     const { request_id, request } = JSON.parse(line);
     if (request.subtype === "initialize") answer(request_id, { commands, models: MODELS });
+    if (request.subtype === "mcp_status") answer(request_id, { mcpServers: SERVERS.map(([name]) => ({ name, status: "connected" })) });
+    if (request.subtype === "get_context_usage") answer(request_id, startWeight());
     if (request.subtype !== "get_settings") return;
     const saved = setting("saved-effort");
     const settings = saved ? { modelSettings: { [model]: { effortLevel: saved } } } : {};
     answer(request_id, { effective: settings, sources: saved ? [{ source: "userSettings", settings }] : [], applied: { model, effort: saved || "medium" } });
   });
   process.stdin.on("end", () => process.exit(0));
+}
+
+// Ce que pèse une session avant tout travail, sans ce que `--settings` coupe. Chiffres inventés.
+const SERVERS = [["github", 5200], ["figma", 3400], ["notes", 410], ["merja", 480]];
+const SKILLS = [["deploiement", 260], ["maquette", 190], ["relecture", 170], ["traduction", 120], ["accessibilite", 110], ["images", 95], ["tableaux", 90], ["courriels", 85], ["statistiques", 80], ["notes-de-version", 70]];
+function startWeight() {
+  const { deniedMcpServers = [], skillOverrides = {} } = JSON.parse(option("--settings") || "{}");
+  const servers = SERVERS.filter(([name]) => !deniedMcpServers.some((one) => one.serverName === name));
+  const skills = SKILLS.filter(([name]) => skillOverrides[name] !== "off");
+  const sum = (list) => list.reduce((all, [, tokens]) => all + tokens, 0);
+  const memory = path.join(cwd, "CLAUDE.md");
+  const parts = { system_prompt: 3100, system_tools: 9800, memory_files: 640, skills: sum(skills), mcp_tools: sum(servers), messages: 900 };
+  return {
+    totalTokens: Object.values(parts).reduce((all, one) => all + one, 0),
+    categories: Object.entries(parts).map(([id, tokens]) => ({ id, kind: "used", tokens })),
+    mcpTools: servers.map(([serverName, tokens]) => ({ name: `mcp__${serverName}__lire`, serverName, tokens, isLoaded: true })),
+    mcpInstructions: [],
+    memoryFiles: [{ path: memory, tokens: parts.memory_files }],
+    skills: { skillFrontmatter: skills.map(([name, tokens]) => ({ name, source: "userSettings", path: path.join(config, "skills", name), tokens })) },
+  };
 }
 
 function converse() {

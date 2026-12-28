@@ -587,6 +587,13 @@ elsewhere is counted under "Hors projet" (outside projects). A project's page sh
 the panel to the right of a session recalls that of the last 7 days. These are tokens, not a percentage
 of your limits: the tools do not give that figure per project.
 
+## At the start of a session
+
+On a project's page, **Mesurer** (measure) shows what a session weighs there before any work: instructions, built-in tools, skills and MCP
+servers. Nothing is measured without your click, and no model is called. Unfold a line to see each item, and how many sessions used it; its
+switch turns it off for this project and back on. An item that was never used is pointed out with **Couper ici** (turn off here). Your
+settings are not changed. [What each tool allows](tools.md#the-starting-weight).
+
 ## Use less
 
 For every reply, an agent reads the whole conversation again. The cache makes that cheaper, not free. The

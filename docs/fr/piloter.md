@@ -42,6 +42,7 @@ ancien ignore un champ qu'il ne connaît pas, sans le dire.
 | `sessions.recap` | reprise d'une conversation et `continues` |
 | `sessions.topic` | changement de sujet signalé par l'outil |
 | `sessions.proofs` | preuve de fin : ce qui a tourné depuis la dernière modification |
+| `projects.weight` | poids de départ d'une session dans un projet, et ce qui y est coupé |
 | `usage.limits` | limites Claude relevées sans session ouverte |
 | `accounts.rename` | nom d'un compte |
 | `push.relay` | `relay` dans l'inscription d'un iPhone : un serveur sans clé d'Apple passe par le relais |
@@ -282,6 +283,34 @@ lui-même. Des contrôles lancés dans un autre dépôt sont ignorés. Si plusie
 
 Limites : les commandes lancées par un sous-agent ne sont pas lues ; ce que fait un script au nom inconnu (`./check.sh`,
 `npm run check`) n'est pas deviné ; hors d'un dépôt Git, ou au-delà de 20 000 fichiers, rien n'est dit réussi.
+
+## Poids de départ
+
+Capacité `projects.weight`. Ce que pèse une session avant tout travail, par outil, compte et projet. Aucun modèle n'est appelé.
+
+```bash
+merja "http://merja/v1/projects/$ID/weight?tool=claude&account_id=claude"           # dernière mesure
+merja -X POST "http://merja/v1/projects/$ID/weight?tool=claude&account_id=claude"   # mesurer
+merja -X PUT http://merja/v1/projects/$ID/cuts -d '{"tool": "claude", "account_id": "claude", "mcp": ["figma"], "skills": []}'
+```
+
+`tool` : `claude`, `codex` ou l'identifiant d'un outil dont `weighs` est vrai dans `/v1/assistants`. Sans `account_id`, le compte
+d'origine. La mesure se fait en fond : `state` vaut `measuring`, puis un événement `projects` invite à relire.
+
+| `state` | sens |
+|---|---|
+| `ready` | mesuré |
+| `measuring` | mesure en cours |
+| `missing` | jamais mesuré, sans résultat, ou une coupure a changé depuis : `total` est alors `null` |
+| `needs_session` | cet outil ne le dit qu'après une session dans ce projet |
+| `unavailable` | cet outil ne le dit pas |
+
+`total` et chaque `amount` portent `tokens` et `source` (`measured` ou `estimated`) ; `null` veut dire inconnu. `first` est la première
+réponse de la dernière session. `parts` détaille `system`, `tools`, `instructions`, `skills`, `mcp` et `other`, avec leurs éléments :
+`can_cut`, `off`, `used` (sessions qui s'en sont servies, parmi `sessions`) et `advice` (`never_used`, `duplicate`).
+
+`cuts` remplace toute la liste de cet outil dans ce projet ; une liste vide rétablit tout. Il lance une nouvelle mesure et vaut pour les
+sessions ouvertes ou rouvertes ensuite. `cannot_cut` (422) si l'outil ne sait pas le faire.
 
 ## Copies et worktrees
 

@@ -65,4 +65,5 @@ pub mod usage;
 pub mod util;
 pub mod voice;
 pub mod waits;
+pub mod weight;
 pub mod worktrees;

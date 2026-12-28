@@ -15,6 +15,8 @@ enum Route: Hashable {
   case routines
   case routine(String)
   case issue(project: String, number: Int)
+  /// Ce que pèse une session de ce projet avant tout travail.
+  case weight(project: String)
 }
 
 enum Sheet: Identifiable, Hashable {

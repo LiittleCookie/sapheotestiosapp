@@ -50,13 +50,14 @@ use crate::usage::{self, UsageIndex};
 use crate::util::{now_ms, path_id, sha256_hex};
 use crate::voice::Dictation;
 use crate::waits::{self, Waits};
+use crate::weight::Weights;
 use crate::{
     aiconfig, dropbox, git, github, handover, history, legacy, library, needs, process, proofs,
     recap, team, topic,
 };
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CAPABILITIES: [&str; 72] = [
+const CAPABILITIES: [&str; 73] = [
     "sessions",
     "sessions.reopen",
     "sessions.account",
@@ -98,6 +99,7 @@ const CAPABILITIES: [&str; 72] = [
     "projects.copies.guard",
     "projects.worktrees",
     "projects.labels",
+    "projects.weight",
     "projects.commit",
     "pulls",
     "tools",
@@ -145,6 +147,7 @@ pub struct App {
     pub waits: Waits,
     pub recaps: Recaps,
     pub proofs: proofs::Kept,
+    pub weights: Weights,
     /// Changements de sujet proposés.
     pub topics: Topics,
     /// Tâches programmées.
@@ -243,6 +246,7 @@ impl App {
             waits: Waits::load(&paths, events.clone())?,
             recaps: Recaps::load(&paths, events.clone())?,
             proofs: proofs::Kept::default(),
+            weights: Weights::load(&paths),
             topics: Topics::load(&paths, events.clone())?,
             routines: Routines::load(&paths, events.clone())?,
             prompts: Prompts::load(&paths, events.clone())?,

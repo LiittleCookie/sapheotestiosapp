@@ -314,6 +314,7 @@ struct Destination: View {
     case .routines: RoutinesView()
     case .routine(let id): RoutineView(id: id)
     case .issue(let project, let number): IssueView(project: project, number: number)
+    case .weight(let project): WeightView(project: project)
     }
   }
 }

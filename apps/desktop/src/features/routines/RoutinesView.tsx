@@ -13,7 +13,7 @@ import { tilde } from "@/lib/format";
 import { api, useAction, useApi, useLink } from "@/lib/server";
 import { opening } from "@/lib/format";
 import { t } from "@/lib/text";
-import { Button, Dialog, Empty, FailureNotice } from "@/ui";
+import { Button, Dialog, Empty, FailureNotice, Switch } from "@/ui";
 import { forget, planned, type Preset } from "./plan";
 import { deviceZone, moment, outcomeText, rhythmText, toneOf } from "./rhythm";
 import { RoutineForm, saveRoutines, settingsOf } from "./RoutineForm";
@@ -166,11 +166,8 @@ export function RoutinesView({ server, onShow }: { server: string; onShow: (view
                     </span>
                   )}
                 </button>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className={css.switch}
-                  aria-label={text.switch(item.name)}
+                <Switch
+                  label={text.switch(item.name)}
                   checked={item.enabled}
                   disabled={offline}
                   onChange={() => !toggle.isPending && toggle.mutate(item)}

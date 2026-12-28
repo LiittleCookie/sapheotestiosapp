@@ -17,4 +17,7 @@ pub struct Assistant {
     pub install_command: String,
     /// `null` si Merja ne sait pas mettre à jour la copie trouvée.
     pub update_command: Option<String>,
+    /// Son poids au départ d'une session se lit. Capacité `projects.weight`.
+    #[serde(default)]
+    pub weighs: bool,
 }

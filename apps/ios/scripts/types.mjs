@@ -21,7 +21,7 @@ const roots = [
   "AddAccount", "RenameAccount", "SavedFile", "AgentVersions", "AgentRelease", "UpdateStatus",
   "ScreenText", "AutoUpdate", "TrustFolders", "McpServers", "McpCheck", "McpLogin", "Skills", "Library", "BankContent", "SkillPreview", "InstallSkill",
   "InstalledSkill", "Instructions", "InstructionContent", "CreateProject", "CreatedProject", "Roots", "Needs", "Advice",
-  "LaunchRequest", "LaunchOptions", "SessionEffort", "SetEffort", "Proofs",
+  "LaunchRequest", "LaunchOptions", "SessionEffort", "SetEffort", "Proofs", "Weight", "SetCuts",
 ];
 
 /** Noms déjà pris par Swift ou SwiftUI. */

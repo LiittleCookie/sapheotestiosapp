@@ -844,6 +844,75 @@ esac"#,
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_starting_weight_is_measured_and_cut_for_one_project() {
+    let mut home = Home::new();
+    // Un Codex qui rend son texte de départ, plus court quand une skill lui est retirée.
+    home.script(
+        "codex",
+        r#"[ "$1" = --version ] && echo "codex-cli 0.1.0" && exit 0
+[ "$1" = debug ] || exit 0
+listed='- longue: aide. (file: /s/longue/SKILL.md)\n'
+case "$*" in *'"longue"'*) listed='' ;; esac
+printf '[{"type":"message","role":"developer","content":[{"type":"input_text","text":"<skills_instructions>\\n%s- courte: aide. (file: /s/courte/SKILL.md)\\n</skills_instructions>"}]}]' "$listed""#,
+    );
+    let project = home.root().join("repos/demo");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::create_dir_all(home.root().join(".codex")).unwrap();
+    let client = home.start().await;
+    let id = client.get("/v1/projects").await[0]["id"].as_str().unwrap().to_owned();
+    let weight = format!("/v1/projects/{id}/weight?tool=codex");
+    let cuts = format!("/v1/projects/{id}/cuts");
+    let measured = async || {
+        for _ in 0..100 {
+            let read = client.get(&weight).await;
+            if read["state"] != "measuring" {
+                return read;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("the measure never ended");
+    };
+    let skills = |read: &Value| -> Vec<(String, bool)> {
+        let parts = read["parts"].as_array().unwrap();
+        let part = parts.iter().find(|part| part["kind"] == "skills").unwrap();
+        let items = part["items"].as_array().unwrap().iter();
+        items.map(|one| (one["name"].as_str().unwrap().into(), one["off"] == true)).collect()
+    };
+
+    assert_eq!(client.get(&weight).await["state"], "missing");
+    assert_eq!(client.call(Method::POST, &weight, None).await.0, StatusCode::ACCEPTED);
+    let before = measured().await;
+    assert_eq!(before["state"], "ready", "{before}");
+    assert_eq!(skills(&before), [("courte".into(), false), ("longue".into(), false)]);
+
+    let cut = json!({ "tool": "codex", "skills": ["longue"] });
+    let (status, answer) = client.call(Method::PUT, &cuts, Some(cut)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let after = measured().await;
+    assert_eq!(skills(&after), [("courte".into(), false), ("longue".into(), true)]);
+    let total = |read: &Value| read["total"]["tokens"].as_u64().unwrap();
+    assert!(total(&after) < total(&before), "{before} {after}");
+    assert!(!home.root().join(".codex/config.toml").exists(), "les réglages ne changent pas");
+
+    // Rétablir se fait par la même route, avec une liste vide.
+    client.call(Method::PUT, &cuts, Some(json!({ "tool": "codex" }))).await;
+    assert_eq!(total(&measured().await), total(&before));
+
+    // Un outil qui ne le dit pas, et ce qui ne se coupe pas.
+    let other = format!("/v1/projects/{id}/weight?tool=gemini");
+    assert_eq!(client.get(&other).await["state"], "unavailable");
+    for refused in [
+        json!({ "tool": "gemini", "skills": ["x"] }),
+        json!({ "tool": "vibe", "mcp": ["x"] }),
+        json!({ "tool": "claude", "mcp": ["merja"] }),
+        json!({ "tool": "codex", "skills": ["x\ny"] }),
+    ] {
+        let (status, body) = client.call(Method::PUT, &cuts, Some(refused.clone())).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{refused} {body}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn projects_tools_and_configuration_are_served() {
     let mut home = Home::new();
     home.script("codex", r#"[ "$1" = --version ] && echo "codex-cli 0.1.0"; exit 0"#);

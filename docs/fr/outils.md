@@ -24,6 +24,9 @@ n'en montre pas l'option.
 | Signaler un changement de sujet | natif | natif | par commande, à prouver | par commande | indisponible |
 | Lire le texte d'un PDF joint | oui | oui | oui, à prouver | oui | indisponible |
 | Voir ce qui a été contrôlé après une modification | oui | oui | oui, à prouver | oui | indisponible |
+| Voir ce que pèse une session au départ | mesuré | estimé | indisponible | estimé, après une session | indisponible |
+| Couper une skill pour un projet | natif | natif | indisponible | natif | indisponible |
+| Couper un serveur MCP pour un projet | natif | natif, s'il est dans vos réglages | indisponible | indisponible, il n'y pèse que son nom | indisponible |
 
 ## Attendre sans boucle
 
@@ -71,6 +74,24 @@ caractères.
 Mesuré sur un article de 15 pages et quatre questions, réponses justes dans tous les cas : l'IA répond en 6 à 8 secondes au lieu de 20 à
 23, et Claude Code comme Codex relisent trois à cinq fois moins de contexte. Vibe n'y gagne que du temps. Sur un document de deux pages,
 le gain est petit.
+
+## Le poids de départ
+
+Consignes, skills et serveurs MCP sont relus à chaque message, même quand ils ne servent pas. Merja lance l'outil sans lui écrire, lit ce
+qu'il charge, et n'appelle aucun modèle.
+
+- **Mesuré** : le nombre vient de l'outil, ou de la première réponse d'une vraie session. **Estimé** : calculé d'après la longueur du
+  texte, ou après une coupure qu'aucune session n'a encore vérifiée. **Inconnu** : l'outil ne le dit pas.
+- Lancé sans terminal, un outil ne charge pas tout ce qu'il charge dedans. Le total est donc calé sur la première réponse de vos cinq
+  dernières sessions du projet, et l'écart paraît dans « Non détaillé ».
+- Une coupure vaut pour un projet et passe par les options de lancement : vos fichiers de réglages ne sont pas modifiés. Elle ne vaut donc
+  que pour les sessions ouvertes avec Merja. Les outils de Merja et les skills d'un plugin de Claude Code ne se coupent pas ici.
+- Merja signale ce qui n'a pas servi dans les sessions du projet depuis 30 jours, à partir de cinq sessions et de 300 jetons. Il ne coupe
+  rien de lui-même.
+
+Essayé sur de vraies sessions, en comparant à leur première réponse : pour Claude Code, deux serveurs MCP et trois skills coupés font
+baisser le départ de 12 %, à 1 % de ce que Merja annonçait ; pour Codex, dix skills coupées, 3 % de moins ; pour Vibe, une longue skill
+coupée, 5 % de moins. À prouver : un serveur MCP coupé dans une conversation Codex. Gemini CLI ne donne pas ce détail.
 
 ## La réflexion de l'IA
 

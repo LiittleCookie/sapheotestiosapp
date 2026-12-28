@@ -18,6 +18,7 @@ import { services } from "./services";
 import { shell } from "./shell";
 import { usage } from "./usage";
 import { voice } from "./voice";
+import { weight, weightFailures } from "./weight";
 import { issueFailures, issues } from "./issues";
 import { pointFailures, points } from "./points";
 import { search, searchFailures } from "./search";
@@ -686,6 +687,7 @@ const failures: Record<string, { what: string; fix: string }> = {
   ...pointFailures,
   ...searchFailures,
   ...issueFailures,
+  ...weightFailures,
 };
 
 export const fr = {
@@ -1092,6 +1094,7 @@ export const fr = {
   review,
   services,
   voice,
+  weight,
   panel,
   points,
   search,

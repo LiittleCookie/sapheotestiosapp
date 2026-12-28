@@ -891,6 +891,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/cuts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Coupe des serveurs MCP et des skills pour ce projet, ou les rétablit. Aucun réglage de l'outil
+         *     n'est réécrit.
+         */
+        put: operations["put_projects_id_cuts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/graph": {
         parameters: {
             query?: never;
@@ -987,6 +1007,24 @@ export interface paths {
         put?: never;
         /** Publie un avis sur GitHub, au nom du compte connecté. */
         post: operations["post_projects_id_pulls_number_reviews"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/weight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dernière mesure de ce que pèse une session au départ. Capacité `projects.weight`. */
+        get: operations["get_projects_id_weight"];
+        put?: never;
+        /** Mesure de nouveau, sans appel à un modèle. Un événement `projects` en annonce la fin. */
+        post: operations["post_projects_id_weight"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2028,6 +2066,8 @@ export interface components {
             update_command?: string | null;
             vendor: string;
             version?: string | null;
+            /** @description Son poids au départ d'une session se lit. Capacité `projects.weight`. */
+            weighs?: boolean;
         };
         /** @description Mise à jour des outils sans intervention, quand aucune session ne s'en sert. */
         AutoUpdate: {
@@ -2521,6 +2561,13 @@ export interface components {
         };
         /** @enum {string} */
         FindingKind: "cache_off" | "cache_short" | "tools_upfront" | "compaction_off" | "long_instructions";
+        /** @description Contexte réel de la première réponse de la dernière session, lu dans son journal. */
+        FirstReply: {
+            /** Format: int64 */
+            at_ms: number;
+            /** Format: int64 */
+            tokens: number;
+        };
         /** @description Une conversation qui contient les mots cherchés. */
         FoundConversation: {
             account_id?: string | null;
@@ -4066,6 +4113,16 @@ export interface components {
             tokens?: components["schemas"]["TokenUsage"] | null;
         };
         /**
+         * @description Ce qui est coupé pour un outil dans un projet, en entier : une liste vide rétablit tout.
+         *     Vaut pour les sessions ouvertes ou rouvertes ensuite.
+         */
+        SetCuts: {
+            account_id?: string | null;
+            mcp?: string[];
+            skills?: string[];
+            tool: string;
+        };
+        /**
          * @description `POST /v1/sessions/{id}/effort`. Refus : `effort_unavailable`, `invalid_effort`, `session_busy`,
          *     `effort_needs_default`, `effort_unchanged_screen`.
          */
@@ -4327,6 +4384,55 @@ export interface components {
         };
         /** @enum {string} */
         Weekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+        Weight: {
+            account_id?: string | null;
+            first?: components["schemas"]["FirstReply"] | null;
+            /** Format: int64 */
+            measured_at_ms?: number | null;
+            parts: components["schemas"]["WeightPart"][];
+            /**
+             * Format: int32
+             * @description Sessions de ce projet relues pour `used`, sur 30 jours.
+             */
+            sessions?: number | null;
+            state: components["schemas"]["WeightState"];
+            /** @description `claude`, `codex`, ou un outil du catalogue. */
+            tool: string;
+            total?: components["schemas"]["WeightAmount"] | null;
+        };
+        /** @enum {string} */
+        WeightAdvice: "never_used" | "duplicate";
+        WeightAmount: {
+            source: components["schemas"]["WeightSource"];
+            /** Format: int64 */
+            tokens: number;
+        };
+        WeightItem: {
+            advice?: components["schemas"]["WeightAdvice"] | null;
+            amount?: components["schemas"]["WeightAmount"] | null;
+            can_cut: boolean;
+            name: string;
+            /** @description Coupé pour ce projet. `amount` est alors le dernier poids connu. */
+            off: boolean;
+            path?: string | null;
+            /**
+             * Format: int32
+             * @description Sessions de ce projet qui s'en sont servies, parmi `sessions`. `null` : inconnu.
+             */
+            used?: number | null;
+        };
+        /** @enum {string} */
+        WeightKind: "system" | "tools" | "instructions" | "skills" | "mcp" | "other";
+        WeightPart: {
+            amount?: components["schemas"]["WeightAmount"] | null;
+            /** @description Du plus lourd au plus léger. */
+            items: components["schemas"]["WeightItem"][];
+            kind: components["schemas"]["WeightKind"];
+        };
+        /** @enum {string} */
+        WeightSource: "measured" | "estimated";
+        /** @enum {string} */
+        WeightState: "ready" | "measuring" | "missing" | "needs_session" | "unavailable";
         WorkingProcess: {
             name: string;
             /** Format: int32 */
@@ -5630,6 +5736,31 @@ export interface operations {
             };
         };
     };
+    put_projects_id_cuts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCuts"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Weight"];
+                };
+            };
+        };
+    };
     get_projects_id_graph: {
         parameters: {
             query?: {
@@ -5776,6 +5907,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_projects_id_weight: {
+        parameters: {
+            query: {
+                /** @description `claude`, `codex`, ou un outil du catalogue. */
+                tool: string;
+                /** @description Par défaut, le compte d'origine de l'outil. */
+                account_id?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Weight"];
+                };
+            };
+        };
+    };
+    post_projects_id_weight: {
+        parameters: {
+            query: {
+                /** @description `claude`, `codex`, ou un outil du catalogue. */
+                tool: string;
+                /** @description Par défaut, le compte d'origine de l'outil. */
+                account_id?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Weight"];
+                };
             };
         };
     };
