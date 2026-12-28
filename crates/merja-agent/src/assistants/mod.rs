@@ -191,6 +191,7 @@ pub async fn list(home: &Path, versions: &Versions) -> Vec<Assistant> {
             path: found.map(|found| found.path.to_string_lossy().into_owned()),
             install_command: entry.install_plan().shown,
             update_command: update.map(|plan| plan.shown),
+            weighs: crate::weight::known(&entry.id),
         }
     }))
     .await

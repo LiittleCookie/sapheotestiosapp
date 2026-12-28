@@ -284,8 +284,10 @@ public struct Assistant: Codable, Hashable, Sendable, Identifiable {
   public var updateCommand: String?
   public var vendor: String
   public var version: String?
+  /// Son poids au départ d'une session se lit. Capacité `projects.weight`.
+  public var weighs: Bool
 
-  public init(homepage: String, id: String, installCommand: String, installed: Bool, name: String, open: Bool, path: String? = nil, updateCommand: String? = nil, vendor: String, version: String? = nil) {
+  public init(homepage: String, id: String, installCommand: String, installed: Bool, name: String, open: Bool, path: String? = nil, updateCommand: String? = nil, vendor: String, version: String? = nil, weighs: Bool = false) {
     self.homepage = homepage
     self.id = id
     self.installCommand = installCommand
@@ -296,6 +298,7 @@ public struct Assistant: Codable, Hashable, Sendable, Identifiable {
     self.updateCommand = updateCommand
     self.vendor = vendor
     self.version = version
+    self.weighs = weighs
   }
 
   enum CodingKeys: String, CodingKey {
@@ -309,6 +312,22 @@ public struct Assistant: Codable, Hashable, Sendable, Identifiable {
     case updateCommand = "update_command"
     case vendor
     case version
+    case weighs
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    homepage = try box.decode(String.self, forKey: .homepage)
+    id = try box.decode(String.self, forKey: .id)
+    installCommand = try box.decode(String.self, forKey: .installCommand)
+    installed = try box.decode(Bool.self, forKey: .installed)
+    name = try box.decode(String.self, forKey: .name)
+    open = try box.decode(Bool.self, forKey: .open)
+    path = try box.decodeIfPresent(String.self, forKey: .path)
+    updateCommand = try box.decodeIfPresent(String.self, forKey: .updateCommand)
+    vendor = try box.decode(String.self, forKey: .vendor)
+    version = try box.decodeIfPresent(String.self, forKey: .version)
+    weighs = try box.decodeIfPresent(Bool.self, forKey: .weighs) ?? false
   }
 }
 
@@ -1553,6 +1572,22 @@ public enum FindingKind: String, Codable, Hashable, Sendable, CaseIterable {
 
   public init(from decoder: any Decoder) throws {
     self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+/// Contexte réel de la première réponse de la dernière session, lu dans son journal.
+public struct FirstReply: Codable, Hashable, Sendable {
+  public var atMs: Int
+  public var tokens: Int
+
+  public init(atMs: Int, tokens: Int) {
+    self.atMs = atMs
+    self.tokens = tokens
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case atMs = "at_ms"
+    case tokens
   }
 }
 
@@ -5165,6 +5200,37 @@ public struct SessionUsage: Codable, Hashable, Sendable {
   }
 }
 
+/// Ce qui est coupé pour un outil dans un projet, en entier : une liste vide rétablit tout.
+/// Vaut pour les sessions ouvertes ou rouvertes ensuite.
+public struct SetCuts: Codable, Hashable, Sendable {
+  public var accountId: String?
+  public var mcp: [String]
+  public var skills: [String]
+  public var tool: String
+
+  public init(accountId: String? = nil, mcp: [String] = [], skills: [String] = [], tool: String) {
+    self.accountId = accountId
+    self.mcp = mcp
+    self.skills = skills
+    self.tool = tool
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case accountId = "account_id"
+    case mcp
+    case skills
+    case tool
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    accountId = try box.decodeIfPresent(String.self, forKey: .accountId)
+    mcp = try box.decodeIfPresent([String].self, forKey: .mcp) ?? []
+    skills = try box.decodeIfPresent([String].self, forKey: .skills) ?? []
+    tool = try box.decode(String.self, forKey: .tool)
+  }
+}
+
 /// `POST /v1/sessions/{id}/effort`. Refus : `effort_unavailable`, `invalid_effort`, `session_busy`,
 /// `effort_needs_default`, `effort_unchanged_screen`.
 public struct SetEffort: Codable, Hashable, Sendable {
@@ -5920,6 +5986,147 @@ public enum Weekday: String, Codable, Hashable, Sendable, CaseIterable {
   case friday
   case saturday
   case sunday
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public struct Weight: Codable, Hashable, Sendable {
+  public var accountId: String?
+  public var first: FirstReply?
+  public var measuredAtMs: Int?
+  public var parts: [WeightPart]
+  /// Sessions de ce projet relues pour `used`, sur 30 jours.
+  public var sessions: Int?
+  public var state: WeightState
+  /// `claude`, `codex`, ou un outil du catalogue.
+  public var tool: String
+  public var total: WeightAmount?
+
+  public init(accountId: String? = nil, first: FirstReply? = nil, measuredAtMs: Int? = nil, parts: [WeightPart], sessions: Int? = nil, state: WeightState, tool: String, total: WeightAmount? = nil) {
+    self.accountId = accountId
+    self.first = first
+    self.measuredAtMs = measuredAtMs
+    self.parts = parts
+    self.sessions = sessions
+    self.state = state
+    self.tool = tool
+    self.total = total
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case accountId = "account_id"
+    case first
+    case measuredAtMs = "measured_at_ms"
+    case parts
+    case sessions
+    case state
+    case tool
+    case total
+  }
+}
+
+public enum WeightAdvice: String, Codable, Hashable, Sendable, CaseIterable {
+  case neverUsed = "never_used"
+  case duplicate
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public struct WeightAmount: Codable, Hashable, Sendable {
+  public var source: WeightSource
+  public var tokens: Int
+
+  public init(source: WeightSource, tokens: Int) {
+    self.source = source
+    self.tokens = tokens
+  }
+}
+
+public struct WeightItem: Codable, Hashable, Sendable {
+  public var advice: WeightAdvice?
+  public var amount: WeightAmount?
+  public var canCut: Bool
+  public var name: String
+  /// Coupé pour ce projet. `amount` est alors le dernier poids connu.
+  public var off: Bool
+  public var path: String?
+  /// Sessions de ce projet qui s'en sont servies, parmi `sessions`. `null` : inconnu.
+  public var used: Int?
+
+  public init(advice: WeightAdvice? = nil, amount: WeightAmount? = nil, canCut: Bool, name: String, off: Bool, path: String? = nil, used: Int? = nil) {
+    self.advice = advice
+    self.amount = amount
+    self.canCut = canCut
+    self.name = name
+    self.off = off
+    self.path = path
+    self.used = used
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case advice
+    case amount
+    case canCut = "can_cut"
+    case name
+    case off
+    case path
+    case used
+  }
+}
+
+public enum WeightKind: String, Codable, Hashable, Sendable, CaseIterable {
+  case system
+  case tools
+  case instructions
+  case skills
+  case mcp
+  case other
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public struct WeightPart: Codable, Hashable, Sendable {
+  public var amount: WeightAmount?
+  /// Du plus lourd au plus léger.
+  public var items: [WeightItem]
+  public var kind: WeightKind
+
+  public init(amount: WeightAmount? = nil, items: [WeightItem], kind: WeightKind) {
+    self.amount = amount
+    self.items = items
+    self.kind = kind
+  }
+}
+
+public enum WeightSource: String, Codable, Hashable, Sendable, CaseIterable {
+  case measured
+  case estimated
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public enum WeightState: String, Codable, Hashable, Sendable, CaseIterable {
+  case ready
+  case measuring
+  case missing
+  case needsSession = "needs_session"
+  case unavailable
   /// Valeur d'un agent plus récent.
   case unknown
 

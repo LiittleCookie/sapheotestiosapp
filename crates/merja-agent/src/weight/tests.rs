@@ -294,6 +294,8 @@ fn the_total_follows_what_real_sessions_weigh() {
     // Après une coupure : aucune session n'a encore ce départ, l'écart habituel sert d'estimation.
     assert_eq!(settled(None, Some(6_000)), (26_000, false, Some(6_000)));
     assert_eq!(settled(None, None), (20_000, false, None));
+    // Une seule session, ouverte avec un long message : son départ ne dit rien.
+    assert_eq!(settled(Some(90_000), None), (20_000, false, None));
     // Consignes allongées depuis : une session plus légère que la mesure ne dit plus rien.
     assert_eq!(settled(Some(15_000), None), (20_000, false, None));
 }

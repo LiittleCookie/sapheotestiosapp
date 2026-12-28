@@ -18,6 +18,7 @@ import { Copies } from "./Copies";
 import { Files, syncText, useBranches, useDetail } from "./git";
 import { Graph } from "./Graph";
 import css from "./projects.module.css";
+import { StartWeight } from "./StartWeight";
 import { useNames } from "./trees";
 
 const text = t.shell.project;
@@ -129,6 +130,9 @@ export function ProjectView({
         </Section>
       )}
       <ProjectUsage server={server} project={project.id} />
+      {can("projects.weight") && (
+        <StartWeight key={project.id} server={server} project={project.id} sessions={sessions} />
+      )}
       {git ? (
         <>
           <Section

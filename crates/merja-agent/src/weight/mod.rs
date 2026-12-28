@@ -66,6 +66,11 @@ fn file(paths: &Paths) -> PathBuf {
     paths.state().join("weights.json")
 }
 
+/// Les outils dont le départ se lit.
+pub fn known(tool: &str) -> bool {
+    matches!(tool, "claude" | "codex" | VIBE)
+}
+
 /// L'outil demandé, dans ce projet.
 #[derive(Debug, Clone)]
 struct Asked {
@@ -109,10 +114,6 @@ impl Asked {
         format!("{}|{}|{account}", self.project.display(), self.tool)
     }
 
-    fn known(&self) -> bool {
-        matches!(self.tool.as_str(), "claude" | "codex" | VIBE)
-    }
-
     fn empty(&self, state: WeightState) -> Weight {
         Weight {
             tool: self.tool.clone(),
@@ -127,13 +128,19 @@ impl Asked {
     }
 
     fn read(&self, app: &App) -> Weight {
-        if !self.known() {
+        if !known(&self.tool) {
             return self.empty(WeightState::Unavailable);
         }
         let key = self.key();
         let kept = lock(&app.weights.kept).get(&key).map(|kept| kept.weight.clone());
         let mut weight = kept.unwrap_or_else(|| self.empty(WeightState::Missing));
-        apply(&mut weight, &cuts::of_project(&app.paths, &self.project, &self.tool), None);
+        let cut = cuts::of_project(&app.paths, &self.project, &self.tool);
+        apply(&mut weight, &cut, None);
+        if weight.measured_at_ms.is_some_and(|at| at < cut.changed_at_ms) {
+            // Une coupure a changé depuis : le détail reste juste, la somme ne l'est plus.
+            weight.total = None;
+            weight.state = WeightState::Missing;
+        }
         if lock(&app.weights.busy).contains(&key) {
             weight.state = WeightState::Measuring;
         }
@@ -256,7 +263,8 @@ fn settle(reading: &mut Reading, least: Option<u64>, usual: Option<u64>, cut: &C
         }
         return None;
     }
-    let seen = least.and_then(|least| least.checked_sub(read));
+    // Au-delà du double, c'est le premier message qui était long, pas le départ.
+    let seen = least.and_then(|least| least.checked_sub(read)).filter(|gap| *gap <= read);
     let gap = seen.or(usual);
     let more = gap.unwrap_or(0);
     let amount = if seen.is_some() { read::measured } else { read::estimated };
@@ -340,13 +348,21 @@ pub async fn measure(
 
 fn start(app: &Arc<App>, id: &str, asked: &Asked) {
     let key = asked.key();
-    if !asked.known() || !lock(&app.weights.busy).insert(key.clone()) {
+    if !known(&asked.tool) || !lock(&app.weights.busy).insert(key.clone()) {
         return;
     }
     let (app, asked, id) = (Arc::clone(app), asked.clone(), id.to_owned());
     tokio::spawn(async move {
-        asked.measure(&app).await;
-        lock(&app.weights.busy).remove(&key);
+        let changed = || cuts::of_project(&app.paths, &asked.project, &asked.tool).changed_at_ms;
+        loop {
+            let before = changed();
+            asked.measure(&app).await;
+            lock(&app.weights.busy).remove(&key);
+            // Une coupure changée pendant la mesure n'y est pas.
+            if changed() == before || !lock(&app.weights.busy).insert(key.clone()) {
+                break;
+            }
+        }
         app.events.changed(Topic::Projects, Some(id));
     });
 }
@@ -370,7 +386,7 @@ pub async fn cut(app: &Arc<App>, id: &str, wanted: SetCuts) -> ApiResult<Weight>
         mcp.retain(|name| declared.contains(name));
     }
     let cut = Cut { mcp, skills, changed_at_ms: now_ms() };
-    let refused = !asked.known()
+    let refused = !known(&asked.tool)
         || cut.mcp.contains(crate::team::SERVER)
         // Chez Vibe un serveur ne pèse que son nom : le couper ne ferait que priver l'outil.
         || (asked.tool == VIBE && !cut.mcp.is_empty());
