@@ -108,6 +108,9 @@ fn settings(args: &[String]) -> Map<String, Value> {
     let ours = |key: &str| {
         key.starts_with("mcp_servers.merja.")
             || key.starts_with("shell_environment_policy.set.MERJA_")
+            // Ce qui est coupé pour ce projet.
+            || (key.starts_with("mcp_servers.") && key.ends_with(".enabled"))
+            || key == "skills.config"
     };
     let pairs = args.windows(2).filter(|pair| pair[0] == "-c");
     pairs

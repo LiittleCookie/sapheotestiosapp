@@ -23,6 +23,7 @@ mod topic;
 mod tunnel;
 mod voice;
 mod waits;
+mod weight;
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -142,6 +143,9 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(projects::worktrees))
         .routes(routes!(projects::label))
         .routes(routes!(projects::color))
+        .routes(routes!(weight::read))
+        .routes(routes!(weight::measure))
+        .routes(routes!(weight::cut))
         .routes(routes!(projects::changes))
         .routes(routes!(projects::commit))
         .routes(routes!(projects::branches))

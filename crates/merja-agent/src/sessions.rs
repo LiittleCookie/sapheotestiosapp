@@ -15,7 +15,7 @@ use merja_protocol::tools::ToolId;
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
-use crate::accounts::AccountRef;
+use crate::accounts::{AccountRef, default_dir};
 use crate::assistants;
 use crate::auth::clean_name;
 use crate::chat::claude::transcript;
@@ -36,6 +36,7 @@ use crate::traits;
 use crate::upkeep::Target;
 use crate::usage::{SESSION_VARIABLE, SessionLink, forget_link, linked_conversation};
 use crate::util::{expand_home, now_ms, random_hex, read_json, uuid, write_json};
+use crate::weight::cuts;
 use crate::{accounts, dropbox, git, github, images, launch, needs, process, team, tools};
 
 const PREFIX: &str = "r-";
@@ -1260,6 +1261,9 @@ impl Sessions {
                 let mut args = Vec::new();
                 args.extend(team::server(&self.paths, &record.id).for_codex());
                 args.extend(codex_environment(record));
+                let own = record.config_dir.clone();
+                let own = own.unwrap_or_else(|| default_dir(ToolId::Codex, &self.paths.home));
+                args.extend(cuts::of_folder(&self.paths, &record.cwd, "codex").codex(&own));
                 args.extend(options::arguments(Tool::Codex, &program, &wanted).await);
                 if let Some(id) = conversation.filter(|_| reopening) {
                     args.extend(["resume".to_owned(), id]);
@@ -1343,6 +1347,7 @@ impl Sessions {
         let mut allow = vec![format!("Read(/{}/**)", joined.display())];
         allow.push(team::PERMISSION.to_owned());
         settings["permissions"] = serde_json::json!({ "allow": allow });
+        cuts::of_folder(&self.paths, &record.cwd, "claude").claude(&mut settings);
         settings.to_string()
     }
 
@@ -1370,6 +1375,10 @@ impl Sessions {
             env.extend(folder.map(|folder| {
                 (dropbox::VARIABLE.to_owned(), folder.to_string_lossy().into_owned())
             }));
+        }
+        if record.assistant.as_deref() == Some(VIBE) {
+            let cut = cuts::of_folder(&self.paths, &record.cwd, VIBE);
+            env.extend(cut.vibe(&crate::effort::vibe_dir(&self.paths.home)));
         }
         if std::env::var_os("LANG").is_none() && std::env::var_os("LC_ALL").is_none() {
             env.push(("LANG".to_owned(), "C.UTF-8".to_owned()));
