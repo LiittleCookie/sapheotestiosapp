@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.1.0, 28/12/2026
+
 ### Ajouté / Added
 
 - Captures d'écran : Claude Code les lit en plus petit avec Opus et Sonnet, et Codex pour celles d'un téléphone. Un écran inchangé n'est pas

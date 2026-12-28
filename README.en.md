@@ -163,8 +163,8 @@ Not checked yet:
 - opening a downloaded `.dmg`
 - the menu bar icon on a real Mac, and its panel used by hand (its opening was observed on a GitHub Mac)
 - scheduled tasks, rewind and issues with real agents and a real GitHub repository
-- the hands-free conversation and the Siri commands on a real iPhone
-- the watch, annotation and the new iPhone screens on real devices; CarPlay, prepared but inactive
+- the hands-free conversation in a car, and Siri with the iPhone locked
+- annotation and the new iPhone screens on real devices; CarPlay, prepared but inactive
 - the outage notice during a real incident: it is tested with a past incident, replayed
 - the agent on an ARM64 machine
 
