@@ -36,7 +36,7 @@ nonisolated enum Vault {
 
   /// La démonstration repart de zéro à chaque ouverture, ses brouillons aussi.
   static func forgetDemo() {
-    for key in shared.dictionaryRepresentation().keys where key.hasPrefix("draft.demo-") || key == "panes.demo" || key == "folders.demo" { shared.removeObject(forKey: key) }
+    for key in shared.dictionaryRepresentation().keys where key.hasPrefix("draft.demo-") || key == "panes.demo" || key == "folders.demo" || key == "voiceConsent.demo" { shared.removeObject(forKey: key) }
   }
 
   static func server(_ id: String) -> Server? { id == Server.demo.id ? .demo : servers.first { $0.id == id } }

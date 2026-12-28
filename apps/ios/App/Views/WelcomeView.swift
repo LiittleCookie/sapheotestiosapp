@@ -176,6 +176,8 @@ struct PairingView: View {
         Text("\(link.host), port \(String(link.port))").font(.footnote.monospaced()).foregroundStyle(Ink.soft)
       }
       .accessibilityElement(children: .combine)
+      Text(LocalizedStringKey(MerjaPage.notice))
+        .font(.footnote).foregroundStyle(Ink.soft).tint(Ink.accent)
       if let failure { FailureView(failure: failure) }
       Spacer(minLength: 0)
       VStack(spacing: 10) {

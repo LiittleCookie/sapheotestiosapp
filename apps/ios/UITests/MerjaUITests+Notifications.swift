@@ -59,4 +59,55 @@ extension MerjaUITests {
     app.buttons["Terminer la dictée"].tap()
     expect(app.buttons["Retirer l’image 1"], "la photo est gardée après la dictée")
   }
+
+  /// Une voix ne part vers un service qu'avec un accord, demandé une fois et repris dans les réglages. Ne rien demander
+  /// ici, c'est envoyer un enregistrement à un tiers sans le dire.
+  func test2AccordDictee() {
+    openDemo()
+    app.navigationBars.buttons["Réglages"].tap()
+    settle()
+    let row = app.buttons["Dictée"].firstMatch
+    reveal(row)
+    expect(row, "la ligne Dictée")
+    row.tap()
+    let service = app.buttons["OpenAI"].firstMatch
+    expect(service, "les services de dictée")
+    service.tap()
+    let key = app.secureTextFields.firstMatch
+    expect(key, "le champ de la clé")
+    key.tap()
+    key.typeText("cle-d-essai\n")
+    let save = app.buttons["Essayer et enregistrer"]
+    for _ in 0..<4 where !save.isHittable { app.swipeUp() }
+    save.tap()
+    let allowed = app.switches["Envoyer ma voix à OpenAI"].firstMatch
+    expect(allowed, "l’accord de cet iPhone")
+    XCTAssertEqual(allowed.value as? String, "0", "choisir un service ne vaut pas accord")
+    settle()
+    shoot("12 accord de dictée, réglage")
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    app.navigationBars.buttons["Fermer"].tap()
+
+    let cell = app.cells.containing(NSPredicate(format: "label CONTAINS 'Page d’accueil'")).firstMatch
+    expect(cell, "la session")
+    cell.tap()
+    dictate()
+    let ask = app.alerts["Envoyer votre voix à OpenAI ?"]
+    expect(ask, "la question, avant l’envoi")
+    settle()
+    shoot("12 accord de dictée, question")
+    ask.buttons["Envoyer à OpenAI"].tap()
+    expect(app.buttons["Envoyer"], "le texte dicté")
+    dictate()
+    expect(app.buttons["Dicter un message"], "la seconde dictée")
+    XCTAssertFalse(ask.exists, "la question ne revient pas")
+  }
+
+  private func dictate() {
+    expect(app.buttons["Dicter un message"], "le micro")
+    app.buttons["Dicter un message"].tap()
+    expect(app.buttons["Terminer la dictée"], "l’enregistrement")
+    settle(2)
+    app.buttons["Terminer la dictée"].tap()
+  }
 }

@@ -145,8 +145,9 @@ import Synchronization
 
   /// La demande au service choisi sur le serveur, sinon à l'iPhone seul.
   static func text(of file: URL, _ store: ServerStore) async throws -> String {
+    let isSent = try await service(store) != nil
     if store.server.isDemo { return try await store.api.transcript(of: Data()) }
-    guard try await service(store) != nil else { return try await OnDevice.transcribe(file) }
+    guard isSent else { return try await OnDevice.transcribe(file) }
     return try await store.api.transcript(of: Data(contentsOf: file))
   }
 
@@ -155,8 +156,13 @@ import Synchronization
     if try await service(store) == nil { try await OnDevice.check() }
   }
 
+  /// Le service à qui la voix peut partir. Le seul passage vers lui, dictée et mains libres : sans l'accord de
+  /// l'utilisateur, l'iPhone transcrit seul.
   private static func service(_ store: ServerStore) async throws -> Voice? {
-    do { return try await store.api.voice().voice } catch let failure as Failure where failure.code == "route_not_found" { return nil }
+    let voice: Voice?
+    do { voice = try await store.api.voice().voice } catch let failure as Failure where failure.code == "route_not_found" { voice = nil }
+    guard let voice, await VoicePermission.allows(voice, store.server) else { return nil }
+    return voice
   }
 
   private func close() {

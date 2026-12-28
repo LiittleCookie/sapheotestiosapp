@@ -34,6 +34,8 @@ struct VoiceView: View {
   @State private var name = ""
   @State private var language = "fr"
   @State private var isWorking = false
+  /// L'accord de cet iPhone pour le service enregistré.
+  @State private var isAllowed = false
 
   private static let languages = ["fr", "en", "es", "de", "it", "pt", "nl"]
   private var isKept: Bool { status?.voice?.service == service && status?.voice?.hasKey == true }
@@ -76,6 +78,12 @@ struct VoiceView: View {
           Button { save() } label: { if isWorking { ProgressView() } else { Text(service == nil ? "Enregistrer" : "Essayer et enregistrer") } }
             .disabled(isWorking || !isReady)
         }.listRowBackground(Ink.card)
+        if let voice = status?.voice, let place = voice.listener {
+          Section {
+            // Par un geste seulement : changer de service remet l'interrupteur à zéro, ce n'est pas un refus.
+            Toggle("Envoyer ma voix à \(place)", isOn: Binding { isAllowed } set: { VoicePermission.keep($0, for: voice, store.server); isAllowed = $0 }).tint(Ink.action)
+          } footer: { Note("Pour cet iPhone seulement. Sans cet accord, il transcrit seul et rien ne part.") }.listRowBackground(Ink.card)
+        }
       }
     }
     .page().navigationTitle("Dictée").toolbarTitleDisplayMode(.inline)
@@ -106,6 +114,7 @@ struct VoiceView: View {
   private func adopt(_ next: VoiceStatus) {
     status = next
     failure = nil
+    isAllowed = next.voice.map { VoiceConsent.answer(VoicePermission.kept(store.server), for: $0) == true } ?? false
     key = ""
     service = next.voice?.service
     guard let voice = next.voice else { return }
