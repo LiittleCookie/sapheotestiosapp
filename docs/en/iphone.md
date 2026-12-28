@@ -102,7 +102,8 @@ reason. The same list is used to change account during a conversation: [how Merj
 **Dictate.** Tap the microphone in the field, speak, then tap the check mark. The text joins your draft and is never sent on
 its own. By default the iPhone transcribes by itself, sending nothing to Apple. To recognise technical words better, choose
 a service in **Réglages** (settings), **Dictée** (dictation): [the same as on the Mac](app.md#dictate-a-message), with a
-shared setting.
+shared setting. Before the first recording leaves, the iPhone asks for your consent, once per service. If you refuse, it
+transcribes by itself. Change your mind on the same screen. A service installed on your server (`127.0.0.1`) asks nothing.
 
 **Line up.** While the agent works, the button at the end of the field keeps your request for later. Your server will send
 it, iPhone on or off. Tap "…" on a request to edit it, send it now or remove it:
@@ -293,7 +294,8 @@ your developer account.
 What to know:
 
 - The content is encrypted (AES-256-GCM) with a key only this iPhone and your server know. Apple sees a generic
-  text, « Un agent vous attend », the time and the size of the message.
+  text, « Un agent vous attend », the kind of event, the sound, technical identifiers, the time and the size of the message.
+  Neither the server's name, nor the sessions' names, nor the command to allow.
 - The `.p8` key stays on the server, in a file only your user can read, and never comes back out. It allows
   sending notifications to **all** the apps of your developer account: keep it on a server you trust, and revoke
   it at Apple if in doubt.

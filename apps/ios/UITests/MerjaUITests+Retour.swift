@@ -7,8 +7,8 @@ extension MerjaUITests {
     openInvoices()
     let asked = find("Vous : Vérifie les arrondis de la TVA")
     expect(asked, "la demande")
-    asked.press(forDuration: 1.2)
     let back = app.buttons["Revenir avant cette demande"]
+    tap({ asked.press(forDuration: 1.2) }, "l'appui long propose le retour") { back.exists }
     expect(back, "l'appui long propose le retour", within: 5)
     shoot("170 appui long")
     back.tap()

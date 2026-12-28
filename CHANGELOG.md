@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Ajouté / Added
+
+- iPhone : une dictée ne part vers un service qu'avec votre accord, demandé une fois par service et repris dans **Réglages**,
+  **Dictée**. Sans lui, l'iPhone transcrit seul. L'écran qui relie un serveur dit où vont vos messages, et les réglages mènent à
+  l'aide, à la politique de confidentialité et aux conditions d'utilisation.
+  / iPhone: a dictation only leaves for a service with your consent, asked once per service and changed in **Réglages** (settings),
+  **Dictée** (dictation). Without it, the iPhone transcribes by itself. The screen that links a server says where your messages go,
+  and the settings lead to help, the privacy policy and the terms of use.
+
+### Corrigé / Fixed
+
+- Agent : les images et fichiers joints s'effacent bien après sept jours, même si vous n'en joignez plus d'autres.
+  / Agent: attached images and files are now erased after seven days even if you attach no others.
+- iPhone : l'écran des sons montre bien vos choix quand vous y revenez. Il pouvait afficher les précédents, puis les remettre.
+  / iPhone: the sounds screen shows your choices when you come back to it. It could show the former ones, then put them back.
+
 ## 0.7.0, 27/12/2026
 
 ### Ajouté / Added

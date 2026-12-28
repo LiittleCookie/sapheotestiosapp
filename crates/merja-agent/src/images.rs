@@ -15,6 +15,7 @@ use crate::util::{create_private_dir, random_hex, write_atomic};
 pub const MAX_IMAGE: usize = 5 << 20;
 pub const MAX_PER_MESSAGE: usize = 10;
 const KEPT: Duration = Duration::from_secs(7 * 24 * 3600);
+pub const SWEEP: Duration = Duration::from_secs(6 * 3600);
 
 /// Le type se lit dans le contenu : l'extension décide de ce que l'outil fera du fichier.
 fn extension(data: &[u8]) -> Option<&'static str> {
@@ -85,6 +86,15 @@ pub fn sweep(paths: &Paths) {
     }
 }
 
+/// Sept jours au plus, même si plus personne ne joint rien : c'est ce que promet la politique de confidentialité.
+pub async fn watch(paths: Paths, every: Duration) {
+    loop {
+        let paths = paths.clone();
+        let _ = tokio::task::spawn_blocking(move || sweep(&paths)).await;
+        tokio::time::sleep(every).await;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,6 +136,34 @@ mod tests {
         }
         let many = vec!["a.png".to_owned(); MAX_PER_MESSAGE + 1];
         assert_eq!(find(&paths, "s1", &many).unwrap_err().code, "too_many_images");
+    }
+
+    /// Un vieux dépôt s'efface sans qu'une autre pièce jointe arrive, puis les suivants à leur tour.
+    #[tokio::test]
+    async fn old_images_go_without_a_new_one() {
+        let home = tempfile::tempdir().unwrap();
+        let paths = Paths::at(home.path());
+        let old = |session: &str| {
+            let image = save(&paths, session, PNG).unwrap();
+            let file = std::fs::File::options().write(true).open(&image.path).unwrap();
+            file.set_modified(SystemTime::now() - KEPT - Duration::from_secs(60)).unwrap();
+            PathBuf::from(image.path)
+        };
+        let first = old("s1");
+        let watch = tokio::spawn(watch(paths.clone(), Duration::from_millis(5)));
+        let gone = async |path: &PathBuf| {
+            for _ in 0..1000 {
+                if !path.exists() {
+                    return true;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            false
+        };
+        assert!(gone(&first).await);
+        let second = old("s2");
+        assert!(gone(&second).await);
+        watch.abort();
     }
 
     #[test]

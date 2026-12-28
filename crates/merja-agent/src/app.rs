@@ -23,6 +23,7 @@ use crate::chat::{Chats, codex, pasteable};
 use crate::config::Config;
 use crate::error::{ApiError, ApiResult};
 use crate::events::Events;
+use crate::images;
 use crate::jobs::Jobs;
 use crate::labels::Labels;
 use crate::live::Board;
@@ -236,6 +237,7 @@ impl App {
         tokio::spawn(upkeep::watch(Arc::downgrade(&app)));
         tokio::spawn(queue::watch(Arc::downgrade(&app)));
         tokio::spawn(points::watch(Arc::downgrade(&app)));
+        tokio::spawn(images::watch(app.paths.clone(), images::SWEEP));
         tokio::spawn(team::watch(Arc::downgrade(&app)));
         tokio::spawn(routines::watch(Arc::downgrade(&app)));
         tokio::spawn(phones::watch(Arc::downgrade(&app)));

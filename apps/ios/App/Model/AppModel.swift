@@ -107,6 +107,7 @@ enum Sheet: Identifiable, Hashable {
     if !server.isDemo, let api = Access.api(server) { try? await api.revoke(device: server.id) }
     await Island.end(server.id)
     Vault.remove(server.id)
+    VoicePermission.forget(server)
     await SiteMemory.forget(server.id)
     servers = Vault.servers
     if store?.server.id == server.id {
