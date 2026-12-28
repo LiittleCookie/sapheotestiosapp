@@ -19,6 +19,9 @@ option.
 | Wait without a loop (pull request checks, port, another session) | native | native | by command, to be proven | by command | unavailable |
 | Be told when a long command ends | native, without Merja | by command, to be proven | by command, to be proven | by command | unavailable |
 | Short output for tests and builds | native, without Merja | by command | by command, to be proven | by command | unavailable |
+| Write a recap for another session | by the tool | by the tool, to be proven | by the tool, to be proven | by the tool, to be proven | unavailable |
+| Start from a recap | yes | yes, to be proven | yes, to be proven | yes | unavailable |
+| Report a change of subject | native, to be proven | native, to be proven | by command, to be proven | by command | unavailable |
 
 ## Waiting without a loop
 

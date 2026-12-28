@@ -108,6 +108,10 @@ conversation, il est dans le menu **Plus**. [Ce que permet chaque outil](outils.
 **Voir ce qu'un agent attend.** Contrôles d'une pull request, serveur, autre session : l'attente est affichée au-dessus du champ, avec
 son heure limite et un bouton **Ne plus attendre**. Merja écrit à l'agent quand c'est prêt, iPhone éteint ou non.
 
+**Continuer dans une nouvelle session.** Dans le menu **Plus** d'une conversation, l'agent écrit une reprise que vous relisez, puis une
+session neuve continue le travail, avec la même IA ou une autre. Si une demande n'a pas de rapport avec une longue conversation, une carte
+propose de l'ouvrir à part. [Comme sur le Mac](app.md#continuer-dans-une-nouvelle-session).
+
 **Dicter.** Touchez le micro du champ, parlez, puis la coche. Le texte rejoint votre brouillon et ne part jamais seul. Par
 défaut, l'iPhone transcrit lui-même, sans rien envoyer à Apple. Pour mieux reconnaître les mots techniques, choisissez un
 service dans **Réglages**, **Dictée** : [les mêmes que sur le Mac](app.md#dicter-un-message), avec un réglage partagé. Avant

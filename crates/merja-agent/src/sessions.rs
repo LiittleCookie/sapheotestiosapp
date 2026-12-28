@@ -194,6 +194,8 @@ struct Entry {
     recap: bool,
     /// Un changement de sujet attend une décision.
     topic: bool,
+    /// Un changement de sujet pourrait être proposé au prochain message.
+    topical: bool,
     /// Processus de départ du terminal, le même tant que la session vit.
     root: Option<u32>,
     /// Agent vu au premier plan, et son compte s'il est déclaré.
@@ -221,6 +223,7 @@ impl Entry {
             waits: 0,
             recap: false,
             topic: false,
+            topical: false,
             root: None,
             present: None,
             traits: traits::Known::default(),
@@ -799,6 +802,17 @@ impl Sessions {
         if let Some(entry) = self.lock().entries.get_mut(id) {
             entry.topic = topic;
         }
+    }
+
+    pub fn set_topical(&self, id: &str, topical: bool) {
+        if let Some(entry) = self.lock().entries.get_mut(id) {
+            entry.topical = topical;
+        }
+    }
+
+    #[must_use]
+    pub fn wants_topic(&self, id: &str) -> bool {
+        self.lock().entries.get(id).is_some_and(|entry| entry.topical)
     }
 
     /// Dossiers de dépôt des sessions d'outils ouvertes.

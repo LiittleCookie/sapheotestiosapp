@@ -34,6 +34,9 @@ const MIN_CONTEXT: u64 = 60_000;
 const GROWTH: u64 = 2;
 /// Faute de mesure, la longueur de la conversation se compte en demandes.
 const MIN_REQUESTS: usize = 6;
+/// Après « Continuer ici », le sujet fait partie de la conversation : rien n'est proposé pendant
+/// autant de demandes, même sous un autre titre. **Constaté** : sinon la suite de ce même sujet l'est.
+const SETTLED: usize = 6;
 /// Après deux refus, la question n'est plus posée dans cette session.
 const MAX_REFUSALS: usize = 2;
 const TITLE_LIMIT: usize = 80;
@@ -53,6 +56,8 @@ struct Situation {
     /// Ce titre a déjà été refusé.
     refused: bool,
     refusals: usize,
+    /// Demandes écrites depuis le dernier « Continuer ici ».
+    since_stay: Option<usize>,
     /// Une carte attend déjà.
     open: bool,
     /// Le dernier message vient de Merja.
@@ -61,15 +66,41 @@ struct Situation {
     routine: bool,
 }
 
+impl Situation {
+    fn complete(&mut self, known: Option<&Stored>, items: &[ChatItem]) {
+        self.refusals = known.map_or(0, |one| one.refused.len());
+        let stayed = known.and_then(|one| one.stayed_at_ms);
+        self.since_stay = stayed.map(|at| said_since(items, at));
+        self.open = known.is_some_and(|one| one.card.is_some());
+    }
+}
+
 /// Faut-il montrer la carte ? Merja en décide, pas l'IA.
 fn worth(situation: &Situation) -> bool {
-    let Situation { context, requests, refused, refusals, open, from_merja, team, routine } =
-        *situation;
+    let Situation {
+        context,
+        requests,
+        refused,
+        refusals,
+        since_stay,
+        open,
+        from_merja,
+        team,
+        routine,
+    } = *situation;
     let heavy = match context {
         Some((last, first)) => last >= MIN_CONTEXT && last >= first.saturating_mul(GROWTH),
         None => requests >= MIN_REQUESTS,
     };
-    heavy && !refused && refusals < MAX_REFUSALS && !open && !from_merja && !team && !routine
+    let settled = since_stay.is_none_or(|count| count >= SETTLED);
+    heavy
+        && settled
+        && !refused
+        && refusals < MAX_REFUSALS
+        && !open
+        && !from_merja
+        && !team
+        && !routine
 }
 
 /// Un titre tel qu'il se compare : sans casse, accents ni ponctuation.
@@ -105,12 +136,18 @@ fn requests(items: &[ChatItem]) -> (usize, bool) {
     said.fold((0, false), |(count, _), ours| (count + usize::from(!ours), ours))
 }
 
-/// L'utilisateur a écrit autre chose depuis que la carte est là.
-fn moved_on(items: &[ChatItem], since_ms: i64) -> bool {
-    items.iter().any(|item| {
+/// Demandes de l'utilisateur depuis un moment donné.
+fn said_since(items: &[ChatItem], since_ms: i64) -> usize {
+    let said = items.iter().filter(|item| {
         matches!(&item.content, ChatContent::User { text, .. } if !text.starts_with(team::NOTICE))
             && item.at_ms.is_some_and(|at| at > since_ms)
-    })
+    });
+    said.count()
+}
+
+/// L'utilisateur a écrit autre chose depuis que la carte est là.
+fn moved_on(items: &[ChatItem], since_ms: i64) -> bool {
+    said_since(items, since_ms) > 0
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -120,6 +157,8 @@ struct Stored {
     /// Titres refusés, tels qu'ils se comparent.
     #[serde(default)]
     refused: Vec<String>,
+    #[serde(default)]
+    stayed_at_ms: Option<i64>,
 }
 
 #[derive(Debug)]
@@ -212,6 +251,39 @@ impl Topics {
         TopicState { topic: lock(&self.list).get(id).and_then(|one| one.card.clone()) }
     }
 
+    /// Ce que la conversation dit d'elle-même. Les cartes et les refus s'ajoutent sous le verrou.
+    async fn situation(app: &App, session: &Session) -> ApiResult<(Situation, Vec<ChatItem>)> {
+        let (items, _) = recap::history(app, &session.id).await?;
+        app.usage.refresh(&app.accounts()).await;
+        let conversation = session.conversation_id.as_deref();
+        let (requests, from_merja) = requests(&items);
+        let situation = Situation {
+            context: conversation.and_then(|one| app.usage.context(one)),
+            requests,
+            from_merja,
+            team: session.team || session.lead.is_some(),
+            routine: app.routines.opened(&session.id),
+            ..Situation::default()
+        };
+        Ok((situation, items))
+    }
+
+    /// Avant un message de l'utilisateur à un outil sans MCP : faut-il lui rappeler de signaler un
+    /// autre sujet ? Inutile tant que la carte serait refusée.
+    pub async fn prepare(&self, app: &App, id: &str) {
+        let tool = app.sessions.watched(id).and_then(|info| info.tool);
+        if !matches!(tool, Some(Tool::Assistant(_))) || !tool.is_some_and(Tool::has_journal) {
+            return;
+        }
+        let Ok(session) = app.sessions.get(id) else { return };
+        let Ok((mut situation, items)) = Self::situation(app, &session).await else { return };
+        situation.complete(lock(&self.list).get(id), &items);
+        // Celui qui part est de l'utilisateur, et compte.
+        (situation.requests, situation.from_merja) = (situation.requests + 1, false);
+        situation.since_stay = situation.since_stay.map(|count| count + 1);
+        app.sessions.set_topical(id, worth(&situation));
+    }
+
     /// Un outil signale un sujet. Rend ce qu'il doit faire.
     pub async fn propose(
         &self,
@@ -230,24 +302,11 @@ impl Topics {
         if !tool.is_some_and(Tool::has_journal) {
             return Ok(NO);
         }
-        let (items, _) = recap::history(app, id).await?;
-        app.usage.refresh(&app.accounts()).await;
-        let conversation = session.conversation_id.as_deref();
-        let (requests, from_merja) = requests(&items);
-        let team = session.team || session.lead.is_some();
+        let (mut situation, items) = Self::situation(app, &session).await?;
         {
             let mut list = lock(&self.list);
-            let known = list.get(id);
-            let situation = Situation {
-                context: conversation.and_then(|one| app.usage.context(one)),
-                requests,
-                refused: known.is_some_and(|one| one.refused.contains(&key(&title))),
-                refusals: known.map_or(0, |one| one.refused.len()),
-                open: known.is_some_and(|one| one.card.is_some()),
-                from_merja,
-                team,
-                routine: app.routines.opened(id),
-            };
+            situation.complete(list.get(id), &items);
+            situation.refused = list.get(id).is_some_and(|one| one.refused.contains(&key(&title)));
             if !worth(&situation) {
                 return Ok(NO);
             }
@@ -264,14 +323,17 @@ impl Topics {
         lock(&self.list).get(id).and_then(|one| one.card.clone()).ok_or_else(no_card)
     }
 
-    /// Retire la carte. `refused` : son titre ne sera plus proposé.
-    fn dismiss(&self, sessions: &Sessions, id: &str, refused: bool) {
+    /// Retire la carte. Fermée ou traitée ici, son titre ne sera plus proposé.
+    fn dismiss(&self, sessions: &Sessions, id: &str, chosen: Option<TopicAction>) {
         {
             let mut list = lock(&self.list);
             let Some(one) = list.get_mut(id) else { return };
             let Some(card) = one.card.take() else { return };
-            if refused {
+            if matches!(chosen, Some(TopicAction::Stay | TopicAction::Close)) {
                 one.refused.push(key(&card.title));
+            }
+            if chosen == Some(TopicAction::Stay) {
+                one.stayed_at_ms = Some(now_ms());
             }
             if let Err(error) = self.save(&list) {
                 tracing::error!(%error, "topics not saved");
@@ -297,7 +359,7 @@ impl Topics {
                 lock(&self.opening).remove(id);
                 // En cas d'échec la carte reste.
                 let opened = opened?;
-                self.dismiss(&app.sessions, id, false);
+                self.dismiss(&app.sessions, id, None);
                 Ok(TopicOutcome { session: Some(opened) })
             }
             TopicAction::Stay => {
@@ -307,11 +369,11 @@ impl Topics {
                     card.title
                 );
                 app.queue.notify(app, id, &text)?;
-                self.dismiss(&app.sessions, id, true);
+                self.dismiss(&app.sessions, id, Some(action));
                 Ok(TopicOutcome::default())
             }
             TopicAction::Close => {
-                self.dismiss(&app.sessions, id, true);
+                self.dismiss(&app.sessions, id, Some(action));
                 Ok(TopicOutcome::default())
             }
         }
@@ -350,7 +412,7 @@ pub async fn watch(app: Weak<App>) {
                 && let Ok(chat) = app.chats.read(&id, &crate::chat::Position::default()).await
                 && moved_on(&chat.items, since)
             {
-                app.topics.dismiss(&app.sessions, &id, false);
+                app.topics.dismiss(&app.sessions, &id, None);
             }
         }
     }

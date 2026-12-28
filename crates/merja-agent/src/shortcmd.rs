@@ -433,8 +433,18 @@ impl Digest {
     }
 }
 
+/// `via-merja "npm test"` : une commande entière entre guillemets, que son shell aurait découpée.
+/// **Constaté** avec Vibe. Le shell de l'agent a déjà accepté cette ligne : rien de plus n'est permis.
+fn quoted(command: &[OsString]) -> Option<[OsString; 3]> {
+    let [line] = command else { return None };
+    let whole = line.to_str().is_some_and(|line| line.trim().contains(char::is_whitespace));
+    (whole && !Path::new(line).exists()).then(|| ["sh".into(), "-c".into(), line.clone()])
+}
+
 /// Lance la commande, et rend son code de sortie. `quiet` : détachée, rien n'est affiché.
 fn run(command: &[OsString], id: Option<&str>, quiet: bool) -> ExitCode {
+    let line = quoted(command);
+    let command = line.as_ref().map_or(command, |line| line.as_slice());
     let id = id.filter(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_hexdigit()));
     let log = id.and_then(create_log);
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {

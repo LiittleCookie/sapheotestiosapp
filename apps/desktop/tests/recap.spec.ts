@@ -29,7 +29,14 @@ test("reprise : écrite par l'agent, relue, puis une session neuve la continue",
   stage,
 }) => {
   await setup(page, stage, "done");
-  const nav = await talk(page, "affiche les horaires sur la page d’accueil");
+  // Les sous-agents de la démonstration finissent d'abord : sinon la demande attend son tour.
+  const nav = await talk(page, "relectures");
+  await expect(page.getByRole("log", { name: "Conversation" })).toContainText(
+    "sans rien modifier",
+    {
+      timeout: 15_000,
+    },
+  );
   const current = nav.getByRole("listitem").filter({ has: page.locator("[aria-current=page]") });
   await current
     .getByRole("button", { name: /^Actions de la session/ })
@@ -53,7 +60,10 @@ test("reprise : écrite par l'agent, relue, puis une session neuve la continue",
   expect(await sent).toHaveProperty("continues");
 
   const thread = page.getByRole("log", { name: "Conversation" }).filter({ visible: true });
-  await expect(thread).toContainText("Finir la page des horaires");
+  // Dans la session neuve, ils travaillent encore : le texte attend en tête de la suite.
+  await expect(page.getByRole("region", { name: "À la suite" })).toContainText(
+    "Finir la page des horaires",
+  );
   await thread.getByRole("button", { name: /^Suite de « / }).click();
   await expect(thread.getByRole("button", { name: /^Continuée dans « / })).toBeVisible();
   await expect(page.getByRole("region", { name: "Reprise" })).toHaveCount(0);
@@ -72,7 +82,9 @@ test("changement de sujet : une session à part, ou continuer ici", async ({ pag
 
   await card.getByRole("button", { name: "Ouvrir une nouvelle session" }).click();
   const thread = page.getByRole("log", { name: "Conversation" }).filter({ visible: true });
-  await expect(thread).toContainText("Refais la page contact avec un plan d'accès");
+  await expect(page.getByRole("region", { name: "À la suite" })).toContainText(
+    "Refais la page contact avec un plan d'accès",
+  );
   await expect(thread.getByRole("button", { name: /^Suite de « / })).toBeVisible();
   await expect(card).toHaveCount(0);
 

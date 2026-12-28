@@ -237,7 +237,8 @@ answer, or has returned nothing 3 minutes after the request was sent, Merja's ow
 Capability `sessions.topic`. Claude and Codex have the `new_topic` tool, the others the command `merja topic <<'FIN'`: a
 title line, then the request, which the shell does not interpret. Merja alone decides whether to show the card: a
 context of at least 60,000 tokens and twice that of the first answer (unknown context: at least 6 requests), no title already refused nor two
-refusals, no team nor scheduled task.
+refusals, no team nor scheduled task, and at least 6 requests since the last `stay`. Gemini and Vibe get a reminder, removed from the
+thread, with each request for which the card would be shown.
 
 ```bash
 merja http://merja/v1/sessions/$ID/topic

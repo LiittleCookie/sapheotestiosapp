@@ -23,10 +23,11 @@ fn the_card_is_shown_only_when_a_new_session_pays_off() {
         ("message de Merja", Situation { from_merja: true, ..heavy() }),
         ("équipe", Situation { team: true, ..heavy() }),
         ("tâche programmée", Situation { routine: true, ..heavy() }),
+        ("sujet gardé ici peu avant", Situation { since_stay: Some(5), ..heavy() }),
     ] {
         assert!(!worth(&situation), "{why}");
     }
-    assert!(worth(&Situation { refusals: 1, ..heavy() }));
+    assert!(worth(&Situation { refusals: 1, since_stay: Some(6), ..heavy() }));
 }
 
 #[test]
@@ -46,6 +47,12 @@ fn only_the_user_closes_a_card_by_writing() {
     assert!(!moved_on(&items, 5));
     assert!(moved_on(&[user(9, "en fait, autre chose")], 5));
     assert_eq!(requests(&items), (1, true));
+    // « Continuer ici » se compte depuis ce choix, sans les avis de Merja.
+    let known = Stored { stayed_at_ms: Some(5), ..Stored::default() };
+    let mut situation = heavy();
+    situation
+        .complete(Some(&known), &[user(1, "avant"), user(6, "Merja : fais-le"), user(9, "suite")]);
+    assert_eq!(situation.since_stay, Some(1));
 }
 
 /// Lu à chaque tour : 120 tokens au plus, à 4 caractères l'un.

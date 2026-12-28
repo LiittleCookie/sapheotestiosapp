@@ -651,6 +651,7 @@ async fn deliver(app: &App, id: &str, item: QueuedMessage, limited: bool) {
     let now = now_ms();
     let sending = async {
         let text = files::attach(&app.paths, id, &item.text, &item.files)?;
+        app.topics.prepare(app, id).await;
         app.chats.send(id, &text, &item.images).await
     };
     let sent = tokio::time::timeout(SEND_LIMIT, sending).await;

@@ -19,6 +19,9 @@ n'en montre pas l'option.
 | Attendre sans boucle (contrôles d'une PR, port, autre session) | natif | natif | par commande, à prouver | par commande | indisponible |
 | Être prévenu de la fin d'une commande longue | natif, sans Merja | par commande, à prouver | par commande, à prouver | par commande | indisponible |
 | Sortie courte des tests et des builds | natif, sans Merja | par commande | par commande, à prouver | par commande | indisponible |
+| Écrire une reprise pour une autre session | par l'outil | par l'outil, à prouver | par l'outil, à prouver | par l'outil, à prouver | indisponible |
+| Partir d'une reprise | oui | oui, à prouver | oui, à prouver | oui | indisponible |
+| Signaler un changement de sujet | natif, à prouver | natif, à prouver | par commande, à prouver | par commande | indisponible |
 
 ## Attendre sans boucle
 

@@ -55,6 +55,7 @@ pub async fn send(
         let session = app.sessions.get(&id)?.id;
         text = files::attach(&app.paths, &session, &text, &message.files)?;
     }
+    app.topics.prepare(&app, &id).await;
     app.chats.send(&id, &text, &message.images).await?;
     Ok(StatusCode::ACCEPTED)
 }

@@ -160,7 +160,10 @@ export function Comeback({
   const resumable = line.queue?.items.length === 0;
   if (!resumable && !onContinue) return null;
   return (
-    <section className={`${css.queue} ${css.recap}`} aria-label={text.title}>
+    <section
+      className={`${css.queue} ${css.recap}`}
+      aria-label={resumable ? text.title : text.reached}
+    >
       <header>
         <p data-tone="warn">{text.reached}</p>
         {onContinue && <Button onClick={onContinue}>{t.chat.recap.offer.title}</Button>}

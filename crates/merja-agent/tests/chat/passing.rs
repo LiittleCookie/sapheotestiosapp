@@ -158,7 +158,8 @@ async fn the_tool_writes_the_recap_and_a_new_session_takes_it() {
     assert_eq!(announced["recap"], true);
     let ready = get(&stage, &id, "/recap").await;
     assert_eq!((&ready["state"], &ready["source"]), (&json!("ready"), &json!("agent")), "{ready}");
-    assert!(ready["text"].as_str().unwrap().starts_with("## But\n"), "{ready}");
+    let text = ready["text"].as_str().unwrap();
+    assert!(text.starts_with("Reprends ce travail") && text.contains("\n\n## But\n"), "{ready}");
 
     // Elle survit à un redémarrage.
     stage.kill();

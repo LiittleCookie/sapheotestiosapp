@@ -27,6 +27,11 @@ use crate::sessions::Sessions;
 use crate::team;
 use crate::util::{create_private_dir, now_ms, read_json, write_json};
 
+/// Première ligne d'une reprise, à relire avec le reste : sans elle, l'outil qui la reçoit commente
+/// le texte au lieu de se mettre au travail.
+const BY_AGENT: &str =
+    "Reprends ce travail, commencé dans une autre conversation, à partir de « Reste à faire ».";
+const BY_MERJA: &str = "Reprends ce travail, commencé dans une autre conversation. Vérifie d'abord où il en est dans le dossier.";
 /// Début de la demande, qui la fait retrouver dans le fil.
 pub(crate) const MARK: &str = "Merja : écris la reprise de cette conversation";
 const REQUEST: &str = "Merja : écris la reprise de cette conversation, pour quelqu'un qui ne l'a pas lue. \
@@ -212,7 +217,7 @@ impl Parts {
         part("Fichiers modifiés", list(&self.files));
         part("Dossier", self.folder);
         part("Branche", self.branch.unwrap_or_default());
-        plain(&parts.join("\n\n"), MAX_TEXT)
+        plain(&format!("{BY_MERJA}\n\n{}", parts.join("\n\n")), MAX_TEXT)
     }
 }
 
@@ -447,8 +452,8 @@ impl Recaps {
             }
             return;
         };
-        // Une attente ou un message en file ne disent rien du tour en cours.
-        let turn = Session { waits: 0, queued: 0, ..session.clone() };
+        // Une attente, un message en file ou un sous-agent resté en fond ne disent rien de ce tour.
+        let turn = Session { waits: 0, queued: 0, agents: Vec::new(), ..session.clone() };
         let rested = match team::rest(&turn, turn.tool_left) {
             Some(rest) => now - *resting.entry(id.to_owned()).or_insert(now) >= rest,
             None => {
@@ -467,7 +472,7 @@ impl Recaps {
                         return;
                     };
                     one.recap.state = RecapState::Ready;
-                    one.recap.text = Some(text);
+                    one.recap.text = Some(format!("{BY_AGENT}\n\n{text}"));
                     one.recap.created_at_ms = Some(now);
                     self.save(&list);
                 }

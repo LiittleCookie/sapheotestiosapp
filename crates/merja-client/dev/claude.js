@@ -375,8 +375,11 @@ function converse() {
     const merja = await connect();
     if (!merja) return stream("Je traite la demande ici.");
     const size = (tokens) => ({ input_tokens: 40, cache_read_input_tokens: tokens, cache_creation_input_tokens: 160, output_tokens: 90 });
-    if (!fs.readFileSync(journal, "utf8").includes('"input_tokens"')) block({ type: "text", text: "Je relis la conversation." }, undefined, size(21_000));
-    block({ type: "text", text: "C'est un autre sujet." }, undefined, size(96_000));
+    // Merja compare à la première réponse : la démonstration en a parfois déjà une, bien plus lourde.
+    const known = /"input_tokens":(\d+),"cache_read_input_tokens":(\d+),"cache_creation_input_tokens":(\d+)/.exec(fs.readFileSync(journal, "utf8"));
+    const first = known ? known.slice(1).reduce((sum, count) => sum + Number(count), 0) : 21_000;
+    if (!known) block({ type: "text", text: "Je relis la conversation." }, undefined, size(first));
+    block({ type: "text", text: "C'est un autre sujet." }, undefined, size(Math.max(96_000, 3 * first)));
     const input = { title: "Refonte de la page contact", request: "Refais la page contact avec un plan d'accès et un formulaire court." };
     const id = use("mcp__merja__new_topic", input);
     const { content } = await merja.call("new_topic", input);

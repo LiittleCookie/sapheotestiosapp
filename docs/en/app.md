@@ -206,6 +206,25 @@ When an agent waits for a pull request's checks, a server or another session, Me
 The wait is shown above the field, with its time limit; **Ne plus attendre** (stop waiting) ends it. In the list, the session shows
 "Reprendra seul" (will carry on by itself). [What each tool allows](tools.md#waiting-without-a-loop).
 
+### Carrying on in a new session
+
+A long conversation is read again in full for every reply. **Continuer dans une nouvelle session** (carry on in a new session), in a
+session's menu or when the account hits its limit, asks the agent for a short recap: goal, decisions, done, left to do, files,
+pitfalls, checks. You read and correct it, choose the AI and the account, then a new session starts with it, in the same folder.
+
+- It is text: a conversation started with Claude can carry on with Codex, or the other way round.
+- If the agent cannot answer, for instance because a limit is reached, Merja prepares the recap from the conversation and says so.
+- The former conversation stays as it is. Each one shows a link to the other.
+
+### Change of subject
+
+When a request has nothing to do with an already long conversation, the agent reports it and a card offers **Ouvrir une nouvelle session**
+(open a new session), **Copier** (copy) or **Continuer ici** (carry on here). The request is already written, there is nothing to copy out.
+
+The card only appears when a new session would cost less: never in a short conversation, in a team or in a scheduled task. After
+**Continuer ici**, nothing is offered during the next requests; after two refusals, nothing more in that session.
+[What each tool allows](tools.md#carrying-on-elsewhere).
+
 ### Reuse a request
 
 The bookmark next to the field opens **Demandes enregistrées** (saved requests). Type to filter, then Enter: the request is
@@ -570,7 +589,8 @@ Usage screen shows the share read from the cache and what costs the most:
 - **Instructions over 200 lines**: the app prepares a request to Claude, which you read before sending.
 
 In a long Claude Code conversation, a pill above the message offers to start fresh or to summarise. The
-thresholds (100,000 tokens per reply on average, 150,000 in one conversation) are Merja's own.
+thresholds (100,000 tokens per reply on average, 150,000 in one conversation) are Merja's own. The same pill offers to
+[carry on in a new session](#carrying-on-in-a-new-session).
 
 ## Skills
 

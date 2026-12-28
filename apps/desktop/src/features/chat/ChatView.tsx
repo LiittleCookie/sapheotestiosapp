@@ -234,7 +234,7 @@ export function ChatView({
   const recapLine = (
     <RecapLine
       recapping={recapping}
-      queued={busy && (session.queued ?? 0) > 0}
+      queued={(session.queued ?? 0) > 0}
       onReview={() => setReviewing(true)}
     />
   );

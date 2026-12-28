@@ -67,7 +67,8 @@ fn merja_writes_what_was_asked_and_leaves_its_own_words_out() {
     let text = parts.text();
     assert_eq!(
         text,
-        "## Première demande\nAjoute les créneaux\n\n## Dernières demandes\n- trois\n- quatre\n- cinq[31m\n\n\
+        "Reprends ce travail, commencé dans une autre conversation. Vérifie d'abord où il en est \
+         dans le dossier.\n\n## Première demande\nAjoute les créneaux\n\n## Dernières demandes\n- trois\n- quatre\n- cinq[31m\n\n\
          ## Dernière réponse\nCréneaux ajoutés\n\n## Fichiers modifiés\n- src/a.ts\n\n## Dossier\n/x/atelier"
     );
     let long = Parts { folder: "é".repeat(30_000), ..Parts::default() }.text();

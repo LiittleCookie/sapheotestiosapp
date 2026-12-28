@@ -131,10 +131,15 @@ fn the_tools_stay_small_and_run_nothing() {
         tools[0]["inputSchema"]["properties"].as_object().unwrap().keys().collect();
     assert_eq!(taken, ["event", "target", "minutes"]);
     assert!(!guide(None).contains("via-merja"), "Claude sait déjà attendre une commande");
-    // La note de Gemini et Vibe : 300 caractères au plus.
+    // Les notes de Gemini et Vibe : courtes, et jamais montrées, même à deux.
+    let topic = crate::chat::TOPIC_NOTE;
+    assert!(topic.chars().count() <= 320, "{}", topic.chars().count());
     for note in [crate::chat::NOTE, crate::chat::FREE_NOTE] {
-        assert!(note.chars().count() <= 300, "{}", note.chars().count());
-        assert_eq!(crate::chat::unnoted(&format!("Ajoute un essai\n{note}")), "Ajoute un essai");
+        assert!(note.chars().count() <= 240, "{}", note.chars().count());
+        for joined in [note.to_owned(), topic.to_owned(), format!("{note}\n{topic}")] {
+            let sent = format!("Ajoute un essai\n{joined}");
+            assert_eq!(crate::chat::unnoted(&sent), "Ajoute un essai");
+        }
     }
 }
 

@@ -66,22 +66,23 @@ const FOLDERS_EVERY: Duration = Duration::from_millis(500);
 /// Entre le collage et Entrée : l'outil doit avoir pris le texte.
 const PASTE_PAUSE: Duration = Duration::from_millis(150);
 /// Jointe une fois au premier message de Gemini et Vibe ; retirée du fil montré par les apps.
-pub(crate) const NOTE: &str = "[Merja : pour attendre, pas de boucle : `merja wait port 3000` (ou `checks 12`, `session nom`), puis finis ton tour. Demande sans rapport avec la conversation : avant de la traiter, `merja topic <<'FIN'` (titre, puis demande) et suis la réponse.]";
+pub(crate) const NOTE: &str = "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera.]";
 /// La même, pour une session qui lance ses commandes sans demander. Ailleurs, `via-merja` ferait
 /// redemander des autorisations déjà données : il n'est pas proposé.
-pub(crate) const FREE_NOTE: &str = "[Merja : pour attendre, pas de boucle : `merja wait port 3000` (ou `checks 12`, `session nom`), puis finis ton tour. Demande sans rapport avec la conversation : avant de la traiter, `merja topic <<'FIN'` (titre, puis demande) et suis la réponse. Tests, build : `via-merja commande`.]";
-/// Notes des versions précédentes, encore présentes dans les journaux.
-const PAST_NOTES: [&str; 2] = [
-    "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera.]",
-    "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera. Tests, build : lance-les par `via-merja commande`, sortie abrégée.]",
-];
+pub(crate) const FREE_NOTE: &str = "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera. Tests, build : lance-les par `via-merja commande`, sortie abrégée.]";
+/// Jointe aux messages de Gemini et Vibe quand la conversation est assez lourde pour qu'un autre sujet
+/// mérite sa propre session. **Constaté** : dite une fois au début, elle est oubliée.
+pub(crate) const TOPIC_NOTE: &str = "[Merja : compare d'abord cette demande au sujet de la conversation, qui est déjà longue. Un travail sans rapport : ne le commence pas, ta première action est `merja topic <<'FIN'` (une ligne de titre, la demande entière, puis FIN), et fais ce qu'il répond. Même sujet ou simple question : réponds sans en parler.]";
 
-/// Le message sans la note que Merja y a jointe.
+/// Le message sans les notes que Merja y a jointes.
 pub(crate) fn unnoted(text: &str) -> &str {
-    let text = text.trim_end();
-    let notes = [NOTE, FREE_NOTE].into_iter().chain(PAST_NOTES);
-    let note = notes.into_iter().find_map(|note| text.strip_suffix(note));
-    note.map_or(text, str::trim_end)
+    let mut text = text.trim_end();
+    while let Some(rest) =
+        [NOTE, FREE_NOTE, TOPIC_NOTE].into_iter().find_map(|note| text.strip_suffix(note))
+    {
+        text = rest.trim_end();
+    }
+    text
 }
 
 const MESSAGE_LIMIT: usize = 100_000;
@@ -996,8 +997,9 @@ impl Chats {
         self.paste(id, &info, &text, &images).await
     }
 
-    /// Comme `paste`, avec au premier message la note que Gemini et Vibe reçoivent à la place des
-    /// consignes d'un serveur MCP. Une commande « / » ou une image seule ne la portent pas.
+    /// Comme `paste`, avec les notes que Gemini et Vibe reçoivent à la place des consignes d'un serveur
+    /// MCP : l'une au premier message, l'autre quand un changement de sujet pourrait être proposé. Une
+    /// commande « / », une image seule ou un avis de Merja n'en portent pas.
     async fn paste_noting(
         &self,
         id: &str,
@@ -1005,12 +1007,21 @@ impl Chats {
         text: &str,
         images: &[String],
     ) -> ApiResult<()> {
-        let wanted = !text.is_empty() && !text.starts_with('/') && self.0.sessions.wants_note(id);
+        let said = !text.is_empty() && !text.starts_with('/');
+        let first = said && self.0.sessions.wants_note(id);
         let mode = self.0.sessions.get(id)?.permission_mode;
-        let note = if mode == Some(PermissionMode::Bypass) { FREE_NOTE } else { NOTE };
-        let noted = wanted.then(|| format!("{text}\n{note}")).filter(|t| t.len() <= MESSAGE_LIMIT);
-        self.paste(id, info, noted.as_deref().unwrap_or(text), images).await?;
-        if noted.is_some() {
+        let mut noted = text.to_owned();
+        if first {
+            noted.push('\n');
+            noted.push_str(if mode == Some(PermissionMode::Bypass) { FREE_NOTE } else { NOTE });
+        }
+        if said && !text.starts_with(crate::team::NOTICE) && self.0.sessions.wants_topic(id) {
+            noted.push('\n');
+            noted.push_str(TOPIC_NOTE);
+        }
+        let fits = noted.len() <= MESSAGE_LIMIT;
+        self.paste(id, info, if fits { &noted } else { text }, images).await?;
+        if first && fits {
             self.0.sessions.noted(id);
         }
         Ok(())
