@@ -236,9 +236,9 @@ répondre, ou n'a rien rendu 3 minutes après l'envoi, la reprise de Merja la re
 
 Capacité `sessions.topic`. Claude et Codex ont l'outil `new_topic`, les autres la commande `merja topic <<'FIN'` : une
 ligne de titre, puis la demande, que le shell n'interprète pas. Merja décide seul d'afficher la carte : contexte d'au
-moins 60 000 tokens et deux fois celui de la première réponse (contexte inconnu : au moins 6 demandes), ni titre déjà refusé ni deux refus,
-ni équipe ni tâche programmée, et au moins 6 demandes depuis le dernier `stay`. Gemini et Vibe reçoivent un rappel, retiré du fil, avec
-chaque demande pour laquelle la carte serait montrée.
+moins 100 000 tokens et deux fois celui de la première réponse (contexte inconnu : au moins 6 demandes), ni titre déjà refusé ni deux refus,
+ni équipe ni tâche programmée, et au moins 6 demandes depuis le dernier `stay`. Un rappel accompagne chaque demande pour laquelle la
+carte serait montrée : par son hook pour Claude Code, à la fin du message et retiré du fil pour les autres.
 
 ```bash
 merja http://merja/v1/sessions/$ID/topic

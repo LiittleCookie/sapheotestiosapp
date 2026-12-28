@@ -536,8 +536,7 @@ pub fn tools() -> Vec<Value> {
 pub fn guide(command: Option<&Path>) -> String {
     let mut guide =
         "Pour attendre, jamais de boucle ni de sleep : appelle notify_when, puis finis \
-                     ton tour. Merja t'écrit quand c'est prêt. Demande sans aucun rapport avec la conversation : \
-                     appelle new_topic AVANT de la traiter, puis fais ce qu'il répond."
+                     ton tour. Merja t'écrit quand c'est prêt."
             .to_owned();
     if let Some(command) = command {
         let command = command.display();

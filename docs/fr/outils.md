@@ -19,9 +19,9 @@ n'en montre pas l'option.
 | Attendre sans boucle (contrôles d'une PR, port, autre session) | natif | natif | par commande, à prouver | par commande | indisponible |
 | Être prévenu de la fin d'une commande longue | natif, sans Merja | par commande, à prouver | par commande, à prouver | par commande | indisponible |
 | Sortie courte des tests et des builds | natif, sans Merja | par commande | par commande, à prouver | par commande | indisponible |
-| Écrire une reprise pour une autre session | par l'outil | par l'outil, à prouver | par l'outil, à prouver | par l'outil, à prouver | indisponible |
-| Partir d'une reprise | oui | oui, à prouver | oui, à prouver | oui | indisponible |
-| Signaler un changement de sujet | natif, à prouver | natif, à prouver | par commande, à prouver | par commande | indisponible |
+| Écrire une reprise pour une autre session | oui | oui | oui, à prouver | oui | indisponible |
+| Partir d'une reprise | oui | oui | oui, à prouver | oui | indisponible |
+| Signaler un changement de sujet | natif | natif | par commande, à prouver | par commande | indisponible |
 
 ## Attendre sans boucle
 
@@ -47,6 +47,17 @@ abrège déjà ses sorties : Merja ne lui en parle pas.
 
 Essayé avec les vrais Claude Code, Codex et Mistral Vibe : chacun attend un port sans boucle et reprend seul. Sur des tests bavards,
 trois essais par cas, la conversation de Vibe tombe de 21 000 à 7 000 jetons en moyenne. À prouver : Gemini CLI.
+
+## Continuer ailleurs
+
+**Reprise.** L'agent écrit une reprise, vous la relisez, et une session neuve continue, avec le même outil ou un autre. Essayé avec de vrais
+outils sur un petit module à finir, jugé par des tests cachés : commencé par Claude Code, il a été terminé par Codex, par Mistral Vibe et par
+une autre session Claude Code, sans rien réexpliquer. Claude Code, Codex et Vibe écrivent leur reprise en moins de 30 secondes.
+
+**Changement de sujet.** L'outil signale une demande sans rapport, par l'outil MCP `new_topic` ou la commande `merja topic`. Merja n'affiche
+la carte que dans une conversation d'au moins 100 000 jetons. Mesuré avec Codex, sur la même demande : 121 000 jetons lus dans une session
+neuve, contre 417 000 dans l'ancienne. La plupart sont relus du cache, bien moins cher : l'écart de coût est plus faible, et nul dans une
+conversation deux fois plus courte. À prouver : Gemini CLI.
 
 ## La réflexion de l'IA
 

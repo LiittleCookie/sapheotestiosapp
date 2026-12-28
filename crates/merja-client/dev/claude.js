@@ -379,7 +379,7 @@ function converse() {
     const known = /"input_tokens":(\d+),"cache_read_input_tokens":(\d+),"cache_creation_input_tokens":(\d+)/.exec(fs.readFileSync(journal, "utf8"));
     const first = known ? known.slice(1).reduce((sum, count) => sum + Number(count), 0) : 21_000;
     if (!known) block({ type: "text", text: "Je relis la conversation." }, undefined, size(first));
-    block({ type: "text", text: "C'est un autre sujet." }, undefined, size(Math.max(96_000, 3 * first)));
+    block({ type: "text", text: "C'est un autre sujet." }, undefined, size(Math.max(120_000, 3 * first)));
     const input = { title: "Refonte de la page contact", request: "Refais la page contact avec un plan d'accès et un formulaire court." };
     const id = use("mcp__merja__new_topic", input);
     const { content } = await merja.call("new_topic", input);

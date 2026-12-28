@@ -387,8 +387,25 @@ async fn the_merja_command_reports_a_subject_from_the_socket_or_the_drop() {
         stage.chat(&id, "point", |chat| says(chat, &format!("Reçu : point {n}"))).await;
         stage.idle(&id).await;
     };
+    // Claude Code demande à chaque message, par son hook, s'il y a quelque chose à lui rappeler.
+    let hook = |prompt: &str| {
+        let mut command = stage.command(super::BINARY);
+        command.arg("hook").env("MERJA_SESSION", &id);
+        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let mut child = command.spawn().unwrap();
+        let input = json!({ "hook_event_name": "UserPromptSubmit", "prompt": prompt });
+        write!(child.stdin.take().unwrap(), "{input}").unwrap();
+        String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
+    };
     more(1).await;
+    assert_eq!(hook("cinquième demande"), "");
     more(2).await;
+    let reminder: Value = serde_json::from_str(&hook("sixième demande")).unwrap();
+    let reminder = reminder["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
+    assert!(reminder.contains("`new_topic`"), "{reminder}");
+    for silent in ["/clear", "Merja : le port répond."] {
+        assert_eq!(hook(silent), "", "{silent}");
+    }
     assert_eq!(topic(None), NO);
     more(3).await;
     let said = topic(Some(&super::waits::drop_folder(&stage, &id)));

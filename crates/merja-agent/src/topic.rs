@@ -28,8 +28,9 @@ use crate::util::{create_private_dir, now_ms, read_json, write_json};
 use crate::waits;
 
 const TICK: Duration = Duration::from_millis(500);
-/// Sous ce contexte, une session neuve n'économise rien : elle doit tout redécouvrir.
-const MIN_CONTEXT: u64 = 60_000;
+/// Sous ce contexte, une session neuve n'économise rien : elle doit tout redécouvrir. **Mesuré** avec
+/// Codex, même demande : à égalité vers 60 000 tokens, nettement moins chère à 100 000.
+const MIN_CONTEXT: u64 = 100_000;
 /// Et il doit avoir doublé depuis la première réponse, dont le poids se paie de toute façon.
 const GROWTH: u64 = 2;
 /// Faute de mesure, la longueur de la conversation se compte en demandes.
@@ -268,11 +269,11 @@ impl Topics {
         Ok((situation, items))
     }
 
-    /// Avant un message de l'utilisateur à un outil sans MCP : faut-il lui rappeler de signaler un
-    /// autre sujet ? Inutile tant que la carte serait refusée.
+    /// Avant un message de l'utilisateur : faut-il rappeler à l'outil de signaler un autre sujet ?
+    /// Inutile tant que la carte serait refusée, ou s'il n'a pas de quoi le faire.
     pub async fn prepare(&self, app: &App, id: &str) {
-        let tool = app.sessions.watched(id).and_then(|info| info.tool);
-        if !matches!(tool, Some(Tool::Assistant(_))) || !tool.is_some_and(Tool::has_journal) {
+        let info = app.sessions.watched(id).filter(|info| !info.visitor);
+        if !info.and_then(|info| info.tool).is_some_and(Tool::has_journal) {
             return;
         }
         let Ok(session) = app.sessions.get(id) else { return };

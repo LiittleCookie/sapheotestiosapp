@@ -19,9 +19,9 @@ option.
 | Wait without a loop (pull request checks, port, another session) | native | native | by command, to be proven | by command | unavailable |
 | Be told when a long command ends | native, without Merja | by command, to be proven | by command, to be proven | by command | unavailable |
 | Short output for tests and builds | native, without Merja | by command | by command, to be proven | by command | unavailable |
-| Write a recap for another session | by the tool | by the tool, to be proven | by the tool, to be proven | by the tool, to be proven | unavailable |
-| Start from a recap | yes | yes, to be proven | yes, to be proven | yes | unavailable |
-| Report a change of subject | native, to be proven | native, to be proven | by command, to be proven | by command | unavailable |
+| Write a recap for another session | yes | yes | yes, to be proven | yes | unavailable |
+| Start from a recap | yes | yes | yes, to be proven | yes | unavailable |
+| Report a change of subject | native | native | by command, to be proven | by command | unavailable |
 
 ## Waiting without a loop
 
@@ -46,6 +46,17 @@ its output: Merja does not mention it there.
 
 Tried with the real Claude Code, Codex and Mistral Vibe: each waits for a port without a loop and carries on by itself. On noisy tests,
 three runs per case, Vibe's conversation drops from 21,000 to 7,000 tokens on average. To be proven: Gemini CLI.
+
+## Carrying on elsewhere
+
+**Recap.** The agent writes a recap, you read it over, and a new session carries on, with the same tool or another. Tried with the real
+tools on a small module to finish, judged by hidden tests: started by Claude Code, it was completed by Codex, by Mistral Vibe and by another
+Claude Code session, with nothing explained again. Claude Code, Codex and Vibe write their recap in under 30 seconds.
+
+**Change of subject.** The tool reports an unrelated request, through the MCP tool `new_topic` or the command `merja topic`. Merja only shows
+the card in a conversation of at least 100,000 tokens. Measured with Codex, on the same request: 121,000 tokens read in a new session, against
+417,000 in the former one. Most are read from the cache, much cheaper: the difference in cost is smaller, and nil in a conversation half as
+long. To be proven: Gemini CLI.
 
 ## The AI's reasoning
 

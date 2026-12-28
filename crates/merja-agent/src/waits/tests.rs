@@ -134,6 +134,9 @@ fn the_tools_stay_small_and_run_nothing() {
     // Les notes de Gemini et Vibe : courtes, et jamais montrées, même à deux.
     let topic = crate::chat::TOPIC_NOTE;
     assert!(topic.chars().count() <= 320, "{}", topic.chars().count());
+    let tool = crate::chat::TOPIC_TOOL;
+    assert!(tool.chars().count() <= 320, "{}", tool.chars().count());
+    assert_eq!(crate::chat::unnoted(&format!("Ajoute un essai\n{tool}")), "Ajoute un essai");
     for note in [crate::chat::NOTE, crate::chat::FREE_NOTE] {
         assert!(note.chars().count() <= 240, "{}", note.chars().count());
         for joined in [note.to_owned(), topic.to_owned(), format!("{note}\n{topic}")] {

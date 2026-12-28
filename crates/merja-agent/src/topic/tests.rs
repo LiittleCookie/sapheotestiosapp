@@ -10,9 +10,9 @@ fn heavy() -> Situation {
 fn the_card_is_shown_only_when_a_new_session_pays_off() {
     assert!(worth(&heavy()));
     let with = |context| Situation { context, ..heavy() };
-    assert!(!worth(&with(Some((59_999, 1_000)))), "contexte trop court");
-    assert!(worth(&with(Some((60_000, 30_000)))));
-    assert!(!worth(&with(Some((90_000, 45_001)))), "à peine plus qu'au début");
+    assert!(!worth(&with(Some((99_999, 1_000)))), "contexte trop court");
+    assert!(worth(&with(Some((100_000, 50_000)))));
+    assert!(!worth(&with(Some((120_000, 60_001)))), "à peine plus qu'au début");
     // Mesure inconnue : les demandes comptent.
     assert!(!worth(&Situation { requests: 5, ..with(None) }));
     assert!(worth(&Situation { requests: 6, ..with(None) }));

@@ -48,7 +48,7 @@ L'essentiel est codé et testé sous Linux. Ce qui manque presque partout est l'
 | 36. Limites et choix du compte | codé, relevé essayé sur de vrais comptes, équipe comprise | sur un vrai choix, le compte conseillé est celui dont le reste allait être perdu |
 | 37. Effort conseillé | codé sur le Mac et l'iPhone ; lecture et changement essayés avec les vrais outils | un débutant ouvre une session avec un effort adapté sans connaître le mot « effort » |
 | 38. Attendre sans boucle, sorties courtes | codé sur le Mac et l'iPhone ; une vraie CI attendue sans boucle par Claude Code, Codex et Vibe | un agent de chaque outil attend une CI sans boucle et reprend seul |
-| 39. Passation et changement de sujet | non commencée | une session neuve reprend le travail sans rien réexpliquer, y compris de Claude vers Codex |
+| 39. Passation et changement de sujet | codé sur le Mac et l'iPhone ; Claude vers Codex et vers Vibe essayé, 11 tests cachés sur 11 | une session neuve reprend le travail sans rien réexpliquer, y compris de Claude vers Codex |
 | 40. PDF en texte | non commencée | la même question sur le même PDF reçoit une réponse aussi juste avec nettement moins de tokens, avec les quatre outils |
 | 41. Preuve de fin | non commencée | aucun faux vert sur des journaux d'essai de chaque outil |
 | 42. Poids de départ | non commencée | le poids affiché est proche du contexte réel de la première réponse, et une coupure le fait baisser |

@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::paths::Paths;
+use crate::team::NOTICE;
 use crate::usage::current_session;
 use crate::util::random_hex;
 
@@ -32,6 +33,17 @@ pub struct HookCall {
     /// Nouvelle tentative après la perte de l'agent.
     pub retry: bool,
     pub input: Value,
+}
+
+impl HookCall {
+    /// Une demande de l'utilisateur part, ni une commande « / » ni un avis de Merja.
+    #[must_use]
+    pub fn asked(&self) -> bool {
+        let prompt = self.input["prompt"].as_str().unwrap_or_default().trim_start();
+        self.input["hook_event_name"] == "UserPromptSubmit"
+            && self.input["agent_id"].is_null()
+            && !(prompt.is_empty() || prompt.starts_with('/') || prompt.starts_with(NOTICE))
+    }
 }
 
 pub fn run() {

@@ -6,6 +6,8 @@ use merja_protocol::chat::{ChatContent, ChatTool, FileChange, NoticeKind, ToolAc
 use merja_protocol::history::Speaker;
 use serde_json::Value;
 
+use crate::chat::unnoted;
+
 const MAX_OUTPUT: usize = 16 * 1024;
 const MAX_PATCH: usize = 64 * 1024;
 const MAX_FILES: usize = 50;
@@ -167,7 +169,7 @@ fn user(item: &Value) -> ChatContent {
         .filter(|block| matches!(str_of(block, "type"), Some("image" | "localImage")))
         .count();
     let images = u32::try_from(images).unwrap_or(u32::MAX);
-    ChatContent::User { text: texts(item.get("content")), images }
+    ChatContent::User { text: unnoted(&texts(item.get("content"))).to_owned(), images }
 }
 
 /// Message d'une ligne de journal (`rollout`). Seuls les événements sont lus : les `response_item`
@@ -188,7 +190,7 @@ pub fn said(line: &Value) -> Option<(Speaker, String)> {
         }
         _ => return None,
     };
-    let text = text.trim();
+    let text = unnoted(&text).trim();
     let injected = speaker == Speaker::User
         && ["<environment_context", "<user_instructions"].iter().any(|tag| text.starts_with(tag));
     (!injected && !text.is_empty()).then(|| (speaker, text.to_owned()))

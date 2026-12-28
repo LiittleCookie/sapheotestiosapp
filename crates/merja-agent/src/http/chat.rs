@@ -1,23 +1,41 @@
+use std::time::Duration;
+
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use merja_protocol::chat::{Chat, ChatCommand, ChatReply, SavedFile, SavedImage, SendMessage};
 use serde::Deserialize;
+use serde_json::json;
 
 use super::system::LargeBody;
 use super::{Json, Shared, blocking};
-use crate::chat::Position;
 use crate::chat::hook::HookCall;
+use crate::chat::{Position, TOPIC_TOOL};
 use crate::error::ApiResult;
 use crate::files;
 use crate::images::{self, MAX_IMAGE};
 
+/// Moins que la patience du hook (`chat/hook.rs`).
+const REMINDER_LIMIT: Duration = Duration::from_secs(1);
+
 /// Appel de `merja-agent hook`, sur la socket d'administration seulement. La réponse à une demande
 /// d'autorisation n'arrive qu'une fois la décision prise.
 pub async fn hook(State(app): Shared, axum::Json(call): axum::Json<HookCall>) -> Response {
-    match app.chats.hook(call).await {
-        Some(decision) => axum::Json(decision).into_response(),
+    let asked = call.asked().then(|| call.session.clone());
+    let reminder = async {
+        let session = asked?;
+        // L'outil attend : mieux vaut un rappel manqué qu'un message retenu.
+        tokio::time::timeout(REMINDER_LIMIT, app.topics.prepare(&app, &session)).await.ok()?;
+        app.sessions.wants_topic(&session).then(|| {
+            json!({ "hookSpecificOutput": {
+                "hookEventName": "UserPromptSubmit", "additionalContext": TOPIC_TOOL,
+            } })
+        })
+    };
+    let (decision, reminder) = tokio::join!(app.chats.hook(call), reminder);
+    match decision.or(reminder) {
+        Some(answer) => axum::Json(answer).into_response(),
         None => StatusCode::NO_CONTENT.into_response(),
     }
 }
