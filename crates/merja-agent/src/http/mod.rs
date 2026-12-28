@@ -107,6 +107,8 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(sessions::list, sessions::create))
         .routes(routes!(sessions::get, sessions::rename, sessions::close))
         .routes(routes!(sessions::screen))
+        .routes(routes!(sessions::launch_options))
+        .routes(routes!(sessions::effort, sessions::set_effort))
         .routes(routes!(sessions::input))
         .routes(routes!(sessions::set_size))
         .routes(routes!(sessions::reopen))

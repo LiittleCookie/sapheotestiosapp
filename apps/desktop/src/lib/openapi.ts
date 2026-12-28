@@ -509,6 +509,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/launch-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Modèles et effort proposés pour une session à ouvrir. Capacité `sessions.advice`. */
+        post: operations["post_launch-options"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library": {
         parameters: {
             query?: never;
@@ -1417,6 +1434,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/effort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Effort d'une session en marche et niveaux possibles. Capacité `sessions.effort`. */
+        get: operations["get_sessions_id_effort"];
+        put?: never;
+        /** Change l'effort d'une session en marche. Capacité `sessions.effort`. */
+        post: operations["post_sessions_id_effort"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/files": {
         parameters: {
             query?: never;
@@ -1823,6 +1858,8 @@ export interface components {
         Advice: {
             findings: components["schemas"]["Finding"][];
         };
+        /** @enum {string} */
+        AdviceReason: "small_change" | "draft" | "question" | "feature" | "bug" | "edge_cases" | "refactor" | "tests" | "design" | "security" | "performance" | "large";
         AgentBuild: {
             /** @description Empreinte courte du binaire. */
             build_id: string;
@@ -1911,6 +1948,11 @@ export interface components {
             remote: boolean;
             upstream?: string | null;
         };
+        /**
+         * @description Ce que devient la conversation déjà lue par le modèle quand l'effort change.
+         * @enum {string}
+         */
+        CacheEffect: "kept" | "lost" | "unknown";
         Capacity: {
             /** Format: int64 */
             available_bytes: number;
@@ -2094,6 +2136,8 @@ export interface components {
         CheckState: "passed" | "failed" | "running" | "skipped";
         /** @enum {string} */
         ChoiceEffect: "allow_once" | "allow_session" | "allow_always" | "accept_edits" | "deny";
+        /** @enum {string} */
+        ChosenFrom: "saved" | "advice" | "model";
         ClaimPairing: {
             code: string;
             device_name: string;
@@ -2261,6 +2305,26 @@ export interface components {
         };
         /** @enum {string} */
         DigestState: "working" | "waiting" | "limited" | "done";
+        EffortAdvice: {
+            level: string;
+            reason: components["schemas"]["AdviceReason"];
+        };
+        EffortChoice: {
+            from: components["schemas"]["ChosenFrom"];
+            level?: string | null;
+        };
+        EffortLevel: {
+            /** @description Nom donné par l'outil, à lui renvoyer. */
+            id: string;
+            step?: components["schemas"]["EffortStep"] | null;
+        };
+        /** @enum {string} */
+        EffortScope: "session" | "default";
+        /**
+         * @description Place d'un niveau, du plus léger au plus poussé, commune à tous les outils.
+         * @enum {string}
+         */
+        EffortStep: "off" | "light" | "medium" | "strong" | "stronger" | "max";
         /** @description Corps de toute réponse d'erreur. */
         ErrorBody: {
             error: components["schemas"]["ErrorDetail"];
@@ -2620,6 +2684,37 @@ export interface components {
             port: number;
             transport: components["schemas"]["Transport"];
         };
+        LaunchEffort: {
+            advice?: components["schemas"]["EffortAdvice"] | null;
+            /** @description Niveau à montrer comme choisi : l'enregistré, sinon le conseillé, sinon celui du modèle. */
+            chosen: components["schemas"]["EffortChoice"];
+            /** @description Appliqué si on ne demande rien. */
+            current?: string | null;
+            /** @description Du plus léger au plus poussé. */
+            levels: components["schemas"]["EffortLevel"][];
+            /** @description Enregistré par l'utilisateur dans l'outil. */
+            saved?: string | null;
+        };
+        LaunchOptions: {
+            effort?: components["schemas"]["LaunchEffort"] | null;
+            /** @description Celui qui sera pris. */
+            model?: string | null;
+            /** @description Vide si l'outil ne les donne pas. */
+            models: components["schemas"]["ModelChoice"][];
+        };
+        /** @description Ce qui va être ouvert : `POST /v1/launch-options`. */
+        LaunchRequest: {
+            account_id?: string | null;
+            /** @description Outil du catalogue, pour le genre `assistant`. */
+            assistant?: string | null;
+            /** @description Dossier de départ. Par défaut, le home. */
+            cwd?: string | null;
+            kind: components["schemas"]["SessionKind"];
+            /** @description Modèle choisi, dans les mots de l'outil. */
+            model?: string | null;
+            /** @description Demande en cours d'écriture, pour le conseil. Ni gardée ni journalisée. */
+            text?: string | null;
+        };
         Library: {
             banks: components["schemas"]["Bank"][];
             installed: components["schemas"]["InstalledSkill"][];
@@ -2837,6 +2932,13 @@ export interface components {
             /** @description Acceptée, mais pas encore faite. */
             pending: boolean;
             state: components["schemas"]["PullState"];
+        };
+        ModelChoice: {
+            description?: string | null;
+            id: string;
+            name: string;
+            /** @description Ancien modèle, à ranger à part. */
+            older: boolean;
         };
         /** @description Limite hebdomadaire propre à un modèle. */
         ModelRateLimit: {
@@ -3467,9 +3569,15 @@ export interface components {
             /** @description Travailler dans une copie du projet, toujours la même, plutôt que dans le dossier. */
             copy?: boolean;
             cwd: string;
+            effort?: string | null;
             enabled: boolean;
             /** @description Claude ou Codex. */
             kind: components["schemas"]["SessionKind"];
+            /**
+             * @description Modèle et effort demandés à chaque passage, dans les mots de l'outil. Capacité
+             *     `sessions.advice`.
+             */
+            model?: string | null;
             name: string;
             rhythm: components["schemas"]["Rhythm"];
             /** @description La demande envoyée à l'outil. */
@@ -3717,6 +3825,13 @@ export interface components {
             state: components["schemas"]["ToolState"];
             title?: string | null;
         };
+        /** @description Effort d'une session en cours : `GET /v1/sessions/{id}/effort`. */
+        SessionEffort: {
+            cache: components["schemas"]["CacheEffect"];
+            current?: string | null;
+            levels: components["schemas"]["EffortLevel"][];
+            scope: components["schemas"]["EffortScope"];
+        };
         /** @enum {string} */
         SessionKind: "shell" | "claude" | "codex" | "assistant";
         /** @enum {string} */
@@ -3748,6 +3863,15 @@ export interface components {
             observed_at_ms?: number | null;
             session_id: string;
             tokens?: components["schemas"]["TokenUsage"] | null;
+        };
+        /**
+         * @description `POST /v1/sessions/{id}/effort`. Refus : `effort_unavailable`, `invalid_effort`, `session_busy`,
+         *     `effort_needs_default`, `effort_unchanged_screen`.
+         */
+        SetEffort: {
+            /** @description Accord pour que ce niveau devienne le réglage par défaut de l'outil. */
+            as_default?: boolean;
+            level: string;
         };
         SetQueue: {
             paused: boolean;
@@ -3822,8 +3946,11 @@ export interface components {
          */
         StartIssue: {
             account_id?: string | null;
+            effort?: string | null;
             /** @description Claude ou Codex. */
             kind: components["schemas"]["SessionKind"];
+            /** @description Modèle et effort, dans les mots de l'outil. Capacité `sessions.advice`. */
+            model?: string | null;
             /** @description Consignes ajoutées par l'utilisateur. */
             note?: string | null;
         };
@@ -4747,6 +4874,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Job"];
+                };
+            };
+        };
+    };
+    "post_launch-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaunchRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchOptions"];
                 };
             };
         };
@@ -6161,6 +6311,50 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChatReply"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_sessions_id_effort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionEffort"];
+                };
+            };
+        };
+    };
+    post_sessions_id_effort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetEffort"];
             };
         };
         responses: {

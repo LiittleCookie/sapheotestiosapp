@@ -23,6 +23,8 @@ ancien ignore un champ qu'il ne connaît pas, sans le dire.
 | `sessions.tool_left` | `Session.tool_left` : l'outil est quitté, il ne reste que le shell |
 | `sessions.waiting_kind` | `waiting_kind` et `waiting_since_ms` |
 | `sessions.title` | `title` pour toutes les sessions, retour au titre automatique |
+| `sessions.advice` | `POST /v1/launch-options`, et `model`, `effort` pour les tâches programmées et les tickets |
+| `sessions.effort` | `GET` et `POST /v1/sessions/{id}/effort` |
 | `sessions.screen` | `GET /v1/sessions/{id}/screen` |
 | `sessions.input` | `POST /v1/sessions/{id}/input` |
 | `sessions.size` | `min_cols`, `min_rows`, et taille rendue quand un petit écran s'en va |
@@ -70,6 +72,58 @@ outil dont Merja ne lit pas la conversation la reçoit quand son écran s'est po
 
 Avant sa version 3, Vibe reçoit `--agent` au lieu de `--approval-policy`. Le mode, le modèle et l'effort sont gardés à la
 réouverture ; `Session` montre ensuite ce que l'outil utilise vraiment. Vibe reprend une conversation avec son propre modèle.
+
+### Modèles et effort conseillé
+
+```bash
+merja http://merja/v1/launch-options -d '{ "kind": "claude", "cwd": "~/projets/site", "text": "Il y a un bug dans le panier" }'
+```
+
+```json
+{
+  "models": [{ "id": "opus", "name": "Opus", "description": "…", "older": false }],
+  "model": "opus",
+  "effort": {
+    "levels": [{ "id": "low", "step": "light" }, { "id": "medium", "step": "medium" }, { "id": "high", "step": "strong" }],
+    "current": "medium",
+    "saved": null,
+    "advice": { "level": "high", "reason": "bug" },
+    "chosen": { "level": "high", "from": "advice" }
+  }
+}
+```
+
+La demande accepte aussi `assistant`, `account_id` et `model`. `models` est vide quand l'outil ne les donne pas, `effort` vaut
+`null` quand il n'a pas ce réglage ou que rien n'en est connu. Un outil qui ne répond pas en 20 secondes ne provoque pas d'erreur.
+La lecture de l'outil est gardée 5 minutes. `text` n'est ni gardé ni journalisé : le conseil vient de ses mots, sans IA ni réseau.
+
+Un niveau enregistré par l'utilisateur dans l'outil (`saved`) reste choisi ; le conseil s'affiche à côté sans le remplacer.
+N'envoyez `effort` à l'ouverture que si l'utilisateur a touché un niveau ou si `chosen.from` vaut `advice`.
+
+`step` vaut `off`, `light`, `medium`, `strong`, `stronger`, `max` ou `null`. `reason` vaut `small_change`, `draft`, `question`,
+`feature`, `bug`, `edge_cases`, `refactor`, `tests`, `design`, `security`, `performance` ou `large`.
+
+### Changer d'effort en cours de session
+
+`GET /v1/sessions/{id}/effort` rend `levels`, `current`, `cache` (`kept`, `lost` ou `unknown` : ce que devient la conversation
+déjà lue par le modèle) et `scope` (`session`, ou `default` quand le changement devient aussi le réglage par défaut de l'outil).
+`POST` sur la même route avec `{ "level": "low", "as_default": false }` répond 204.
+
+| Outil | Comment |
+|---|---|
+| Claude Code | le curseur de `/effort`, pour la session seulement, relu à l'écran à chaque étape |
+| Codex | avec le prochain message envoyé par le chat ; ce qui est tapé au terminal ne le prend pas avant |
+| Mistral Vibe | `/thinking`, seulement avec `as_default: true` |
+
+| Refus | Quand |
+|---|---|
+| `effort_unavailable` | outil sans ce réglage, agent lancé hors de Merja, Codex sans service |
+| `invalid_effort` | niveau hors de `levels` |
+| `session_busy` | l'outil travaille ou attend une réponse |
+| `effort_needs_default` | Mistral Vibe sans `as_default: true` |
+| `effort_unchanged_screen` | écran inattendu ou brouillon dans la saisie ; si une commande était partie, Échap est envoyé |
+
+`session_interrupted` et `tool_closed` valent comme ailleurs.
 
 ## Suivre une session
 

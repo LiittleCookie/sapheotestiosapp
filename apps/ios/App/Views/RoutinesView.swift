@@ -182,6 +182,7 @@ struct RoutineForm: View {
   @State private var account: String?
   @State private var cwd: String?
   @State private var copy: Bool
+  @State private var pick: LaunchPick
   @State private var pace: Pace
   @State private var days: Set<Weekday>
   @State private var monthDay: Int
@@ -199,6 +200,7 @@ struct RoutineForm: View {
     _account = State(initialValue: routine?.accountId)
     _cwd = State(initialValue: routine?.cwd ?? cwd)
     _copy = State(initialValue: routine?.copy ?? false)
+    _pick = State(initialValue: LaunchPick(model: routine?.model, touched: routine?.effort))
     var (pace, days, monthDay) = (Pace.weekly, Set(Planning.week), 1)
     let calendar = Calendar.current
     func at(_ time: String, on day: Date) -> Date {
@@ -278,6 +280,7 @@ struct RoutineForm: View {
           }
         } footer: { if copy, copyable { Note("Toujours la même copie, avec sa branche. Vos fichiers ne sont pas touchés.") } }
           .listRowBackground(Ink.card)
+        EffortPicker(pick: $pick, tool: tool.toolName)
         Section {
           Picker("Quand", selection: $pace) { ForEach(Pace.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
             .pickerStyle(.segmented)
@@ -308,7 +311,15 @@ struct RoutineForm: View {
       async let accounts: Void = store.read(.accounts)
       _ = await (projects, accounts)
     }
-    .onChange(of: tool) { account = nil }
+    .readsLaunch(launch, into: $pick, store: store)
+    .onChange(of: tool) {
+      account = nil
+      pick = LaunchPick()
+    }
+  }
+
+  private var launch: LaunchRequest {
+    pick.request(kind: tool, account: account, folder: folder == "~" ? nil : folder, text: text)
   }
 
   private var footer: String {
@@ -353,7 +364,7 @@ struct RoutineForm: View {
     isChecked = true
     guard !trimmed(name).isEmpty, !trimmed(text).isEmpty, let rhythm, Planning.next(rhythm) != nil else { return }
     let settings = RoutineSettings(
-      accountId: account, copy: copy && copyable, cwd: folder, enabled: routine?.enabled ?? true, kind: tool, name: trimmed(name),
+      accountId: account, copy: copy && copyable, cwd: folder, effort: pick.effort(for: launch), enabled: routine?.enabled ?? true, kind: tool, model: pick.model, name: trimmed(name),
       rhythm: rhythm, text: text, timezone: TimeZone.current.identifier)
     Task {
       (isSaving, failure) = (true, nil)

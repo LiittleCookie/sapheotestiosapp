@@ -12,6 +12,7 @@ struct SessionView: View {
   @State private var isRenaming = false
   @State private var isClosing = false
   @State private var isMoving = false
+  @State private var isTuning = false
   @State private var name = ""
   @State private var visit: SiteVisit?
   @State private var hands: HandsFree?
@@ -50,6 +51,7 @@ struct SessionView: View {
         } message: { ClosingChoices.message(session) }
         .sheet(item: $rewinding) { PointsSheet(session: session, first: $0.point).environment(store).environment(model).tint(Ink.accent) }
         .sheet(isPresented: $isMoving) { AccountSheet(session: session).environment(store).environment(model) }
+        .sheet(isPresented: $isTuning) { EffortSheet(session: session).environment(store).environment(model).tint(Ink.accent) }
       } else {
         FailureView(failure: Failure("session_not_found")).padding().frame(maxHeight: .infinity, alignment: .top)
       }
@@ -123,6 +125,13 @@ struct SessionView: View {
         // Pendant que l'agent travaille, le bouton du champ sert à l'arrêter : les mains libres restent ici.
         if store.conversing(session) == .open, session.state != .interrupted { Button("Mains libres", systemImage: "waveform") { talk(session) } }
         if session.kind.talks { Button("Changer de compte", systemImage: "person.crop.circle") { isMoving = true } }
+        if store.can("sessions.effort"), let level = session.effort, session.state != .interrupted {
+          Button { isTuning = true } label: {
+            Text(Effort.title)
+            Text(Effort.name(level))
+            Image(systemName: "gauge.with.dots.needle.50percent")
+          }
+        }
         if store.can("projects.commit"), let project = store.project(of: session), project.git != nil {
           Button("Relire et enregistrer", systemImage: "checklist") {
             model.paths[model.tab, default: []].append(.review(project: project.id, folder: session.projectPath == nil ? nil : session.cwd, session: store.conversing(session) == .open ? id : nil))
@@ -153,6 +162,7 @@ private struct Interrupted: View {
       VStack(alignment: .leading, spacing: 12) {
         Text("Session interrompue").font(.headline)
         Text("Le serveur a redémarré, ou l’outil s’est arrêté. Rouvrez-la pour reprendre où elle en était.").font(.subheadline).foregroundStyle(Ink.soft)
+        if store.can("sessions.effort"), session.assistant == "vibe" { Text(Effort.reopened).font(.subheadline).foregroundStyle(Ink.soft) }
         Button {
           Task {
             isOpening = true

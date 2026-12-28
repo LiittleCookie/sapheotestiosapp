@@ -5,7 +5,9 @@
 // 212 000 tokens), « limite » (le compte refuse, limite de 5 heures atteinte), « relectures » (les
 // sous-agents rendent leur travail), « équipe » (deux agents ouverts par les outils que Merja donne à
 // celle qui dirige), sinon une courte réponse diffusée. Avec `~/.demo/ask-folder`, il demande d'abord
-// d'approuver chaque dossier. Lancé à la main, sans `--settings`, il n'a aucun hook : il note ce qu'il
+// d'approuver chaque dossier. `/effort` ouvre le curseur d'effort. Sans rien, aucun effort n'est
+// enregistré ; `~/.demo/saved-effort` en donne un. `~/.demo/effort-screen` fait montrer un écran
+// inattendu : `inconnu` à la place du curseur, `confirmation` après `s`. Lancé à la main, sans `--settings`, il n'a aucun hook : il note ce qu'il
 // fait dans `sessions/<pid>.json`, comme le vrai, et « avertissement » ouvre un menu inconnu.
 "use strict";
 const fs = require("node:fs");
@@ -24,6 +26,15 @@ const PACE = 120;
 // Un parcours pilote le faux outil par des fichiers de `~/.demo` ; sans eux, rien ne change.
 const demo = (name) => path.join(home, ".demo", name);
 const setting = (name) => (fs.existsSync(demo(name)) ? fs.readFileSync(demo(name), "utf8").trim() : "");
+
+const LEVELS = ["low", "medium", "high", "xhigh", "max"];
+const MODELS = [
+  ["default", "claude-opus-5-6", "Default (recommended)", "Opus 5.6 · For complex work and everyday tasks"],
+  ["opus", "claude-opus-5-6", "Opus 5.6", "For complex work and everyday tasks"],
+  ["sonnet", "claude-sonnet-5-6", "Sonnet 5.6", "Most efficient for simpler tasks"],
+  ["haiku", "claude-haiku-5-5", "Haiku 5.5", "Fastest for quick answers"],
+  ["claude-sonnet-5", "claude-sonnet-5", "Sonnet 5", "Previous version", true],
+].map(([value, resolvedModel, displayName, description, overflow]) => ({ value, resolvedModel, displayName, description, overflow, supportsEffort: true, supportedEffortLevels: LEVELS }));
 
 if (args[0] === "--version" || args[0] === "-v") {
   console.log(`${setting("version") || "2.1.352"} (Claude Code)`);
@@ -113,9 +124,16 @@ function listCommands() {
     command("model", "Choisir le modèle", "[modèle]"),
     command("deploiement", "Vérifier le site avant de le publier"),
   ];
-  process.stdin.on("data", (data) => {
-    if (!String(data).includes("initialize")) return;
-    console.log(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: "merja", response: { commands } } }));
+  const wanted = option("--model");
+  const model = MODELS.find((one) => one.value === wanted || one.resolvedModel === wanted)?.resolvedModel || wanted || "claude-sonnet-5-6";
+  const answer = (request_id, response) => console.log(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id, response } }));
+  require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
+    const { request_id, request } = JSON.parse(line);
+    if (request.subtype === "initialize") answer(request_id, { commands, models: MODELS });
+    if (request.subtype !== "get_settings") return;
+    const saved = setting("saved-effort");
+    const settings = saved ? { modelSettings: { [model]: { effortLevel: saved } } } : {};
+    answer(request_id, { effective: settings, sources: saved ? [{ source: "userSettings", settings }] : [], applied: { model, effort: saved || "medium" } });
   });
   process.stdin.on("end", () => process.exit(0));
 }
@@ -137,6 +155,7 @@ function converse() {
   let dialog = null;
   let working = null;
   let typed = "";
+  let effort = option("--effort") || setting("saved-effort") || "medium";
 
   const record = (type, fields, at = Date.now()) => {
     const line = { type, uuid: randomUUID(), timestamp: new Date(at).toISOString(), sessionId: session, cwd, ...fields };
@@ -351,9 +370,67 @@ function converse() {
     });
   }
 
+  // Le curseur d'effort, disposé comme le vrai : flèches, `s` pour la session, Entrée pour toujours.
+  function slider() {
+    return new Promise((done) => {
+      let at = LEVELS.indexOf(effort);
+      let height = 0;
+      const screen = setting("effort-screen");
+      const close = (said) => {
+        dialog = null;
+        out(`\r\x1b[${height}A\x1b[J`);
+        if (said) {
+          record("user", { message: { role: "user", content: `<local-command-stdout>${said}</local-command-stdout>` } });
+          out(`  ⎿  ${said}\n`);
+        }
+        done();
+      };
+      const show = (lines) => {
+        if (height) out(`\r\x1b[${height}A\x1b[J`);
+        out(`${lines.join("\n")}\n`);
+        height = lines.length;
+      };
+      const unexpected = () => {
+        show(["  Changer d'effort relira la conversation. Continuer ?", "  (y/n)"]);
+        dialog = {
+          key: (key) => {
+            if (key !== "\x1b") return;
+            fs.appendFileSync(demo("effort-escaped"), `${effort}\n`);
+            close();
+          },
+        };
+      };
+      const draw = () => {
+        const columns = LEVELS.map((level, index) => 8 + LEVELS.slice(0, index).join("     ").length + (index ? 5 : 0) + Math.floor(level.length / 2));
+        show(["  Effort", `${" ".repeat(columns[at])}▲`, `        ${LEVELS.join("     ")}`, "  ←/→ to adjust · s to use this session only · enter to save · esc to cancel"]);
+      };
+      const set = (suffix) => {
+        effort = LEVELS[at];
+        close(`Set effort level to ${effort}${suffix}`);
+      };
+      if (screen === "inconnu") return unexpected();
+      dialog = {
+        key: (key) => {
+          if (key === "left" || key === "right") {
+            at = Math.max(0, Math.min(LEVELS.length - 1, at + (key === "left" ? -1 : 1)));
+            draw();
+          } else if (key === "s") {
+            if (screen === "confirmation") unexpected();
+            else set(" (this session only)");
+          } else if (key === "\r") {
+            fs.writeFileSync(demo("saved-effort"), LEVELS[at]);
+            set(" and saved it as your default");
+          } else if (key === "\x1b") close();
+        },
+      };
+      draw();
+    });
+  }
+
   function slash(line) {
     const [name, ...rest] = line.split(" ");
     if (name === "/exit") process.exit(0);
+    if (line.trim() === "/effort") return slider();
     record("system", { subtype: "local_command", content: `<command-name>${name}</command-name>\n<command-args>${rest.join(" ")}</command-args>` });
     if (name === "/compact") record("system", { subtype: "compact_boundary" });
     const output = name === "/context" ? "Contexte utilisé : 15 100 jetons sur 200 000" : name === "/compact" ? "Compacted" : "Commande exécutée";
@@ -442,6 +519,12 @@ function converse() {
         if (pasting) pasted = typed.length;
         else attach();
         rest = rest.slice(marker[0].length);
+        continue;
+      }
+      const arrow = /^\x1b[[O]([CD])/.exec(rest);
+      if (arrow && dialog) {
+        dialog.key(arrow[1] === "C" ? "right" : "left");
+        rest = rest.slice(arrow[0].length);
         continue;
       }
       // Autres séquences du terminal (flèches, couleurs demandées) : ignorées.

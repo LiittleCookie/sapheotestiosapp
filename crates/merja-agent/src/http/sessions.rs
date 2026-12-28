@@ -1,5 +1,6 @@
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
+use merja_protocol::launch::{LaunchOptions, LaunchRequest, SessionEffort, SetEffort};
 use merja_protocol::sessions::{
     CreateSession, RenameSession, ScreenText, Session, SetSize, SwitchAccount, TerminalInput,
     TrustFolders,
@@ -7,6 +8,7 @@ use merja_protocol::sessions::{
 use serde::Deserialize;
 
 use super::{Json, Shared};
+use crate::effort;
 use crate::error::{ApiError, ApiResult};
 use crate::team::{self, TeamCall};
 use crate::upkeep;
@@ -121,6 +123,40 @@ pub async fn switch_account(
     let session = app.sessions.get(&id)?;
     upkeep::ready(&app, session.kind, session.assistant.as_deref())?;
     app.switch_account(&id, &request.account_id).await.map(axum::Json)
+}
+
+/// Modèles et effort proposés pour une session à ouvrir. Capacité `sessions.advice`.
+#[utoipa::path(post, path = "/v1/launch-options", request_body = LaunchRequest, responses((status = 200, body = LaunchOptions)), security(("token" = [])))]
+pub async fn launch_options(
+    State(app): Shared,
+    Json(request): Json<LaunchRequest>,
+) -> ApiResult<axum::Json<LaunchOptions>> {
+    // Une lecture commencée se termine et se garde, même si la frappe abandonne la demande.
+    let reading = tokio::spawn(async move { effort::launch_options(&app, request).await });
+    let read = reading.await.map_err(|error| ApiError::internal("the tool was not read", error))?;
+    read.map(axum::Json)
+}
+
+/// Effort d'une session en marche et niveaux possibles. Capacité `sessions.effort`.
+#[utoipa::path(get, path = "/v1/sessions/{id}/effort", params(("id" = String, Path)), responses((status = 200, body = SessionEffort)), security(("token" = [])))]
+pub async fn effort(
+    State(app): Shared,
+    Path(id): Path<String>,
+) -> ApiResult<axum::Json<SessionEffort>> {
+    effort::session_effort(&app, &id).await.map(axum::Json)
+}
+
+/// Change l'effort d'une session en marche. Capacité `sessions.effort`.
+#[utoipa::path(post, path = "/v1/sessions/{id}/effort", params(("id" = String, Path)), request_body = SetEffort, responses((status = 204)), security(("token" = [])))]
+pub async fn set_effort(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Json(request): Json<SetEffort>,
+) -> ApiResult<StatusCode> {
+    // Une saisie commencée se termine, même si le client raccroche.
+    let typing = tokio::spawn(async move { effort::set_session_effort(&app, &id, request).await });
+    typing.await.map_err(|error| ApiError::internal("the effort was not changed", error))??;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Message d'une session qui dirige une équipe, transmis par `merja-agent team`. Socket locale

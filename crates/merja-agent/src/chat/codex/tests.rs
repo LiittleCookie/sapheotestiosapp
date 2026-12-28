@@ -352,7 +352,7 @@ async fn follow_a_real_codex() {
     for step in variable("MERJA_CODEX_STEPS").split(';') {
         let (what, argument) = step.split_once(':').unwrap_or((step, ""));
         match what {
-            "say" => println!("== envoi {argument} : {:?}", codex.send(argument, &[]).await),
+            "say" => println!("== envoi {argument} : {:?}", codex.send(argument, &[], None).await),
             "wait" => tokio::time::sleep(Duration::from_millis(argument.parse().unwrap())).await,
             "stop" => println!("== arrêt : {:?}", codex.interrupt().await),
             "answer" => {

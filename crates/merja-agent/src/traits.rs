@@ -60,22 +60,27 @@ impl Known {
             journal.to_path_buf()
         };
         let Ok(data) = std::fs::metadata(&path) else { return self };
-        let stamp = data.modified().ok().map(|modified| (data.len(), modified));
+        let steps = (tool == Tool::Assistant(VIBE)).then(|| newest(journal)).flatten();
+        // Le journal des échanges change sans que `meta.json` bouge.
+        let stamp = data.modified().ok().map(|modified| {
+            let steps = steps.as_ref().map_or((0, modified), |(_, size, at)| (*size, *at));
+            (data.len() + steps.0, modified.max(steps.1))
+        });
         let before = if self.path == path { self.traits } else { Traits::default() };
         if self.path == path && stamp.is_some() && stamp == self.stamp {
             return Self { path, stamp, traits: before };
         }
-        let traits = read(tool, &path, data.len()).unwrap_or_default().over(&before);
+        let mut traits = read(tool, &path, data.len()).unwrap_or_default();
+        if let Some((steps, size, _)) = steps {
+            traits.effort = vibe_effort(&steps, size);
+        }
+        let traits = traits.over(&before);
         Self { path, stamp, traits }
     }
 }
 
 fn read(tool: Tool, path: &Path, length: u64) -> Option<Traits> {
-    let mut file = std::fs::File::open(path).ok()?;
-    file.seek(SeekFrom::Start(length.saturating_sub(TAIL))).ok()?;
-    let mut text = Vec::new();
-    file.take(TAIL).read_to_end(&mut text).ok()?;
-    let text = String::from_utf8_lossy(&text);
+    let text = tail(path, length)?;
     if tool == Tool::Assistant(VIBE) {
         let meta: Value = serde_json::from_str(&text).ok()?;
         let model = meta["config"]["active_model"].as_str().map(str::to_owned);
@@ -99,6 +104,38 @@ fn read(tool: Tool, path: &Path, length: u64) -> Option<Traits> {
     Some(found)
 }
 
+/// Fichier d'échanges le plus récent d'une conversation Vibe, avec sa taille et sa date.
+fn newest(conversation: &Path) -> Option<(PathBuf, u64, SystemTime)> {
+    ["journal", "chunks"]
+        .into_iter()
+        .filter_map(|folder| std::fs::read_dir(conversation.join(folder)).ok())
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let data = entry.metadata().ok().filter(std::fs::Metadata::is_file)?;
+            Some((entry.path(), data.len(), data.modified().ok()?))
+        })
+        .max_by(|left, right| (left.2, &left.0).cmp(&(right.2, &right.0)))
+}
+
+/// Dernier `reasoning_effort` écrit, où qu'il soit rangé dans la ligne.
+fn vibe_effort(path: &Path, length: u64) -> Option<String> {
+    let text = tail(path, length)?;
+    let after =
+        text.rsplit("\"reasoning_effort\"").next().filter(|after| after.len() < text.len())?;
+    let value = after.trim_start().strip_prefix(':')?.trim_start().strip_prefix('"')?;
+    let level = value.split('"').next()?;
+    (!level.is_empty() && level.chars().all(|c| c.is_ascii_alphabetic())).then(|| level.to_owned())
+}
+
+fn tail(path: &Path, length: u64) -> Option<String> {
+    let mut file = std::fs::File::open(path).ok()?;
+    file.seek(SeekFrom::Start(length.saturating_sub(TAIL))).ok()?;
+    let mut text = Vec::new();
+    file.take(TAIL).read_to_end(&mut text).ok()?;
+    Some(String::from_utf8_lossy(&text).into_owned())
+}
+
 fn text(value: &Value) -> Option<String> {
     value.as_str().filter(|text| !text.is_empty()).map(str::to_owned)
 }
@@ -115,8 +152,16 @@ fn claude(line: &Value) -> Traits {
     let answer = line["type"] == "assistant";
     // `<synthetic>` : réponse fabriquée par la CLI.
     let model = text(&line["message"]["model"]).filter(|name| answer && !name.starts_with('<'));
-    let effort = text(&line["effort"]).filter(|_| answer);
+    let effort = text(&line["effort"]).filter(|_| answer).or_else(|| effort_command(line));
     Traits { mode, model, effort }
+}
+
+/// Ce que `/effort` écrit au journal, avant toute réponse au nouveau niveau.
+fn effort_command(line: &Value) -> Option<String> {
+    let said = line["message"]["content"].as_str().filter(|_| line["type"] == "user")?;
+    let after = said.strip_prefix("<local-command-stdout>Set effort level to ")?;
+    let level: String = after.chars().take_while(char::is_ascii_alphabetic).collect();
+    (!level.is_empty()).then_some(level)
 }
 
 fn claude_mode(mode: &Value) -> Option<PermissionMode> {
@@ -187,6 +232,39 @@ mod tests {
         let other = dir.path().join("b.jsonl");
         std::fs::write(&other, "{}").unwrap();
         assert_eq!(known.refreshed(Tool::Claude, &other).traits, Traits::default());
+    }
+
+    #[test]
+    fn an_effort_change_is_read_before_any_answer() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.jsonl");
+        std::fs::write(
+            &path,
+            concat!(
+                r#"{"type":"assistant","message":{"model":"claude-a"},"effort":"high"}"#,
+                "\n",
+                r#"{"type":"user","message":{"content":"<local-command-stdout>Set effort level to low (this session only): x</local-command-stdout>"}}"#,
+                "\n",
+            ),
+        )
+        .unwrap();
+        let known = Known::default().refreshed(Tool::Claude, &path);
+        assert_eq!(known.traits.effort.as_deref(), Some("low"));
+    }
+
+    #[test]
+    fn vibe_says_its_effort_in_its_exchanges() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("meta.json"), r#"{"config":{"active_model":"m"}}"#).unwrap();
+        let vibe = Tool::Assistant(VIBE);
+        let known = Known::default().refreshed(vibe, dir.path());
+        assert_eq!(known.traits.effort, None);
+        std::fs::create_dir(dir.path().join("journal")).unwrap();
+        let lines = "{\"a\":{\"reasoning_effort\":\"low\"}}\n{\"reasoning_effort\": \"high\"}\n";
+        std::fs::write(dir.path().join("journal/1.jsonl"), lines).unwrap();
+        let known = known.refreshed(vibe, dir.path());
+        assert_eq!(known.traits.effort.as_deref(), Some("high"));
+        assert_eq!(known.traits.model.as_deref(), Some("m"));
     }
 
     #[test]

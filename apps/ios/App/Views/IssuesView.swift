@@ -121,7 +121,7 @@ struct IssueView: View {
       if store.projects == nil { await store.read(.projects) }
       await read()
     }
-    .sheet(isPresented: $isGiving) { StartIssueSheet(project: project, number: number, session: issue?.sessionId.flatMap(store.session)) { await read() }.environment(store).environment(model).tint(Ink.accent) }
+    .sheet(isPresented: $isGiving) { StartIssueSheet(project: project, number: number, text: [issue?.title, issue?.body].compactMap { $0 }.joined(separator: "\n"), session: issue?.sessionId.flatMap(store.session)) { await read() }.environment(store).environment(model).tint(Ink.accent) }
   }
 
   private func read() async {
@@ -136,12 +136,15 @@ private struct StartIssueSheet: View {
   @Environment(\.dismiss) private var dismiss
   var project: String
   var number: Int
+  /// Le titre et le corps du ticket, pour le conseil.
+  var text: String
   /// Celle qui s'en est chargée entre-temps.
   var session: Session?
   var changed: () async -> Void
   @State private var tool: ToolId = .claude
   @State private var account: String?
   @State private var note = ""
+  @State private var pick = LaunchPick()
   @State private var isSending = false
   @State private var failure: Failure?
 
@@ -178,6 +181,7 @@ private struct StartIssueSheet: View {
             .accessibilityLabel("Vos consignes, facultatives")
         } header: { Note("Vos consignes, facultatives").textCase(nil) }
           .listRowBackground(Ink.card)
+        EffortPicker(pick: $pick, tool: tool.name)
         if let failure { Section { FailureView(failure: failure) }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
       }
       .page()
@@ -195,6 +199,7 @@ private struct StartIssueSheet: View {
       }
     }
     .presentationDetents([.large])
+    .readsLaunch(launch, into: $pick, store: store)
     .task {
       async let tools: Void = store.read(.tools)
       async let accounts: Void = store.read(.accounts)
@@ -203,11 +208,20 @@ private struct StartIssueSheet: View {
       if !self.tools.contains(tool), let first = self.tools.first { tool = first }
       propose()
     }
-    .onChange(of: tool) { propose() }
+    .onChange(of: tool) {
+      propose()
+      pick = LaunchPick()
+    }
   }
 
   /// Le compte conseillé est proposé, l'utilisateur décide.
   private func propose() { account = advised ?? accounts.first { $0.default }?.id }
+
+  private var launch: LaunchRequest? {
+    guard !tools.isEmpty else { return nil }
+    let written = [text, note].filter { !$0.isEmpty }.joined(separator: "\n")
+    return pick.request(kind: tool == .codex ? .codex : .claude, account: account, folder: store.projects?.first { $0.id == project }?.path, text: written)
+  }
 
   private func give() {
     Task {
@@ -215,7 +229,7 @@ private struct StartIssueSheet: View {
       defer { isSending = false }
       do {
         let written = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        let session = try await store.api.start(issue: number, in: project, StartIssue(accountId: account, kind: tool == .codex ? .codex : .claude, note: written.isEmpty ? nil : written))
+        let session = try await store.api.start(issue: number, in: project, StartIssue(accountId: account, effort: launch.flatMap { pick.effort(for: $0) }, kind: tool == .codex ? .codex : .claude, model: pick.model, note: written.isEmpty ? nil : written))
         await store.read(.sessions)
         Haptics.drop()
         dismiss()

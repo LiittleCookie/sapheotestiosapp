@@ -77,6 +77,7 @@ public actor DemoServer: Wire {
     guard !started else { return }
     started = true
     sessions = try load("sessions")
+    for index in sessions.indices where sessions[index].kind == .claude { sessions[index].effort = "medium" }
     for session in sessions where session.kind.talks {
       chats[session.id] = try load("chat-\(session.id)", Chat.self)
       since[session.id] = session.lastActivityMs ?? now
@@ -144,6 +145,7 @@ public actor DemoServer: Wire {
     (session.id, session.name, session.cwd) = (Self.visitor, "Essai à la main", "/home/demo/projets/facturation")
     (session.kind, session.accountId, session.title, session.projectPath, session.conversationId) = (.shell, nil, nil, nil, nil)
     (session.working, session.waiting, session.agents) = (false, false, [])
+    (session.effort, session.model) = (nil, nil)
     session.agent = LiveAgent(accountId: "claude-atelier", chat: .available, name: "Claude Code", tool: "claude")
     (session.createdAtMs, session.lastActivityMs) = (now - 30 * 3_600_000, now - 28 * 3_600_000)
     sessions.append(session)
@@ -376,7 +378,7 @@ public actor DemoServer: Wire {
     func body<T: Decodable>(_ type: T.Type) throws -> T { try MerjaAPI.decode(type, from: request.body ?? Data()) }
     let path = request.path.split(separator: "/").dropFirst().map { String($0).removingPercentEncoding ?? String($0) }
     let id = path.count > 1 ? path[1] : ""
-    if let data = try features(request, path) ?? agentAnswer(request, path) ?? deskAnswer(request, path) { return data }
+    if let data = try effortAnswer(request, path) ?? features(request, path) ?? agentAnswer(request, path) ?? deskAnswer(request, path) { return data }
 
     switch (request.method, path.first ?? "", path.count) {
     case ("GET", "sessions", 1): return try answer(sessions)
@@ -587,6 +589,7 @@ public actor DemoServer: Wire {
     session.name = request.name ?? request.kind.toolName
     (session.kind, session.assistant, session.accountId) = (request.kind, request.assistant, request.accountId)
     session.cwd = request.cwd ?? "/home/demo"
+    (session.model, session.effort) = (request.model, request.effort ?? (request.kind == .claude ? "medium" : request.kind == .codex ? "high" : nil))
     (session.projectPath, session.lead, session.team) = (nil, nil, request.team)
     if let copy = request.copy {
       let written = copy.name?.trimmingCharacters(in: .whitespaces) ?? ""

@@ -104,6 +104,9 @@ struct Record {
     model: Option<String>,
     #[serde(default)]
     effort: Option<String>,
+    /// Effort choisi en cours de route, à donner à Codex avec le prochain message.
+    #[serde(default)]
+    effort_next: Option<String>,
     /// Taille sous laquelle aucun client ne descend.
     #[serde(default)]
     min: (u16, u16),
@@ -140,6 +143,7 @@ impl Record {
             permission_mode: None,
             model: None,
             effort: None,
+            effort_next: None,
             min: (0, 0),
             base: None,
         }
@@ -797,6 +801,36 @@ impl Sessions {
         owing.map(|entry| (describe(entry), entry.record.quit)).collect()
     }
 
+    /// Note l'effort choisi en cours de route, gardé à la réouverture. `pending` : l'outil ne l'aura
+    /// qu'au prochain message.
+    pub fn set_effort(&self, id: &str, effort: &str, pending: bool) {
+        let mut state = self.lock();
+        let Some(entry) = state.entries.get_mut(id) else { return };
+        // Vibe n'en accepte pas à la reprise : son propre réglage le porte.
+        if entry.record.kind != SessionKind::Assistant {
+            entry.record.effort = Some(effort.to_owned());
+        }
+        entry.record.effort_next = pending.then(|| effort.to_owned());
+        entry.traits.traits.effort = Some(effort.to_owned());
+        self.save(&state);
+        drop(state);
+        self.announce(id);
+    }
+
+    pub fn effort_next(&self, id: &str) -> Option<String> {
+        self.lock().entries.get(id)?.record.effort_next.clone()
+    }
+
+    /// Le prochain message est parti avec : sauf si un autre choix est arrivé entre-temps.
+    pub fn effort_taken(&self, id: &str, effort: &str) {
+        let mut state = self.lock();
+        let Some(entry) = state.entries.get_mut(id) else { return };
+        if entry.record.effort_next.as_deref() == Some(effort) {
+            entry.record.effort_next = None;
+            self.save(&state);
+        }
+    }
+
     pub fn hub(&self, id: &str) -> ApiResult<Arc<Hub>> {
         let state = self.lock();
         let entry = state.entries.get(id).ok_or_else(unknown)?;
@@ -1044,6 +1078,8 @@ impl Sessions {
         }
         record.tracked = Tracked::default();
         record.quit = false;
+        // La commande de réouverture le donne déjà.
+        record.effort_next = None;
         record.reopened_at_ms = now_ms();
         (record.hooks, record.started) = (record.kind == SessionKind::Claude, false);
         if record.kind == SessionKind::Codex {
@@ -1616,7 +1652,13 @@ fn describe(entry: &Entry) -> Session {
         tool_left: hub.is_some() && record.quit,
         permission_mode: traits.mode.or(record.permission_mode.filter(|_| own)).filter(|_| alive),
         model: traits.model.clone().or(record.model.clone().filter(|_| own)).filter(|_| alive),
-        effort: traits.effort.clone().or(record.effort.clone().filter(|_| own)).filter(|_| alive),
+        effort: record
+            .effort_next
+            .clone()
+            .filter(|_| own)
+            .or_else(|| traits.effort.clone())
+            .or_else(|| record.effort.clone().filter(|_| own))
+            .filter(|_| alive),
         foreground: hub.and_then(|hub| hub.foreground()),
         title: hub.filter(|_| !record.named).and_then(|hub| task(entry, hub.title()?)),
         waiting: waiting.is_some(),

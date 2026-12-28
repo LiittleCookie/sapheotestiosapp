@@ -105,6 +105,15 @@ public struct MerjaAPI: Sendable {
       if let name { try box.encode(name, forKey: .name) } else { try box.encodeNil(forKey: .name) }
     }
   }
+  /// Modèles et niveaux de réflexion d'une session à ouvrir (capacité `sessions.advice`).
+  public func launchOptions(_ wanted: LaunchRequest) async throws -> LaunchOptions {
+    try Self.decode(from: await call("POST", "/v1/launch-options", wanted, timeout: 30))
+  }
+  /// Capacité `sessions.effort`, comme `setEffort`.
+  public func effort(_ id: String) async throws -> SessionEffort { try await get("/v1/sessions/\(id)/effort", timeout: 30) }
+  public func setEffort(_ id: String, to level: String, asDefault: Bool) async throws {
+    _ = try await call("POST", "/v1/sessions/\(id)/effort", SetEffort(asDefault: asDefault, level: level), timeout: 30)
+  }
   public func close(_ id: String) async throws { _ = try await call("DELETE", "/v1/sessions/\(id)") }
   public func reopen(_ id: String) async throws -> Session {
     try Self.decode(from: await call("POST", "/v1/sessions/\(id)/reopen", timeout: 30))

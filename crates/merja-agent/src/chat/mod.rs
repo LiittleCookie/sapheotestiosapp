@@ -6,6 +6,7 @@
 pub(crate) mod claude;
 pub mod codex;
 mod dialog;
+mod effort;
 mod folder;
 mod follow;
 pub mod hook;
@@ -939,9 +940,16 @@ impl Chats {
             }
             let follower = follower.ok_or_else(starting)?;
             self.keep_point(id, &text).await;
-            return match follower.0.send(&text, &images).await? {
-                Outgoing::Turn => Ok(()),
-                Outgoing::Terminal => self.paste(id, &info, &text, &images).await,
+            let effort = self.0.sessions.effort_next(id);
+            return match follower.0.send(&text, &images, effort.clone()).await? {
+                (Outgoing::Turn, opened) => {
+                    // Ajouté à un tour déjà commencé, il n'a rien changé : il repartira.
+                    if let Some(effort) = effort.filter(|_| opened) {
+                        self.0.sessions.effort_taken(id, &effort);
+                    }
+                    Ok(())
+                }
+                (Outgoing::Terminal, _) => self.paste(id, &info, &text, &images).await,
             };
         }
         let watch = self.0.watch(id);
@@ -1185,6 +1193,13 @@ impl Chats {
         watch.settled = Some(Instant::now());
         self.0.publish(id, &mut watch, &info);
         sent.map(|()| None).map_err(|_| closed())
+    }
+
+    /// Le service de Codex tient-il cette conversation ? Sans lui, rien ne peut lui être réglé.
+    pub(crate) async fn codex_serves(&self, id: &str) -> ApiResult<()> {
+        let info = self.0.conversation(id)?;
+        let follower = self.0.codex(id, &info, |view| view.follower.clone());
+        follower.ok_or_else(starting)?.0.serves().await
     }
 
     pub async fn commands(&self, id: &str) -> ApiResult<Vec<ChatCommand>> {

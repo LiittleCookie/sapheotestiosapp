@@ -153,6 +153,27 @@ public struct Advice: Codable, Hashable, Sendable {
   }
 }
 
+public enum AdviceReason: String, Codable, Hashable, Sendable, CaseIterable {
+  case smallChange = "small_change"
+  case draft
+  case question
+  case feature
+  case bug
+  case edgeCases = "edge_cases"
+  case refactor
+  case tests
+  case design
+  case security
+  case performance
+  case large
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
 public struct AgentBuild: Codable, Hashable, Sendable {
   /// Empreinte courte du binaire.
   public var buildId: String
@@ -358,6 +379,17 @@ public struct Branch: Codable, Hashable, Sendable {
     case name
     case remote
     case upstream
+  }
+}
+
+/// Ce que devient la conversation déjà lue par le modèle quand l'effort change.
+public enum CacheEffect: String, Codable, Hashable, Sendable, CaseIterable {
+  case kept
+  case lost
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
   }
 }
 
@@ -881,6 +913,18 @@ public enum ChoiceEffect: String, Codable, Hashable, Sendable, CaseIterable {
   }
 }
 
+public enum ChosenFrom: String, Codable, Hashable, Sendable, CaseIterable {
+  case saved
+  case advice
+  case model
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
 public struct ClaimPairing: Codable, Hashable, Sendable {
   public var code: String
   public var deviceName: String
@@ -1297,6 +1341,64 @@ public enum DigestState: String, Codable, Hashable, Sendable, CaseIterable {
   case waiting
   case limited
   case done
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public struct EffortAdvice: Codable, Hashable, Sendable {
+  public var level: String
+  public var reason: AdviceReason
+
+  public init(level: String, reason: AdviceReason) {
+    self.level = level
+    self.reason = reason
+  }
+}
+
+public struct EffortChoice: Codable, Hashable, Sendable {
+  public var from: ChosenFrom
+  public var level: String?
+
+  public init(from: ChosenFrom, level: String? = nil) {
+    self.from = from
+    self.level = level
+  }
+}
+
+public struct EffortLevel: Codable, Hashable, Sendable, Identifiable {
+  /// Nom donné par l'outil, à lui renvoyer.
+  public var id: String
+  public var step: EffortStep?
+
+  public init(id: String, step: EffortStep? = nil) {
+    self.id = id
+    self.step = step
+  }
+}
+
+public enum EffortScope: String, Codable, Hashable, Sendable, CaseIterable {
+  case session
+  case `default`
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+/// Place d'un niveau, du plus léger au plus poussé, commune à tous les outils.
+public enum EffortStep: String, Codable, Hashable, Sendable, CaseIterable {
+  case off
+  case light
+  case medium
+  case strong
+  case stronger
+  case max
   /// Valeur d'un agent plus récent.
   case unknown
 
@@ -2010,6 +2112,72 @@ public enum JobState: String, Codable, Hashable, Sendable, CaseIterable {
   }
 }
 
+public struct LaunchEffort: Codable, Hashable, Sendable {
+  public var advice: EffortAdvice?
+  /// Niveau à montrer comme choisi : l'enregistré, sinon le conseillé, sinon celui du modèle.
+  public var chosen: EffortChoice
+  /// Appliqué si on ne demande rien.
+  public var current: String?
+  /// Du plus léger au plus poussé.
+  public var levels: [EffortLevel]
+  /// Enregistré par l'utilisateur dans l'outil.
+  public var saved: String?
+
+  public init(advice: EffortAdvice? = nil, chosen: EffortChoice, current: String? = nil, levels: [EffortLevel], saved: String? = nil) {
+    self.advice = advice
+    self.chosen = chosen
+    self.current = current
+    self.levels = levels
+    self.saved = saved
+  }
+}
+
+public struct LaunchOptions: Codable, Hashable, Sendable {
+  public var effort: LaunchEffort?
+  /// Celui qui sera pris.
+  public var model: String?
+  /// Vide si l'outil ne les donne pas.
+  public var models: [ModelChoice]
+
+  public init(effort: LaunchEffort? = nil, model: String? = nil, models: [ModelChoice]) {
+    self.effort = effort
+    self.model = model
+    self.models = models
+  }
+}
+
+/// Ce qui va être ouvert : `POST /v1/launch-options`.
+public struct LaunchRequest: Codable, Hashable, Sendable {
+  public var accountId: String?
+  /// Outil du catalogue, pour le genre `assistant`.
+  public var assistant: String?
+  /// Dossier de départ. Par défaut, le home.
+  public var cwd: String?
+  public var kind: SessionKind
+  /// Modèle choisi, dans les mots de l'outil.
+  public var model: String?
+  /// Demande en cours d'écriture, pour le conseil. Ni gardée ni journalisée.
+  public var text: String?
+
+  public init(accountId: String? = nil, assistant: String? = nil, cwd: String? = nil, kind: SessionKind, model: String? = nil, text: String? = nil) {
+    self.accountId = accountId
+    self.assistant = assistant
+    self.cwd = cwd
+    self.kind = kind
+    self.model = model
+    self.text = text
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case accountId = "account_id"
+    case assistant
+    case cwd
+    case kind
+    case model
+    case text
+  }
+}
+
 public struct Library: Codable, Hashable, Sendable {
   public var banks: [Bank]
   public var installed: [InstalledSkill]
@@ -2509,6 +2677,21 @@ public struct Merged: Codable, Hashable, Sendable {
   public init(pending: Bool, state: PullState) {
     self.pending = pending
     self.state = state
+  }
+}
+
+public struct ModelChoice: Codable, Hashable, Sendable, Identifiable {
+  public var description: String?
+  public var id: String
+  public var name: String
+  /// Ancien modèle, à ranger à part.
+  public var older: Bool
+
+  public init(description: String? = nil, id: String, name: String, older: Bool) {
+    self.description = description
+    self.id = id
+    self.name = name
+    self.older = older
   }
 }
 
@@ -3922,9 +4105,13 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
   /// Travailler dans une copie du projet, toujours la même, plutôt que dans le dossier.
   public var copy: Bool
   public var cwd: String
+  public var effort: String?
   public var enabled: Bool
   /// Claude ou Codex.
   public var kind: SessionKind
+  /// Modèle et effort demandés à chaque passage, dans les mots de l'outil. Capacité
+  /// `sessions.advice`.
+  public var model: String?
   public var name: String
   public var rhythm: Rhythm
   /// La demande envoyée à l'outil.
@@ -3940,12 +4127,14 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
   /// Derniers passages, le plus récent d'abord.
   public var runs: [RoutineRun]
 
-  public init(accountId: String? = nil, copy: Bool = false, cwd: String, enabled: Bool, kind: SessionKind, name: String, rhythm: Rhythm, text: String, timezone: String, createdAtMs: Int, id: String, nextAtMs: Int? = nil, projectPath: String? = nil, runs: [RoutineRun]) {
+  public init(accountId: String? = nil, copy: Bool = false, cwd: String, effort: String? = nil, enabled: Bool, kind: SessionKind, model: String? = nil, name: String, rhythm: Rhythm, text: String, timezone: String, createdAtMs: Int, id: String, nextAtMs: Int? = nil, projectPath: String? = nil, runs: [RoutineRun]) {
     self.accountId = accountId
     self.copy = copy
     self.cwd = cwd
+    self.effort = effort
     self.enabled = enabled
     self.kind = kind
+    self.model = model
     self.name = name
     self.rhythm = rhythm
     self.text = text
@@ -3961,8 +4150,10 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
     case accountId = "account_id"
     case copy
     case cwd
+    case effort
     case enabled
     case kind
+    case model
     case name
     case rhythm
     case text
@@ -3979,8 +4170,10 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
     accountId = try box.decodeIfPresent(String.self, forKey: .accountId)
     copy = try box.decodeIfPresent(Bool.self, forKey: .copy) ?? false
     cwd = try box.decode(String.self, forKey: .cwd)
+    effort = try box.decodeIfPresent(String.self, forKey: .effort)
     enabled = try box.decode(Bool.self, forKey: .enabled)
     kind = try box.decode(SessionKind.self, forKey: .kind)
+    model = try box.decodeIfPresent(String.self, forKey: .model)
     name = try box.decode(String.self, forKey: .name)
     rhythm = try box.decode(Rhythm.self, forKey: .rhythm)
     text = try box.decode(String.self, forKey: .text)
@@ -4050,9 +4243,13 @@ public struct RoutineSettings: Codable, Hashable, Sendable {
   /// Travailler dans une copie du projet, toujours la même, plutôt que dans le dossier.
   public var copy: Bool
   public var cwd: String
+  public var effort: String?
   public var enabled: Bool
   /// Claude ou Codex.
   public var kind: SessionKind
+  /// Modèle et effort demandés à chaque passage, dans les mots de l'outil. Capacité
+  /// `sessions.advice`.
+  public var model: String?
   public var name: String
   public var rhythm: Rhythm
   /// La demande envoyée à l'outil.
@@ -4060,12 +4257,14 @@ public struct RoutineSettings: Codable, Hashable, Sendable {
   /// Fuseau de l'appareil qui l'a réglée, `Europe/Paris`.
   public var timezone: String
 
-  public init(accountId: String? = nil, copy: Bool = false, cwd: String, enabled: Bool, kind: SessionKind, name: String, rhythm: Rhythm, text: String, timezone: String) {
+  public init(accountId: String? = nil, copy: Bool = false, cwd: String, effort: String? = nil, enabled: Bool, kind: SessionKind, model: String? = nil, name: String, rhythm: Rhythm, text: String, timezone: String) {
     self.accountId = accountId
     self.copy = copy
     self.cwd = cwd
+    self.effort = effort
     self.enabled = enabled
     self.kind = kind
+    self.model = model
     self.name = name
     self.rhythm = rhythm
     self.text = text
@@ -4076,8 +4275,10 @@ public struct RoutineSettings: Codable, Hashable, Sendable {
     case accountId = "account_id"
     case copy
     case cwd
+    case effort
     case enabled
     case kind
+    case model
     case name
     case rhythm
     case text
@@ -4089,8 +4290,10 @@ public struct RoutineSettings: Codable, Hashable, Sendable {
     accountId = try box.decodeIfPresent(String.self, forKey: .accountId)
     copy = try box.decodeIfPresent(Bool.self, forKey: .copy) ?? false
     cwd = try box.decode(String.self, forKey: .cwd)
+    effort = try box.decodeIfPresent(String.self, forKey: .effort)
     enabled = try box.decode(Bool.self, forKey: .enabled)
     kind = try box.decode(SessionKind.self, forKey: .kind)
+    model = try box.decodeIfPresent(String.self, forKey: .model)
     name = try box.decode(String.self, forKey: .name)
     rhythm = try box.decode(Rhythm.self, forKey: .rhythm)
     text = try box.decode(String.self, forKey: .text)
@@ -4652,6 +4855,21 @@ public struct SessionAgent: Codable, Hashable, Sendable, Identifiable {
   }
 }
 
+/// Effort d'une session en cours : `GET /v1/sessions/{id}/effort`.
+public struct SessionEffort: Codable, Hashable, Sendable {
+  public var cache: CacheEffect
+  public var current: String?
+  public var levels: [EffortLevel]
+  public var scope: EffortScope
+
+  public init(cache: CacheEffect, current: String? = nil, levels: [EffortLevel], scope: EffortScope) {
+    self.cache = cache
+    self.current = current
+    self.levels = levels
+    self.scope = scope
+  }
+}
+
 public enum SessionKind: String, Codable, Hashable, Sendable, CaseIterable {
   case shell
   case claude
@@ -4713,6 +4931,30 @@ public struct SessionUsage: Codable, Hashable, Sendable {
     case observedAtMs = "observed_at_ms"
     case sessionId = "session_id"
     case tokens
+  }
+}
+
+/// `POST /v1/sessions/{id}/effort`. Refus : `effort_unavailable`, `invalid_effort`, `session_busy`,
+/// `effort_needs_default`, `effort_unchanged_screen`.
+public struct SetEffort: Codable, Hashable, Sendable {
+  /// Accord pour que ce niveau devienne le réglage par défaut de l'outil.
+  public var asDefault: Bool
+  public var level: String
+
+  public init(asDefault: Bool = false, level: String) {
+    self.asDefault = asDefault
+    self.level = level
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case asDefault = "as_default"
+    case level
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    asDefault = try box.decodeIfPresent(Bool.self, forKey: .asDefault) ?? false
+    level = try box.decode(String.self, forKey: .level)
   }
 }
 
@@ -4899,20 +5141,27 @@ public enum Speaker: String, Codable, Hashable, Sendable, CaseIterable {
 /// Il ouvre la pull request ; personne d'autre que l'utilisateur ne la fusionne.
 public struct StartIssue: Codable, Hashable, Sendable {
   public var accountId: String?
+  public var effort: String?
   /// Claude ou Codex.
   public var kind: SessionKind
+  /// Modèle et effort, dans les mots de l'outil. Capacité `sessions.advice`.
+  public var model: String?
   /// Consignes ajoutées par l'utilisateur.
   public var note: String?
 
-  public init(accountId: String? = nil, kind: SessionKind, note: String? = nil) {
+  public init(accountId: String? = nil, effort: String? = nil, kind: SessionKind, model: String? = nil, note: String? = nil) {
     self.accountId = accountId
+    self.effort = effort
     self.kind = kind
+    self.model = model
     self.note = note
   }
 
   enum CodingKeys: String, CodingKey {
     case accountId = "account_id"
+    case effort
     case kind
+    case model
     case note
   }
 }

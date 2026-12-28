@@ -51,7 +51,9 @@
   "digest",
   "issues",
   "projects.worktrees",
-  "projects.labels"
+  "projects.labels",
+  "sessions.advice",
+  "sessions.effort"
  ],
  "started_at_ms": 1798156062219,
  "uptime_s": 860000,

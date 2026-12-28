@@ -60,9 +60,11 @@ cat > "$HOME/.local/bin/codex" <<'FAUX'
 case "${1:-}" in
   --version) echo "codex-cli 0.150.0"; exit ;;
   login) [ "${2:-}" = status ] && { echo "Not logged in" >&2; exit 1; } ;;
+  app-server) [ -z "${2:-}" ] && exec node "$HOME/.local/bin/codex-models.js" ;;
 esac
 echo "Faux Codex pour la démonstration"; exec bash --norc
 FAUX
+cp "$(dirname "$0")/codex-models.js" "$HOME/.local/bin/codex-models.js"
 # Faux gh : pull requests inventées, sans compte ni réseau.
 cp "$(dirname "$0")/gh.js" "$HOME/.local/bin/gh"
 chmod +x "$HOME/.local/bin/claude" "$HOME/.local/bin/codex" "$HOME/.local/bin/gh"

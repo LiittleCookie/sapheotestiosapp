@@ -5,7 +5,9 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
-use tokio::process::Command;
+use serde_json::Value;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
 #[derive(Debug, Clone)]
 pub struct Output {
@@ -46,6 +48,35 @@ pub fn forget_ai_session(command: &mut Command) {
         if name.to_string_lossy().starts_with("CLAUDE") {
             command.env_remove(name);
         }
+    }
+}
+
+/// Programme qui répond ligne par ligne à ce qu'on lui écrit en JSON. Son entrée reste ouverte
+/// tant qu'on le garde, et il est tué avec.
+pub struct Talk {
+    _child: Child,
+    input: ChildStdin,
+    output: Lines<BufReader<ChildStdout>>,
+}
+
+impl Talk {
+    pub fn start(mut command: Command) -> Option<Self> {
+        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        let mut child = command.spawn().ok()?;
+        let input = child.stdin.take()?;
+        let output = BufReader::new(child.stdout.take()?).lines();
+        Some(Self { _child: child, input, output })
+    }
+
+    pub async fn say(&mut self, message: &Value) -> Option<()> {
+        self.input.write_all(format!("{message}\n").as_bytes()).await.ok()
+    }
+
+    /// Ligne suivante ; ce qui n'est pas du JSON vaut `null`, et la sortie brute est rendue aussi.
+    pub async fn hear(&mut self) -> Option<(String, Value)> {
+        let line = self.output.next_line().await.ok()??;
+        let message = serde_json::from_str(&line).unwrap_or_default();
+        Some((line, message))
     }
 }
 
