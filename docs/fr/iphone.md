@@ -105,6 +105,9 @@ l'oublie.
 enregistré dans l'outil reste choisi s'il existe. Le même choix sert aux tâches programmées et aux tickets confiés ; dans une
 conversation, il est dans le menu **Plus**. [Ce que permet chaque outil](outils.md#la-réflexion-de-lia).
 
+**Voir ce qui a été contrôlé.** Après une modification du code, une ligne sous la dernière réponse dit quels tests, types, lint et build
+ont tourné. Un toucher montre le détail et **Lancer les contrôles**. [Comme sur le Mac](app.md#ce-qui-a-été-contrôlé).
+
 **Voir ce qu'un agent attend.** Contrôles d'une pull request, serveur, autre session : l'attente est affichée au-dessus du champ, avec
 son heure limite et un bouton **Ne plus attendre**. Merja écrit à l'agent quand c'est prêt, iPhone éteint ou non.
 

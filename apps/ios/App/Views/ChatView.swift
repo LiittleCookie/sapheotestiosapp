@@ -4,6 +4,7 @@ import SwiftUI
 struct ChatView: View {
   @Environment(AppModel.self) private var model
   @Environment(ServerStore.self) private var store
+  @Environment(\.scenePhase) private var phase
   var session: Session
   var openTerminal: () -> Void
   var talk: () -> Void
@@ -31,6 +32,10 @@ struct ChatView: View {
       .task(id: Flagged(session: session.id, isOn: session.topic, can: store.can("sessions.topic"))) {
         await conversation.readTopic(capable: store.can("sessions.topic"), flagged: session.topic)
       }
+      // Fin d'un tour, conversation changée au repos, retour dans l'app.
+      .task(id: Proven(revision: conversation.chat?.revision, busy: conversation.chat?.busy, can: store.can("sessions.proofs"), isActive: phase == .active)) {
+        if phase == .active { await conversation.readProofs(capable: store.can("sessions.proofs")) }
+      }
       // Un tour fini : la conversation a peut-être beaucoup grossi.
       .task(id: conversation.chat?.busy) { await store.read(.usage) }
       // Une demande de plus : l'agent vient de garder un état.
@@ -47,6 +52,13 @@ struct ChatView: View {
 
   /// Ni un agent reconnu dans un terminal ni un autre outil n'ont de points de retour.
   private var keepsPoints: Bool { store.can("sessions.points") && (session.kind == .claude || session.kind == .codex) }
+
+  private struct Proven: Hashable {
+    var revision: Int?
+    var busy: Bool?
+    var can: Bool
+    var isActive: Bool
+  }
 
   private struct Awaited: Hashable {
     var count: Int
@@ -151,6 +163,7 @@ struct ChatThread: View {
           let running = chat.agents.filter { $0.state == .running }
           if !running.isEmpty { Subagents(agents: running, session: session.id) }
           if chat.busy, chat.requests.isEmpty { Working(tool: session.toolName) }
+          if !conversation.proofs.isEmpty, !chat.busy, chat.requests.isEmpty, conversation.outgoing.isEmpty { ProofLine(conversation: conversation) }
           tail
         } else if let failure = conversation.failure { FailureView(failure: failure) { await conversation.read() } } else {
           ProgressView().controlSize(.large).frame(maxWidth: .infinity).padding(.vertical, 80)

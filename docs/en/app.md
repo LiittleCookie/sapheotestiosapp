@@ -209,6 +209,13 @@ When an agent waits for a pull request's checks, a server or another session, Me
 The wait is shown above the field, with its time limit; **Ne plus attendre** (stop waiting) ends it. In the list, the session shows
 "Reprendra seul" (will carry on by itself). [What each tool allows](tools.md#waiting-without-a-loop).
 
+### What was checked
+
+When the agent has finished after changing code, a line under its last reply tells what really ran since, for instance
+`Tests réussis · Types réussis · Lint pas lancé` (tests passed, types passed, lint not run). A click shows the command, the time and the
+counts. **Lancer les contrôles** (run the checks) lines up a request to run what is missing.
+[What each state means](driving.md#proof-of-completion).
+
 ### Carrying on in a new session
 
 A long conversation is read again in full for every reply. **Continuer dans une nouvelle session** (carry on in a new session), in a

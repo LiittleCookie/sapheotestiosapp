@@ -213,6 +213,12 @@ Quand un agent attend les contrôles d'une pull request, un serveur ou une autre
 c'est prêt. L'attente est affichée au-dessus du champ, avec son heure limite ; **Ne plus attendre** l'arrête. Dans la liste, la session
 affiche « Reprendra seul ». [Ce que permet chaque outil](outils.md#attendre-sans-boucle).
 
+### Ce qui a été contrôlé
+
+Quand l'agent a rendu la main après avoir modifié du code, une ligne sous sa dernière réponse dit ce qui a vraiment tourné depuis, par
+exemple `Tests réussis · Types réussis · Lint pas lancé`. Un clic montre la commande, l'heure et les comptes. **Lancer les contrôles**
+met à la suite la demande de lancer ce qui manque. [Ce que veut dire chaque état](piloter.md#preuve-de-fin).
+
 ### Continuer dans une nouvelle session
 
 Une longue conversation se relit en entier à chaque réponse. **Continuer dans une nouvelle session**, dans le menu d'une session ou quand la

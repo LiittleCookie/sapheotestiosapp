@@ -114,6 +114,32 @@ export const chat = {
     into: (name: string) => `Continuée dans « ${name} »`,
   },
 
+  proofs: {
+    title: "Contrôles depuis la dernière modification",
+    spoken: (said: string[]) => `Preuve de fin : ${said.join(", ")}`,
+    run: "Lancer les contrôles",
+    kinds: {
+      tests: { name: "Tests", partly: "Une partie des tests réussie" },
+      types: { name: "Types", partly: "Une partie des types réussie" },
+      lint: { name: "Lint", partly: "Lint réussi en partie" },
+      build: { name: "Build", partly: "Build réussi en partie" },
+    },
+    otherKind: { name: "Contrôle", partly: "Contrôle réussi en partie" },
+    /** Singulier, puis pluriel. */
+    states: {
+      passed: ["réussi", "réussis"],
+      failed: ["échoué", "échoués"],
+      not_run: ["pas lancé", "pas lancés"],
+      unconfirmed: ["non confirmé", "non confirmés"],
+      running: ["en cours", "en cours"],
+      stale: ["à relancer", "à relancer"],
+    },
+    stale: "Code modifié depuis",
+    unproven: "Lancé, mais rien ne prouve son résultat",
+    maybe: "Peut-être lancé par un script ou un sous-agent",
+    unknown: "Mettez Merja à jour pour lire ce résultat",
+  },
+
   topic: {
     title: "Cette demande porte sur autre chose",
     open: "Ouvrir une nouvelle session",

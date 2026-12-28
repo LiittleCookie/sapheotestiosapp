@@ -3108,6 +3108,86 @@ public struct PromptSettings: Codable, Hashable, Sendable {
   }
 }
 
+public struct Proof: Codable, Hashable, Sendable {
+  public var atMs: Int?
+  public var failed: Int?
+  public var kind: ProofKind
+  /// Commande lancée, abrégée.
+  public var label: String?
+  /// Une partie seulement : un fichier, un filtre, un paquet.
+  public var partial: Bool
+  public var passed: Int?
+  public var skipped: Int?
+  public var state: ProofState
+
+  public init(atMs: Int? = nil, failed: Int? = nil, kind: ProofKind, label: String? = nil, partial: Bool, passed: Int? = nil, skipped: Int? = nil, state: ProofState) {
+    self.atMs = atMs
+    self.failed = failed
+    self.kind = kind
+    self.label = label
+    self.partial = partial
+    self.passed = passed
+    self.skipped = skipped
+    self.state = state
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case atMs = "at_ms"
+    case failed
+    case kind
+    case label
+    case partial
+    case passed
+    case skipped
+    case state
+  }
+}
+
+public enum ProofKind: String, Codable, Hashable, Sendable, CaseIterable {
+  case tests
+  case types
+  case lint
+  case build
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public enum ProofState: String, Codable, Hashable, Sendable, CaseIterable {
+  case passed
+  case failed
+  case stale
+  case notRun = "not_run"
+  case unconfirmed
+  case running
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public struct Proofs: Codable, Hashable, Sendable {
+  /// Dernière modification du code, si elle est datée.
+  public var changedAtMs: Int?
+  /// Vide si la session n'a pas modifié de code, ou tant que l'outil travaille.
+  public var items: [Proof]
+
+  public init(changedAtMs: Int? = nil, items: [Proof]) {
+    self.changedAtMs = changedAtMs
+    self.items = items
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case changedAtMs = "changed_at_ms"
+    case items
+  }
+}
+
 public struct Pull: Codable, Hashable, Sendable {
   public var added: Int
   /// Une relecture est demandée au compte connecté, ou à une de ses équipes.
