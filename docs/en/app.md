@@ -133,6 +133,9 @@ It is the same session: what is sent from one side shows on the other. The choic
   are erased from the server when you end the session, after seven days at the latest.
 - **Files**: PDF, archive, text or anything else, the same way, ten attachments per message at most and 100 MB per file. They
   are sent as is and erased like images.
+- **PDF as text**: your server extracts the text of an attached PDF and gives it to the tool along with the original, which
+  stays available. The extraction sends nothing to another service. A scan, with no text, is sent as is: there is no
+  character recognition. It needs an up-to-date agent on the server.
 
 **An agent started by hand**, or by another program, in a Merja terminal is recognized: its name, account and state are shown,
 and the "Conversation" button appears. The terminal stays on screen until you pick the conversation. There you can read the

@@ -1,18 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { attached } from "./attached";
 
-const path = (name: string) => `/h/.local/state/merja/files/abc-1/${"0a".repeat(16)}/${name}`;
+const path = (name: string, folder = "0a") =>
+  `/h/.local/state/merja/files/abc-1/${folder.repeat(16)}/${name}`;
+const plain = (name: string) => ({ name, extracted: false });
+const read = (name: string) => ({ name, extracted: true });
 
 describe("fichiers joints d'un message", () => {
   it("montre le nom à la place du chemin ajouté à la fin", () => {
     expect(attached(`Relis ceci\n${path("devis 2.pdf")}\n${path("notes.txt")}`)).toEqual({
       text: "Relis ceci",
-      files: ["devis 2.pdf", "notes.txt"],
+      files: [plain("devis 2.pdf"), plain("notes.txt")],
     });
   });
 
   it("retire la phrase écrite pour un message sans texte", () => {
-    expect(attached(`Fichier joint :\n${path("a.zip")}`)).toEqual({ text: "", files: ["a.zip"] });
+    expect(attached(`Fichier joint :\n${path("a.zip")}`)).toEqual({
+      text: "",
+      files: [plain("a.zip")],
+    });
     expect(attached(`Fichiers joints :\n${path("a")}\n${path("b")}`).text).toBe("");
   });
 
@@ -22,5 +28,45 @@ describe("fichiers joints d'un message", () => {
     const middle = `${path("a.txt")}\net dis-moi`;
     expect(attached(middle)).toEqual({ text: middle, files: [] });
     expect(attached("/h/files/abc/123/court.txt").files).toEqual([]);
+  });
+
+  it("ne montre que l'original quand son texte est à côté de lui", () => {
+    expect(attached(`Relis\n${path("facture.pdf.md")}\n${path("facture.pdf")}`)).toEqual({
+      text: "Relis",
+      files: [read("facture.pdf")],
+    });
+    expect(attached(`Fichiers joints :\n${path("facture.md")}\n${path("facture")}`)).toEqual({
+      text: "",
+      files: [read("facture")],
+    });
+  });
+
+  it("garde la ligne qui signale un scan, sans l'annonce des fichiers", () => {
+    const note = "Pas de texte extrait de scan.pdf : ouvrez l'original.";
+    expect(attached(`${note}\nFichier joint :\n${path("scan.pdf")}`)).toEqual({
+      text: note,
+      files: [plain("scan.pdf")],
+    });
+  });
+
+  it("laisse un fichier seul tel quel", () => {
+    expect(attached(path("facture.pdf")).files).toEqual([plain("facture.pdf")]);
+    expect(attached(path("facture.pdf.md")).files).toEqual([plain("facture.pdf.md")]);
+  });
+
+  it("garde un .md joint par l'utilisateur, rangé dans un autre dossier", () => {
+    const message = `${path("facture.pdf.md", "0b")}\n${path("facture.pdf")}`;
+    expect(attached(message).files).toEqual([plain("facture.pdf.md"), plain("facture.pdf")]);
+  });
+
+  it("reconnaît chaque paire parmi plusieurs fichiers", () => {
+    const message = [
+      path("a.pdf.md"),
+      path("a.pdf"),
+      path("notes.md", "0b"),
+      path("b.pdf.md", "0c"),
+      path("b.pdf", "0c"),
+    ].join("\n");
+    expect(attached(message).files).toEqual([read("a.pdf"), plain("notes.md"), read("b.pdf")]);
   });
 });

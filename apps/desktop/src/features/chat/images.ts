@@ -21,7 +21,7 @@ export interface Attachment {
   /** Absent tant que l'image ou le fichier n'est pas arrivé sur le serveur. */
   id: string | undefined;
   /** Présent pour un fichier qui n'est pas une image. */
-  file?: { name: string; size: number | undefined };
+  file?: { name: string; size: number | undefined; text?: Schemas["SavedFile"]["text"] };
   /** Le fichier n'est pas parti : il reste là jusqu'à ce qu'on le retire. */
   failure?: Failure;
 }
@@ -98,7 +98,7 @@ export async function sendImage(server: string, session: string, file: Blob) {
 
 /** Vignettes des images déjà envoyées, pour les retrouver quand une demande à la suite est modifiée. */
 const thumbs = new Map<string, string>();
-/** De même pour le nom et la taille des fichiers. */
+/** De même pour ce que l'on sait des fichiers. */
 const names = new Map<string, NonNullable<Attachment["file"]>>();
 
 interface Contents {
@@ -161,7 +161,7 @@ export class Tray {
         name: file.name,
         data: await base64(file),
       });
-      const kept = { name: sent.name, size: sent.size };
+      const kept = { name: sent.name, size: sent.size, text: sent.text };
       names.set(sent.id, kept);
       change({ id: sent.id, file: kept });
     } catch (error) {

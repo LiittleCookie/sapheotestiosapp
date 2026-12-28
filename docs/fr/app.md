@@ -135,6 +135,9 @@ avec ⌘J. C'est la même session : ce qui part d'un côté se voit de l'autre. 
   effacées du serveur quand vous terminez la session, au plus tard après sept jours.
 - **Fichiers** : PDF, archive, texte ou autre, par les mêmes gestes, dix pièces au plus par message et 100 Mo par fichier. Ils
   partent tels quels et s'effacent comme les images.
+- **PDF en texte** : votre serveur extrait le texte d'un PDF joint et le donne à l'outil avec l'original, qui reste
+  disponible. L'extraction n'envoie rien à un autre service. Un scan, sans texte, part tel quel : il n'y a pas de
+  reconnaissance de caractères. Il faut un agent à jour sur le serveur.
 
 **Un agent lancé à la main**, ou par un autre programme, dans un terminal de Merja est reconnu : son nom, son compte et son
 état s'affichent, et le bouton Conversation apparaît. Le terminal reste affiché tant que vous n'avez pas choisi la

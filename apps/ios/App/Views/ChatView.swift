@@ -146,7 +146,7 @@ struct ChatThread: View {
             PassageView(passage: passage, session: session, agents: chat.agents, rewind: back(passage, anchors))
           }
           ForEach(conversation.outgoing) { message in
-            UserBubble(text: message.text, images: message.images, files: message.files, isWaiting: true)
+            UserBubble(text: message.text, images: message.images, files: message.files.map { .init(name: $0) }, isWaiting: true)
           }
           let running = chat.agents.filter { $0.state == .running }
           if !running.isEmpty { Subagents(agents: running, session: session.id) }
@@ -264,11 +264,11 @@ struct PassageView: View {
 private struct UserBubble: View {
   var text: String
   var images: Int
-  var files: [String]
+  var files: [Attached.Sent]
   var isWaiting: Bool
 
   private var spoken: String {
-    let joined = (images > 0 ? [Format.plural(images, "image jointe", "images jointes")] : []) + files.map { "fichier \($0)" }
+    let joined = (images > 0 ? [Format.plural(images, "image jointe", "images jointes")] : []) + files.map { $0.extracted ? "fichier \($0.name), texte extrait" : "fichier \($0.name)" }
     return (["Vous : \(text)"] + joined).joined(separator: ", ")
   }
 
@@ -282,8 +282,9 @@ private struct UserBubble: View {
           .opacity(isWaiting ? 0.65 : 1)
       }
       if images > 0 { Text(Format.plural(images, "image jointe", "images jointes")).font(.caption).foregroundStyle(Ink.soft) }
-      ForEach(Array(files.enumerated()), id: \.offset) { _, name in
-        Label(name, systemImage: "doc").font(.caption).foregroundStyle(Ink.soft).lineLimit(1).truncationMode(.middle)
+      ForEach(Array(files.enumerated()), id: \.offset) { _, file in
+        Label(file.name, systemImage: "doc").font(.caption).foregroundStyle(Ink.soft).lineLimit(1).truncationMode(.middle)
+        if file.extracted { Text("Texte extrait").font(.caption2).foregroundStyle(Ink.soft) }
       }
       if isWaiting { Text("Envoyé, sera lu à la prochaine étape").font(.caption).foregroundStyle(Ink.soft) }
     }

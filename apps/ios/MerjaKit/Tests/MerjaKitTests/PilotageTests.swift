@@ -149,12 +149,46 @@ private func session(_ kind: SessionKind, assistant: String? = nil, agent: ChatA
 
   @Test func showsSentPathsAsNames() {
     let path = "/home/x/.local/state/merja/files/s1/\(id)/Devis été.pdf"
-    #expect(Attached.sent("Lis ceci\n\(path)") == (text: "Lis ceci", files: ["Devis été.pdf"]))
-    #expect(Attached.sent("Fichiers joints :\n\(path)\n\(path)") == (text: "", files: ["Devis été.pdf", "Devis été.pdf"]))
+    #expect(Attached.sent("Lis ceci\n\(path)") == (text: "Lis ceci", files: [.init(name: "Devis été.pdf")]))
+    #expect(Attached.sent("Fichiers joints :\n\(path)\n\(path)") == (text: "", files: [.init(name: "Devis été.pdf"), .init(name: "Devis été.pdf")]))
     // Au milieu du message, ou sans la forme exacte, un chemin reste du texte.
     for text in ["\(path)\nmerci", "/home/x/files/s1/abc/a.pdf", "src/files/s1/\(id)/a.pdf", "Fichier joint :"] {
       #expect(Attached.sent(text) == (text: text, files: []))
     }
+  }
+
+  private func path(_ name: String, folder: String = "0f") -> String {
+    "/home/x/.local/state/merja/files/s1/\(String(repeating: folder, count: 16))/\(name)"
+  }
+
+  @Test func showsOnlyTheOriginalNextToItsText() {
+    let one = Attached.sent("Lis\n\(path("facture.pdf.md"))\n\(path("facture.pdf"))")
+    #expect(one == (text: "Lis", files: [.init(name: "facture.pdf", extracted: true)]))
+    let bare = Attached.sent("Fichiers joints :\n\(path("facture.md"))\n\(path("facture"))")
+    #expect(bare == (text: "", files: [.init(name: "facture", extracted: true)]))
+  }
+
+  @Test func keepsTheNoteAboutAScanWithoutTheAnnouncement() {
+    let note = "Pas de texte extrait de scan.pdf : ouvrez l'original."
+    let sent = Attached.sent("\(note)\nFichier joint :\n\(path("scan.pdf"))")
+    #expect(sent == (text: note, files: [.init(name: "scan.pdf")]))
+  }
+
+  @Test func leavesALoneFileAsItIs() {
+    #expect(Attached.sent(path("facture.pdf")).files == [.init(name: "facture.pdf")])
+    #expect(Attached.sent(path("facture.pdf.md")).files == [.init(name: "facture.pdf.md")])
+  }
+
+  @Test func keepsTheUsersOwnMarkdownFromAnotherFolder() {
+    let message = "\(path("facture.pdf.md", folder: "0b"))\n\(path("facture.pdf"))"
+    #expect(Attached.sent(message).files == [.init(name: "facture.pdf.md"), .init(name: "facture.pdf")])
+  }
+
+  @Test func pairsEachFileAmongSeveral() {
+    let message = [
+      path("a.pdf.md"), path("a.pdf"), path("notes.md", folder: "0b"), path("b.pdf.md", folder: "0c"), path("b.pdf", folder: "0c"),
+    ].joined(separator: "\n")
+    #expect(Attached.sent(message).files == [.init(name: "a.pdf", extracted: true), .init(name: "notes.md"), .init(name: "b.pdf", extracted: true)])
   }
 }
 
@@ -287,7 +321,7 @@ private actor TerminalQuestion: Wire {
     #expect(saved.id.count == 32)
     try await api.say(session.id, "Lis", files: [saved.id])
     let said = try await api.chat(session.id).items.compactMap { if case .user(let said) = $0.content { said.text } else { nil } }
-    #expect(said.contains { Attached.sent($0) == (text: "Lis", files: ["devis.pdf"]) })
+    #expect(said.contains { Attached.sent($0) == (text: "Lis", files: [.init(name: "devis.pdf")]) })
   }
 }
 
