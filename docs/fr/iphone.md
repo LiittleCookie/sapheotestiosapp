@@ -103,7 +103,9 @@ l'oublie.
 
 **Dicter.** Touchez le micro du champ, parlez, puis la coche. Le texte rejoint votre brouillon et ne part jamais seul. Par
 défaut, l'iPhone transcrit lui-même, sans rien envoyer à Apple. Pour mieux reconnaître les mots techniques, choisissez un
-service dans **Réglages**, **Dictée** : [les mêmes que sur le Mac](app.md#dicter-un-message), avec un réglage partagé.
+service dans **Réglages**, **Dictée** : [les mêmes que sur le Mac](app.md#dicter-un-message), avec un réglage partagé. Avant
+le premier envoi, l'iPhone demande votre accord, une fois par service. Si vous refusez, il transcrit seul. Vous changez d'avis
+sur le même écran. Un service installé sur votre serveur (`127.0.0.1`) ne demande rien.
 
 **Mettre à la suite.** Quand l'agent travaille, un bouton à côté du micro garde votre demande pour après. Votre serveur
 l'enverra, iPhone éteint ou non. Touchez « … » sur une demande pour la modifier, l'envoyer maintenant ou la retirer :
@@ -293,7 +295,8 @@ votre compte développeur.
 Ce qu'il faut savoir :
 
 - Le contenu part chiffré (AES-256-GCM), avec une clé que seuls cet iPhone et votre serveur connaissent. Apple
-  voit un texte générique, « Un agent vous attend », le moment et la taille de l'envoi.
+  voit un texte générique, « Un agent vous attend », le type d'événement, le son, des identifiants techniques, le moment et
+  la taille de l'envoi. Ni le nom du serveur, ni celui des sessions, ni la commande à autoriser.
 - La clé `.p8` reste sur le serveur, dans un fichier lisible par votre seul utilisateur, et n'en ressort pas.
   Elle permet d'envoyer des notifications à **toutes** les apps de votre compte développeur : gardez-la sur un
   serveur de confiance, et révoquez-la chez Apple au moindre doute.
