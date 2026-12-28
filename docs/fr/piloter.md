@@ -287,7 +287,8 @@ merja "http://merja/v1/sessions/$ID/chat/messages" -d '{"text": "Relis ce devis"
 Un PDF est reconnu à son contenu, quel que soit son nom. L'agent en tire le texte, page par page, dans `<nom>.md` à côté de l'original,
 et le message cite ce fichier puis l'original, suivi de « (original, seulement si le texte ne suffit pas) ». La réponse à l'envoi porte `text` : `extracted`, ou `missing` (scan, mot de passe, fichier
 abîmé, lecture trop longue) ; le champ est absent pour un autre fichier, ou tant que la lecture n'est pas finie. L'envoi l'attend 2 s au
-plus, le départ du message 10 s au plus, puis part avec l'original seul. Sans texte, une ligne avant les chemins le dit à l'outil. Le
+plus, le départ du message 10 s au plus, puis part avec l'original seul. Sans texte, le chemin est
+suivi de « (aucun texte à extraire, à ouvrir tel quel) ». Le
 `.md` est coupé à 2 Mo, compte dans le total de la session et s'efface avec l'original. Aucune reconnaissance de caractères, aucune image
 décrite.
 

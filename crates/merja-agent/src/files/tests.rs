@@ -177,7 +177,7 @@ async fn a_pdf_never_holds_the_upload_and_its_text_goes_before_it() {
         original.display()
     );
     assert_eq!(attach(&paths, "s1", "lis", &ids).unwrap(), format!("lis\n{both}"));
-    assert_eq!(attach(&paths, "s1", "", &ids).unwrap(), format!("Fichiers joints :\n{both}"));
+    assert_eq!(attach(&paths, "s1", "", &ids).unwrap(), format!("Fichier joint :\n{both}"));
     assert_eq!(path(&paths, "s1", &saved), original, "l'original reste le fichier de l'envoi");
     assert_eq!(used(&folder(&paths, "s1")), 8 + std::fs::metadata(&text).unwrap().len());
 
@@ -189,18 +189,17 @@ async fn a_pdf_never_holds_the_upload_and_its_text_goes_before_it() {
 }
 
 #[tokio::test]
-async fn a_pdf_without_text_is_said_before_the_paths() {
+async fn a_pdf_without_text_is_said_after_its_path() {
     let home = tempfile::tempdir().unwrap();
     let paths = Paths::at(home.path());
     let scan = put(&paths, "s1", "plan.bin", b"x").await.unwrap();
     let original = path(&paths, "s1", &scan);
     std::fs::write(original.with_file_name(".no-text"), b"").unwrap();
     let ids = [scan.id];
-    let note = "Pas de texte extrait de plan.bin : ouvrez l'original.";
-    let listed = original.display();
-    assert_eq!(attach(&paths, "s1", "lis", &ids).unwrap(), format!("lis\n{note}\n{listed}"));
+    let listed = format!("{} (aucun texte à extraire, à ouvrir tel quel)", original.display());
+    assert_eq!(attach(&paths, "s1", "lis", &ids).unwrap(), format!("lis\n{listed}"));
     let alone = attach(&paths, "s1", "", &ids).unwrap();
-    assert_eq!(alone, format!("{note}\nFichier joint :\n{listed}"));
+    assert_eq!(alone, format!("Fichier joint :\n{listed}"));
 }
 
 #[tokio::test]

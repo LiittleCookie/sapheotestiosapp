@@ -286,8 +286,8 @@ merja "http://merja/v1/sessions/$ID/chat/messages" -d '{"text": "Review this quo
 A PDF is recognised by its content, whatever its name. The agent writes its text, page by page, to `<name>.md` next to the original, and
 the message cites that file then the original, followed by « (original, seulement si le texte ne suffit pas) ». The answer to the upload carries `text`: `extracted`, or `missing` (scan, password,
 damaged file, reading too long); the field is absent for any other file, or while the reading is not over. The upload waits 2 s for it at
-most, the departure of the message 10 s at most, then leaves with the original alone. With no text, a line before the paths tells the
-tool. The `.md` is cut at 2 MB, counts in the session total and is erased with the original. No character recognition, no picture
+most, the departure of the message 10 s at most, then leaves with the original alone. With no text, the path
+is followed by « (aucun texte à extraire, à ouvrir tel quel) ». The `.md` is cut at 2 MB, counts in the session total and is erased with the original. No character recognition, no picture
 described.
 
 ## Agent version

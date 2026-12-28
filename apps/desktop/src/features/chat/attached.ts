@@ -1,7 +1,8 @@
 /** Chemin d'un fichier déposé pour une session, tel que l'agent l'ajoute à un message. */
 const KEPT = /^\/.*\/files\/[^/]+\/[0-9a-f]{32}\/([^/]+)$/;
-/** Ce que l'agent écrit après le chemin d'un PDF dont il a extrait le texte. */
-const ORIGINAL = / \(original, seulement si le texte ne suffit pas\)$/;
+/** Ce que l'agent dit à l'outil après le chemin d'un PDF, selon qu'il en a tiré le texte ou non. */
+const TOLD =
+  / \((?:original, seulement si le texte ne suffit pas|aucun texte à extraire, à ouvrir tel quel)\)$/;
 /** Ce que l'agent écrit quand le message n'est fait que de fichiers. */
 const ALONE = /^Fichiers? joints? :$/;
 
@@ -17,7 +18,7 @@ export function attached(message: string): { text: string; files: Joined[] } {
   const found: { path: string; name: string }[] = [];
   let path: string;
   let name: string | undefined;
-  while ((name = KEPT.exec((path = (lines.at(-1) ?? "").replace(ORIGINAL, "")))?.[1])) {
+  while ((name = KEPT.exec((path = (lines.at(-1) ?? "").replace(TOLD, "")))?.[1])) {
     found.unshift({ path, name });
     lines.pop();
   }

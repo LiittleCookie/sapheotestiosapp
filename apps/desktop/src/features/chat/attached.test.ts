@@ -50,12 +50,9 @@ describe("fichiers joints d'un message", () => {
     expect(attached(path("devis (original).pdf")).files).toEqual([plain("devis (original).pdf")]);
   });
 
-  it("garde la ligne qui signale un scan, sans l'annonce des fichiers", () => {
-    const note = "Pas de texte extrait de scan.pdf : ouvrez l'original.";
-    expect(attached(`${note}\nFichier joint :\n${path("scan.pdf")}`)).toEqual({
-      text: note,
-      files: [plain("scan.pdf")],
-    });
+  it("retire ce que l'agent dit d'un PDF sans texte", () => {
+    const scan = `${path("scan.pdf")} (aucun texte à extraire, à ouvrir tel quel)`;
+    expect(attached(`Fichier joint :\n${scan}`)).toEqual({ text: "", files: [plain("scan.pdf")] });
   });
 
   it("laisse un fichier seul tel quel", () => {

@@ -29,6 +29,11 @@ struct Joined: Identifiable {
     case .unknown, nil: nil
     }
   }
+
+  var spoken: String {
+    let state = saved == nil ? "envoi en cours" : reading
+    return state.map { "\(name), \($0)" } ?? name
+  }
 }
 
 /// Ce que rend le sélecteur de fichiers : hors de l'app, il faut demander à le lire.

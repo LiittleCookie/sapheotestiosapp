@@ -170,10 +170,9 @@ private func session(_ kind: SessionKind, assistant: String? = nil, agent: ChatA
     #expect(bare == (text: "", files: [.init(name: "facture", extracted: true)]))
   }
 
-  @Test func keepsTheNoteAboutAScanWithoutTheAnnouncement() {
-    let note = "Pas de texte extrait de scan.pdf : ouvrez l'original."
-    let sent = Attached.sent("\(note)\nFichier joint :\n\(path("scan.pdf"))")
-    #expect(sent == (text: note, files: [.init(name: "scan.pdf")]))
+  @Test func hidesWhatTheToolIsToldAboutAScan() {
+    let sent = Attached.sent("Fichier joint :\n\(path("scan.pdf")) (aucun texte à extraire, à ouvrir tel quel)")
+    #expect(sent == (text: "", files: [.init(name: "scan.pdf")]))
   }
 
   @Test func leavesALoneFileAsItIs() {

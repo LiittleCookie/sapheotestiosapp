@@ -284,7 +284,11 @@ public actor DemoServer: Wire {
     let paths = message.files.flatMap { file in
       let name = dropped[file] ?? "fichier"
       let path = "/home/demo/.local/state/merja/files/\(id)/\(file)/\(name)"
-      return Self.reading(name) == .extracted ? [path + ".md", path + Attached.original] : [path]
+      switch Self.reading(name) {
+      case .extracted: return [path + ".md", path + Attached.original]
+      case .missing: return [path + Attached.unread]
+      default: return [path]
+      }
     }
     let text = ([message.text].filter { !$0.isEmpty } + paths).joined(separator: "\n")
     change(id) { chat in

@@ -1327,6 +1327,7 @@ button.step {
   align-items: center;
   gap: 6px;
   font-size: var(--text-s);
+  white-space: normal;
 }
 
 /* --- Reprise dans une nouvelle session */

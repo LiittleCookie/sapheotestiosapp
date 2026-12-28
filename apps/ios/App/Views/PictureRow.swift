@@ -50,7 +50,7 @@ struct FileRow: View {
               if let reading = file.reading { Text(reading).font(.caption2).foregroundStyle(Ink.soft).lineLimit(1) }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([file.name, file.saved == nil ? "envoi en cours" : file.reading].compactMap(\.self).joined(separator: ", "))
+            .accessibilityLabel(file.spoken)
             Button { remove(file.id) } label: {
               Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(Ink.soft).frame(width: 32, height: 44).contentShape(.rect)
             }
