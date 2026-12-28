@@ -41,6 +41,7 @@ field it does not know.
 | `sessions.waits` | waits, the `merja` command and its tools |
 | `sessions.recap` | recap of a conversation and `continues` |
 | `sessions.topic` | change of subject reported by the tool |
+| `sessions.proofs` | proof of completion: what ran since the last change |
 | `usage.limits` | Claude limits read without an open session |
 | `accounts.rename` | name of an account |
 | `push.relay` | `relay` when an iPhone registers: a server without an Apple key goes through the relay |
@@ -248,6 +249,39 @@ merja http://merja/v1/sessions/$ID/topic -d '{"action": "open"}'
 
 `open` starts a new session (same tool, folder, account and mode) with the request, `stay` has the request handled here,
 `close` removes the card. Writing something else in the session removes it too. `Session.waiting` is left alone.
+
+## Proof of completion
+
+Capability `sessions.proofs`. What really ran since the last code change, read from the conversation and never from what
+the tool claims. Merja runs no check itself.
+
+```bash
+merja http://merja/v1/sessions/$ID/proofs
+merja -X POST http://merja/v1/sessions/$ID/proofs/run
+```
+
+The read returns `changed_at_ms` and a list `items`, one per kind (`tests`, `types`, `lint`, `build`) with `state`,
+`label` (the command), `at_ms`, `passed`, `failed`, `skipped` (`null` when the output does not say) and `partial` (only a
+part: one file, one filter, one package). The list is empty while the tool is working, when the session changed no code,
+or for a tool without a conversation. The `changed` event with topic `chat` says to read again.
+
+| `state` | meaning |
+|---|---|
+| `passed` | run after the last change, with exit code 0 for the check itself |
+| `failed` | a non-zero code that is its own, or failures announced in the output |
+| `stale` | the code changed since |
+| `not_run` | the project declares it (`package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`), nothing ran it |
+| `unconfirmed` | run, without proof: filtered output without `pipefail`, followed by `;`, `\|\| true` or `&`, background, interruption, no test executed, unknown date or folder; or a script with a telling name (`devcheck`, `./scripts/test.sh`) or a sub-agent may have run this check |
+| `running` | still running |
+
+`run` queues a request naming the checks not run, stale or unconfirmed, and returns the queue.
+`nothing_to_run` (409) when there is none, `chat_unavailable` (404) for a session without a conversation.
+
+The repository judged is the one the tool changed last, even if the session started elsewhere: a worktree counts for
+itself. Checks run in another repository are ignored. When several repositories changed, a success is `partial`.
+
+Limits: commands run by a sub-agent are not read; what a script with an unknown name does (`./check.sh`, `npm run check`)
+is not guessed; outside a Git repository, or beyond 20,000 files, nothing is said to have passed.
 
 ## Copies and worktrees
 

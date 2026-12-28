@@ -11,7 +11,10 @@ pub mod review;
 mod tests;
 pub mod trees;
 
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use merja_protocol::projects::{
     Branch, Commit, GitSummary, Graph, GraphRef, Project, ProjectDetail,
@@ -25,6 +28,7 @@ use crate::util;
 use exec::Repo;
 
 const MAX_FILES: usize = 500;
+const LISTING: Duration = Duration::from_secs(10);
 const MAX_COMMITS: u32 = 200;
 /// Au-delà, le dessin ne se lit plus.
 const DRAWN_BRANCHES: usize = 6;
@@ -37,6 +41,18 @@ pub fn in_main_worktree(folder: &Path) -> Option<PathBuf> {
     let main = discover::main_git_dir(top)?;
     // Recomposé : joindre un chemin vide laisserait une barre à la fin.
     Some(main.parent()?.join(folder.strip_prefix(top).ok()?).components().collect())
+}
+
+/// Fichiers du dépôt, suivis ou nouveaux et non ignorés, relatifs à sa racine. `None` : plus de
+/// `most`, ou Git ne répond pas.
+pub async fn files(top: &Path, most: usize) -> Option<Vec<PathBuf>> {
+    let repo = Repo::open(top).await.ok()?;
+    let args = ["ls-files", "-z", "--cached", "--others", "--exclude-standard"];
+    let output = repo.run_within(&args, LISTING).await.ok().filter(|output| output.success)?;
+    let mut names = output.stdout.split(|byte| *byte == 0).filter(|name| !name.is_empty());
+    let found = names.by_ref().take(most).map(|name| PathBuf::from(OsStr::from_bytes(name)));
+    let found: Vec<PathBuf> = found.collect();
+    names.next().is_none().then_some(found)
 }
 
 /// Racine du dépôt ou du worktree qui contient ce dossier.

@@ -237,7 +237,10 @@ impl Conversation {
 
     fn item(&mut self, main: &mut Thread, thread_id: &str, turn: &str, item: &Value, live: bool) {
         let Some(id) = str_of(item, "id") else { return };
-        let at_ms = item.get("startedAtMs").and_then(Value::as_i64);
+        // Sans heure de départ, celle de la fin moins la durée.
+        let number = |key: &str| item.get(key).and_then(Value::as_i64);
+        let at_ms = number("startedAtMs")
+            .or_else(|| Some(number("completedAtMs")? - number("durationMs")?));
         if thread_id == self.id {
             self.agent_item(main, turn, item, at_ms);
         }
@@ -424,7 +427,12 @@ impl Conversation {
 
     fn entry(&mut self, main: &mut Thread, thread_id: &str, entry: &Value, live: bool) {
         if let (Some(turn), Some(item)) = (str_of(entry, "turnId"), entry.get("item")) {
-            self.item(main, thread_id, turn, item, live);
+            // L'heure de départ est notée à côté de l'élément.
+            let mut item = item.clone();
+            if let Some(at) = entry.get("startedAtMs").filter(|at| at.is_i64()) {
+                item["startedAtMs"] = at.clone();
+            }
+            self.item(main, thread_id, turn, &item, live);
         }
     }
 
@@ -561,6 +569,9 @@ impl Conversation {
                 if let (Some(turn), Some(item)) = (str_of(params, "turnId"), params.get("item")) {
                     let done = method == "item/completed";
                     let mut item = item.clone();
+                    if let Some(at) = params.get("startedAtMs").filter(|at| at.is_i64()) {
+                        item["startedAtMs"] = at.clone();
+                    }
                     if done && item.get("completedAtMs").is_none_or(Value::is_null) {
                         item["completedAtMs"] = json!(now_ms());
                     }

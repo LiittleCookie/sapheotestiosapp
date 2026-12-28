@@ -577,6 +577,13 @@ le seul service central de Merja, et il ne peut ni lire ni parler à la place d'
   donc rappelée avec la demande, seulement quand une carte serait montrée : par le hook de Claude Code, qui vaut aussi pour ce qui est
   tapé au terminal, et à la fin du message pour les autres, d'où les apps la retirent. La commande lit son texte dans l'entrée standard : en
   argument, le shell exécuterait ce qui est entre accents graves.
+- Preuve de fin (`proofs.rs`) : la confiance vient du code de sortie que l'outil a noté, et seulement s'il est celui du contrôle (dernier maillon,
+  suivi de `&&` seulement, `pipefail`, `echo $?` juste après, ou l'annonce de `via-merja`). **Constaté** : Claude Code écrit « Exit code N » en tête
+  d'un échec ; Codex 0.180 note `exit_code` ; Vibe 3.2 note « completed » même pour un code non nul, le code étant dans le résultat. Gemini 0.74 :
+  à prouver, lu dans sa source. Le code en arrière-plan, le format du service de Codex et le shell expérimental de Vibe sont aussi à prouver.
+- Jamais dit réussi : un contrôle filtré, masqué, interrompu, en arrière-plan, sans test exécuté, plus ancien que la dernière modification (outil
+  de modification ou date des fichiers suivis et nouveaux), ou quand cette date est inconnue. Chaque dossier et chaque lanceur garde son résultat :
+  un `npm test` réussi n'efface pas un `cargo test` échoué.
 - **Mesuré et écarté** : une limite de sortie plus basse dans Claude Code (`bashOutputMaxChars`), sans gain net.
 - Une équipe passe par un serveur MCP propre à la session qui dirige (`team.rs`) : `merja-agent team`, lancé par l'outil,
   relaie chaque appel à l'agent par sa socket locale. Cinq outils : `start_agent`, `list_agents`, `read_agent`,

@@ -3448,6 +3448,70 @@
         ]
       }
     },
+    "/v1/sessions/{id}/proofs": {
+      "get": {
+        "summary": "Ce qui a vraiment tourné depuis la dernière modification. Capacité `sessions.proofs`.",
+        "operationId": "get_sessions_id_proofs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proofs"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{id}/proofs/run": {
+      "post": {
+        "summary": "Demande à l'outil, par la file, de lancer ce qui n'est pas prouvé. Merja n'exécute rien.",
+        "operationId": "post_sessions_id_proofs_run",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queue"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/sessions/{id}/queue": {
       "get": {
         "summary": "Demandes à la suite d'une session.",
@@ -5569,6 +5633,13 @@
             },
             "description": "Questions posées, avec les réponses données."
           },
+          "cwd": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Commande : dossier d'où elle est partie, si l'outil le dit."
+          },
           "duration_ms": {
             "type": [
               "integer",
@@ -5576,6 +5647,14 @@
             ],
             "format": "int64",
             "minimum": 0
+          },
+          "exit_code": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Commande : son code de sortie. `None` : l'outil ne le dit pas (arrière-plan, interruption), ou\nla commande est coupée dans `subject`. Un état `done` ne vaut pas un code 0."
           },
           "files": {
             "type": "array",
@@ -8909,6 +8988,107 @@
           },
           "text": {
             "type": "string"
+          }
+        }
+      },
+      "Proof": {
+        "type": "object",
+        "required": [
+          "kind",
+          "state",
+          "partial"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "failed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProofKind"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Commande lancée, abrégée."
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "Une partie seulement : un fichier, un filtre, un paquet."
+          },
+          "passed": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProofState"
+          }
+        }
+      },
+      "ProofKind": {
+        "type": "string",
+        "enum": [
+          "tests",
+          "types",
+          "lint",
+          "build"
+        ]
+      },
+      "ProofState": {
+        "type": "string",
+        "enum": [
+          "passed",
+          "failed",
+          "stale",
+          "not_run",
+          "unconfirmed",
+          "running"
+        ]
+      },
+      "Proofs": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "changed_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Dernière modification du code, si elle est datée."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Proof"
+            },
+            "description": "Vide si la session n'a pas modifié de code, ou tant que l'outil travaille."
           }
         }
       },

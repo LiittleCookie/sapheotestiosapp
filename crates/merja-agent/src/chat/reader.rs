@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use super::claude::requests::questions;
 use super::claude::tail::Tail;
-use super::claude::tools::{OUTPUT_LIMIT, call_as, plain};
+use super::claude::tools::{OUTPUT_LIMIT, call_as, clipped, plain};
 use super::thread::Thread;
 use crate::util::cut;
 
@@ -301,6 +301,9 @@ impl Vibe {
                 let state = &entry["state"];
                 tool.state = effect_state(state);
                 output(&mut tool, state["outputText"].as_str().unwrap_or_default());
+                if tool.action == ToolAction::Command {
+                    vibe_command(&mut tool, &entry["detail"]["input"], state);
+                }
                 let running = tool.state == ToolState::Running;
                 if !running && let (Some(from), Some(to)) = (at, entry["updatedAt"].as_i64()) {
                     tool.duration_ms = u64::try_from(to - from).ok();
@@ -330,6 +333,55 @@ fn effect(detail: &Value, cwd: &Path) -> ChatTool {
     let name = detail["toolName"].as_str().unwrap_or("tool");
     let short = name.rsplit('.').next().unwrap_or(name);
     call_as(short, action(name), &detail["input"], cwd)
+}
+
+/// Vibe note « completed » même pour un code non nul : le code est dans le résultat. **Constaté.**
+/// Une session de son shell expérimental encore ouverte n'en a pas.
+fn vibe_command(tool: &mut ChatTool, input: &Value, state: &Value) {
+    let result = &state["output"]["structured_content"];
+    if tool.output.is_none() {
+        let part = |key: &str| result[key].as_str().unwrap_or_default();
+        let text = format!("{}{}{}", part("output"), part("stdout"), part("stderr"));
+        output(tool, &text);
+    }
+    tool.output_truncated |= result["was_truncated"] == true || result["truncated"] == true;
+    tool.cwd = input["cwd"].as_str().map(str::to_owned);
+    let ended = matches!(tool.state, ToolState::Done | ToolState::Failed)
+        && input["background"] != true
+        && result["background"] != true
+        && result["timed_out"] != true
+        && result["status"].as_str().is_none_or(|status| status == "completed");
+    if !ended || clipped(input) {
+        return;
+    }
+    let code = match result.get("exit_code") {
+        Some(code) => code.as_i64(),
+        None if result.get("session_id").is_none() => result["returncode"].as_i64(),
+        None => None,
+    };
+    tool.exit_code = code.and_then(|code| i32::try_from(code).ok()).filter(|code| *code >= 0);
+}
+
+/// Gemini note « success » même pour un code non nul : la fin de ce qu'il a rendu au modèle le dit.
+/// À prouver sur un vrai journal : lu dans la source de la version 0.74.1.
+fn gemini_exit(answer: &str) -> Option<i32> {
+    let mut lines = answer.lines().rev();
+    let mut line = lines.next()?;
+    // Sans groupe de processus, la forme n'est pas celle d'une commande finie au premier plan.
+    if !line.starts_with("Process Group PGID: ") || !answer.starts_with("Output: ") {
+        return None;
+    }
+    line = lines.next()?;
+    if line.starts_with("Background PIDs: ") {
+        return None;
+    }
+    if line.starts_with("Signal: ") {
+        return None;
+    }
+    match line.strip_prefix("Exit Code: ") {
+        Some(code) => code.trim().parse().ok().filter(|code| *code >= 0),
+        None => Some(0),
+    }
 }
 
 fn effect_state(state: &Value) -> ToolState {
@@ -469,6 +521,15 @@ fn gemini_call(call: &Value, cwd: &Path) -> ChatTool {
         .or_else(|| answer["error"].as_str())
         .unwrap_or_default();
     output(&mut tool, text);
+    if tool.action == ToolAction::Command {
+        tool.cwd = call["args"]["dir_path"].as_str().map(str::to_owned);
+        let ended = tool.state == ToolState::Done
+            && call["args"]["is_background"] != true
+            && !clipped(&call["args"]);
+        if ended {
+            tool.exit_code = answer["output"].as_str().and_then(gemini_exit);
+        }
+    }
     tool
 }
 

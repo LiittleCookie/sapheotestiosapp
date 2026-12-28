@@ -10,6 +10,7 @@ mod live;
 mod points;
 mod projects;
 mod prompts;
+mod proofs;
 mod pulls;
 mod queue;
 mod recap;
@@ -131,6 +132,8 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(waits::cancel))
         .routes(routes!(recap::read, recap::ask, recap::forget))
         .routes(routes!(topic::read, topic::decide))
+        .routes(routes!(proofs::read))
+        .routes(routes!(proofs::run))
         .routes(routes!(stream::stream))
         .routes(routes!(projects::roots, projects::set_roots))
         .routes(routes!(projects::list, projects::create))

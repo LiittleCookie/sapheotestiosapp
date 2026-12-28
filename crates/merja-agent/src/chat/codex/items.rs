@@ -43,6 +43,8 @@ pub(super) fn tool(name: &str, action: ToolAction, state: ToolState) -> ChatTool
         agent_id: None,
         tasks: Vec::new(),
         answers: Vec::new(),
+        exit_code: None,
+        cwd: None,
     }
 }
 
@@ -224,7 +226,15 @@ pub(super) fn content(item: &Value, cwd: &Path, live: bool) -> Option<ChatConten
         }
         "commandExecution" => {
             let mut call = tool("shell", command_action(item), state(item, live));
-            call.subject = str_of(item, "command").map(shell_command);
+            let command = str_of(item, "command");
+            call.subject = command.map(shell_command);
+            call.cwd = str_of(item, "cwd").map(str::to_owned);
+            // `-1` : processus arrêté. Une commande coupée ne dit plus ce qui a donné le code.
+            let whole = command.is_some_and(|command| command.len() <= MAX_SUBJECT);
+            if whole && matches!(call.state, ToolState::Done | ToolState::Failed) {
+                let code = item.get("exitCode").and_then(Value::as_i64);
+                call.exit_code = code.and_then(|code| i32::try_from(code).ok()).filter(|c| *c >= 0);
+            }
             set_output(&mut call, str_of(item, "aggregatedOutput").unwrap_or_default());
             call
         }

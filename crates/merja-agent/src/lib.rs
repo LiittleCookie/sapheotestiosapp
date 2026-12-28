@@ -39,6 +39,7 @@ pub mod ports;
 pub mod present;
 pub mod process;
 pub mod prompts;
+pub mod proofs;
 pub mod push;
 pub mod queue;
 pub mod recap;

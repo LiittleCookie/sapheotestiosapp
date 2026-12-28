@@ -11,7 +11,7 @@ mod folder;
 mod follow;
 pub mod hook;
 mod outside;
-mod reader;
+pub(crate) mod reader;
 pub mod thread;
 
 use std::collections::HashMap;

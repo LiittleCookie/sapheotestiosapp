@@ -41,6 +41,7 @@ ancien ignore un champ qu'il ne connaît pas, sans le dire.
 | `sessions.waits` | attentes, commande `merja` et ses outils |
 | `sessions.recap` | reprise d'une conversation et `continues` |
 | `sessions.topic` | changement de sujet signalé par l'outil |
+| `sessions.proofs` | preuve de fin : ce qui a tourné depuis la dernière modification |
 | `usage.limits` | limites Claude relevées sans session ouverte |
 | `accounts.rename` | nom d'un compte |
 | `push.relay` | `relay` dans l'inscription d'un iPhone : un serveur sans clé d'Apple passe par le relais |
@@ -248,6 +249,39 @@ merja http://merja/v1/sessions/$ID/topic -d '{"action": "open"}'
 
 `open` ouvre une session neuve (même outil, dossier, compte et mode) avec la demande, `stay` fait traiter la demande
 ici, `close` retire la carte. Écrire autre chose dans la session la retire aussi. `Session.waiting` n'est pas touché.
+
+## Preuve de fin
+
+Capacité `sessions.proofs`. Ce qui a vraiment tourné depuis la dernière modification du code, lu dans la conversation
+et jamais dans ce que l'outil affirme. Merja n'exécute aucun contrôle.
+
+```bash
+merja http://merja/v1/sessions/$ID/proofs
+merja -X POST http://merja/v1/sessions/$ID/proofs/run
+```
+
+La lecture rend `changed_at_ms` et une liste `items`, un élément par genre (`tests`, `types`, `lint`, `build`) avec
+`state`, `label` (la commande), `at_ms`, `passed`, `failed`, `skipped` (`null` si la sortie ne les dit pas) et `partial`
+(une partie seulement : un fichier, un filtre, un paquet). La liste est vide tant que l'outil travaille, si la session n'a
+pas modifié de code, ou pour un outil sans conversation. L'événement `changed` de sujet `chat` invite à relire.
+
+| `state` | sens |
+|---|---|
+| `passed` | lancé après la dernière modification, avec pour lui-même le code de sortie 0 |
+| `failed` | code non nul qui est le sien, ou échecs annoncés dans la sortie |
+| `stale` | le code a été modifié depuis |
+| `not_run` | le projet le déclare (`package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`), rien ne l'a lancé |
+| `unconfirmed` | lancé, sans preuve : sortie filtrée sans `pipefail`, suivi de `;`, `\|\| true` ou `&`, arrière-plan, interruption, aucun test exécuté, date ou dossier inconnu ; ou un script au nom parlant (`devcheck`, `./scripts/test.sh`) ou un sous-agent a peut-être fait ce contrôle |
+| `running` | encore en cours |
+
+`run` met dans la file une demande qui nomme les contrôles pas lancés, dépassés ou non confirmés, et rend la file.
+`nothing_to_run` (409) s'il n'y en a pas, `chat_unavailable` (404) pour une session sans conversation.
+
+Le dépôt jugé est celui que l'outil a modifié en dernier, même si la session a commencé ailleurs : un worktree compte pour
+lui-même. Des contrôles lancés dans un autre dépôt sont ignorés. Si plusieurs dépôts ont changé, un succès est `partial`.
+
+Limites : les commandes lancées par un sous-agent ne sont pas lues ; ce que fait un script au nom inconnu (`./check.sh`,
+`npm run check`) n'est pas deviné ; hors d'un dépôt Git, ou au-delà de 20 000 fichiers, rien n'est dit réussi.
 
 ## Copies et worktrees
 
