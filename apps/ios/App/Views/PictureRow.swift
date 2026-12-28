@@ -46,7 +46,7 @@ struct FileRow: View {
           HStack(spacing: 6) {
             if file.saved == nil { ProgressView() } else { Image(systemName: "doc").foregroundStyle(Ink.soft).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 0) {
-              Text(file.name).font(.footnote).lineLimit(1).truncationMode(.middle).frame(maxWidth: 160)
+              Text(file.name).font(.footnote).lineLimit(1).truncationMode(.middle).frame(maxWidth: 160, alignment: .leading)
               if let reading = file.reading { Text(reading).font(.caption2).foregroundStyle(Ink.soft).lineLimit(1) }
             }
             .accessibilityElement(children: .ignore)
