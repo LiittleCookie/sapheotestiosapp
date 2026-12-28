@@ -650,6 +650,7 @@ async fn open_with(app: &App, id: &str) {
 async fn deliver(app: &App, id: &str, item: QueuedMessage, limited: bool) {
     let now = now_ms();
     let sending = async {
+        files::settle(&app.paths, id, &item.files).await;
         let text = files::attach(&app.paths, id, &item.text, &item.files)?;
         app.topics.prepare(app, id).await;
         app.chats.send(id, &text, &item.images).await

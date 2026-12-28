@@ -36,3 +36,10 @@ strip = "symbols"
 
 [profile.dev.package.sha2]
 opt-level = 3
+
+# La lecture des PDF, non optimisée, à elle seule approche le programme de cette limite.
+[profile.dev.package.pdf-inspector]
+opt-level = "s"
+
+[profile.dev.package.lopdf]
+opt-level = "s"

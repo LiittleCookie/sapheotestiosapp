@@ -115,6 +115,8 @@ function others() {
     { name: `libevent ${version("libevent")}`, license: "BSD-3-Clause", link: "https://libevent.org", texts: text("libevent") },
     { name: `ncurses ${version("ncurses")}`, license: "X11-distribute-modifications-variant", link: "https://invisible-island.net/ncurses", texts: text("ncurses") },
     { name: "musl", license: "MIT", link: "https://musl.libc.org", texts: text("musl") },
+    // Embarquées dans le programme par pdf-inspector, sous leur propre licence.
+    { name: "Adobe CMap resources", license: "BSD-3-Clause", link: "https://github.com/adobe-type-tools/cmap-resources", texts: text("adobe-cmaps") },
     { name: "Rust standard library", license: "MIT OR Apache-2.0", link: "https://github.com/rust-lang/rust", apache: true, texts: [] },
     { name: "Lobe Icons", license: "MIT", link: "https://github.com/lobehub/lobe-icons", texts: text("lobe-icons") },
   ];

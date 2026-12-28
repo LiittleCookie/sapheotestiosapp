@@ -25,7 +25,7 @@ struct Joined: Identifiable {
   var reading: String? {
     switch text {
     case .extracted: "Texte extrait"
-    case .missing: "Scan : pas de texte, l’original est envoyé"
+    case .missing: "Pas de texte à extraire, l’original est envoyé"
     case .unknown, nil: nil
     }
   }

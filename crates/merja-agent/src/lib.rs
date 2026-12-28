@@ -32,6 +32,7 @@ pub mod options;
 pub mod outgoing;
 pub mod pair;
 pub mod paths;
+pub mod pdf;
 pub mod phones;
 pub mod points;
 pub mod ports;

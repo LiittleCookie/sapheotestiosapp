@@ -71,6 +71,7 @@ pub async fn send(
     if !message.files.is_empty() {
         // L'identifiant de l'adresse ne désigne un dossier que s'il est celui d'une session.
         let session = app.sessions.get(&id)?.id;
+        files::settle(&app.paths, &session, &message.files).await;
         text = files::attach(&app.paths, &session, &text, &message.files)?;
     }
     app.topics.prepare(&app, &id).await;

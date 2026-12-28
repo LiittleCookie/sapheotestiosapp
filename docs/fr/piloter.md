@@ -29,6 +29,7 @@ ancien ignore un champ qu'il ne connaît pas, sans le dire.
 | `sessions.input` | `POST /v1/sessions/{id}/input` |
 | `sessions.size` | `min_cols`, `min_rows`, et taille rendue quand un petit écran s'en va |
 | `sessions.files` | fichiers joints de tout type |
+| `files.pdf_text` | texte des PDF joints, et `text` dans la réponse à leur envoi |
 | `chat.visitors` | conversation d'un agent lancé hors de Merja |
 | `chat.assistants` | conversation de Mistral Vibe et de Gemini |
 | `chat.terminal` | `ChatRequest.terminal` : demande à régler dans le terminal |
@@ -282,6 +283,13 @@ merja "http://merja/v1/sessions/$ID/chat/messages" -d '{"text": "Relis ce devis"
 ```
 
 100 Mo par fichier, dix par message, 1 Go par session. Ils sont effacés à la fermeture de la session, au plus tard après sept jours.
+
+Un PDF est reconnu à son contenu, quel que soit son nom. L'agent en tire le texte, page par page, dans `<nom>.md` à côté de l'original,
+et le message cite ce fichier puis l'original. La réponse à l'envoi porte `text` : `extracted`, ou `missing` (scan, mot de passe, fichier
+abîmé, lecture trop longue) ; le champ est absent pour un autre fichier, ou tant que la lecture n'est pas finie. L'envoi l'attend 2 s au
+plus, le départ du message 10 s au plus, puis part avec l'original seul. Sans texte, une ligne avant les chemins le dit à l'outil. Le
+`.md` est coupé à 2 Mo, compte dans le total de la session et s'efface avec l'original. Aucune reconnaissance de caractères, aucune image
+décrite.
 
 ## Version de l'agent
 

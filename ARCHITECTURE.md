@@ -328,6 +328,11 @@ refusé dès que l'outil attend, même avant que la demande soit lisible.
 Claude Code reçoit au lancement le droit de lire ce seul dossier : il ne demande pas à ouvrir ce que l'utilisateur vient de joindre
 (**constaté** avec Claude Code et Codex).
 
+- **Texte des PDF** (`pdf.rs`). L'agent écrit le texte à côté de l'original, pour tous les outils, sans réglage chez eux. La lecture se
+  fait dans un sous-processus du même programme (`pdf-text`), environnement vidé, 1 Gio et 30 s au plus, deux à la fois : une panique ou
+  un PDF piégé ne touche ni l'agent ni l'envoi. Un texte tiré d'un PDF peut être faux sans que rien ne le montre (**constaté** :
+  exposants détachés d'un tableau, texte perdu) : chaque page est donc contrôlée, et le fichier renvoie à l'original quand il doute.
+
 **Images** (`images.rs`). L'app dépose l'image sur le serveur dès qu'elle est jointe, puis le message ne cite que
 son identifiant : le chemin n'est jamais choisi par l'app. Le type se lit dans les octets, 5 Mo au plus. Claude Code
 transforme en image un chemin collé seul (**constaté** avec 2.1.358, face à un modèle simulé) : le texte part d'abord, puis
