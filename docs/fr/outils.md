@@ -23,6 +23,7 @@ n'en montre pas l'option.
 | Partir d'une reprise | oui | oui | oui, à prouver | oui | indisponible |
 | Signaler un changement de sujet | natif | natif | par commande, à prouver | par commande | indisponible |
 | Lire le texte d'un PDF joint | oui | oui | oui, à prouver | oui | indisponible |
+| Voir ce qui a été contrôlé après une modification | oui | oui | oui, à prouver | oui | indisponible |
 
 ## Attendre sans boucle
 

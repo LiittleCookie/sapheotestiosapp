@@ -31,6 +31,8 @@ public actor DemoServer: Wire {
   /// Comptes après les gestes de la visite, et noms des fichiers déposés.
   private var declared: Accounts?
   private var dropped: [String: String] = [:]
+  /// Sessions dont les contrôles manquants ont été demandés.
+  private var checked: Set<String> = []
   private var listeners: [Int: AsyncStream<WireMessage>.Continuation] = [:]
   /// Ce que la visite a changé aux tâches, aux demandes, aux états gardés et aux tickets.
   var routines: [Routine]?
@@ -270,6 +272,17 @@ public actor DemoServer: Wire {
   }
 
   // MARK: Réactions
+
+  /// Deux contrôles passés et un qui manque, dans la session des factures.
+  private func proven(_ id: String) -> Proofs {
+    guard sessions.first(where: { $0.id == id })?.name == "Totaux de facture", chats[id]?.busy != true else { return Proofs(items: []) }
+    let at = now - 120_000
+    return Proofs(changedAtMs: at - 60_000, items: [
+      Proof(atMs: at, failed: 0, kind: .tests, label: "npm test", partial: false, passed: 42, skipped: 1, state: .passed),
+      Proof(atMs: at, kind: .types, label: "npm run typecheck", partial: false, state: .passed),
+      Proof(atMs: checked.contains(id) ? now : nil, kind: .lint, label: checked.contains(id) ? "npm run lint" : nil, partial: false, state: checked.contains(id) ? .passed : .notRun),
+    ])
+  }
 
   /// L'agent lit le PDF ; ici, le nom suffit à montrer les deux cas.
   private static func reading(_ name: String) -> FileText? {
@@ -555,6 +568,14 @@ public actor DemoServer: Wire {
       return try answer(chat)
     case ("GET", "chat", 2): return try recorded("commands")
     case ("GET", "chat", 3): return try recorded("chat-\(id)-\(rest[2])")
+    case ("GET", "proofs", 1): return try answer(proven(id))
+    case ("POST", "proofs", 2):
+      count += 1
+      checked.insert(id)
+      let item = QueuedMessage(atMs: now, id: "demo-queued-\(count)", text: "Merja : lance ces contrôles, sans rien modifier d'autre, puis donne leurs résultats : lint.")
+      line(id) { $0.items.append(item) }
+      next(id)
+      return try answer(queues[id] ?? Queue(items: []))
     case ("GET", "queue", 1): return try answer(queues[id] ?? Queue(items: []))
     case ("POST", "queue", 1):
       let message = try body(AddToQueue.self)
