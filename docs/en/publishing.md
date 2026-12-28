@@ -86,8 +86,26 @@ To do once, in the developer account:
 GitHub secrets: `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_PRIVATE_KEY`, the same as above, and
 `APPLE_TEAM_ID`. The `MERJA_IOS_BUNDLE_ID` variable replaces the project's identifier if needed.
 
-The notification key (APNs) is another `.p8` key. It goes on your server, never in GitHub:
-[iphone.md](iphone.md#pushes-from-the-server).
+The notification key (APNs) is another `.p8` key. It goes in the relay, or on
+[your server](iphone.md#with-your-own-key), never in GitHub.
+
+## Notification relay
+
+`apps/relay` runs on Cloudflare Workers, at the address written in `wrangler.jsonc` and in `MERJA_RELAY` (`Config/Merja.xcconfig`). The
+domain name must be managed by that Cloudflare account.
+
+```bash
+cd apps/relay && npm ci && npm run typecheck && npm test
+npm run wrangler -- login --device --scopes account:read user:read workers_scripts:write workers_routes:write zone:read
+npm run deploy
+openssl rand -base64 48 | npm run wrangler -- secret put PERMIT_SECRET   # once only: changing it cancels every permit
+```
+
+Then Apple's three secrets, `APNS_KEY` (the content of the `.p8`), `APNS_KEY_ID` and `APNS_TEAM_ID`, each with `wrangler secret put`.
+`BLOCKED`, optional, lists the refused permit numbers.
+
+- A new field in a message is published **here before the agent**, otherwise it is refused (`BadShape`).
+- Free plan: 100,000 requests a day. Beyond that, notifications stop until midnight UTC.
 
 ## Making a repository public
 

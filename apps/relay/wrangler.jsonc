@@ -1,0 +1,17 @@
+// Relais des notifications. Les secrets (clé d'Apple, clé des permis) se posent avec `wrangler secret`, jamais ici.
+{
+  "name": "merja-push",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "push.hugoinformatique.fr", "custom_domain": true }],
+  // L'app publiée garde l'identifiant de sa fiche App Store Connect, qui ne peut plus changer : pas celui de Merja.xcconfig.
+  "vars": { "BUNDLE": "fr.hugoinformatique.relay.ios" },
+  // Rien n'est journalisé : ni adresse, ni jeton, ni contenu.
+  "observability": { "enabled": false },
+  "ratelimits": [
+    { "name": "SENDS", "namespace_id": "7001", "simple": { "limit": 120, "period": 60 } },
+    { "name": "ASKS", "namespace_id": "7002", "simple": { "limit": 10, "period": 60 } }
+  ]
+}

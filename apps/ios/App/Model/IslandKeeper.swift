@@ -236,10 +236,10 @@ final class IslandKeeper {
     guard let secrets = Vault.secrets(server.id), let api = Access.api(server) else { return }
     let mode = NotifyMode.current
     do {
+      let known = mode == .never ? [] : try await api.health().capabilities
+      var isComplete = true
       // Un serveur d'avant `push.when` ne distingue pas les modes.
-      var supportsWhen = false
-      if mode != .never { supportsWhen = try await api.health().capabilities.contains("push.when") }
-      switch mode.inscription(supportsWhen: supportsWhen) {
+      switch mode.inscription(supportsWhen: known.contains("push.when")) {
       case .unregister: try await api.unregister()
       case .register(let when):
         guard alertToken != nil || startToken != nil, let environment = Phone.pushEnvironment, let bundle = Bundle.main.bundleIdentifier else { return }
@@ -249,11 +249,21 @@ final class IslandKeeper {
         let preferences = PushPreferences(
           activity: Choice.isOn(Choice.island) && areActivitiesAllowed, asks: Choice.isOn(Choice.asks), done: Choice.isOn(Choice.done),
           limits: Choice.isOn(Choice.limits), when: when)
+        var relay: PushRelay?
+        if known.contains("push.relay"), RelayPermit.host != nil {
+          let status = try await api.push()
+          if status.key == nil {
+            if status.last?.reason == "BadPermit" { RelayPermit.forget() }
+            relay = await RelayPermit.relay()
+            isComplete = relay != nil
+          }
+        }
         try await api.register(PushDevice(
-          alertToken: allowed ? alertToken : nil, bundle: bundle, environment: environment, preferences: preferences, sealKey: secrets.sealKey,
+          alertToken: allowed ? alertToken : nil, bundle: bundle, environment: environment, preferences: preferences, relay: relay, sealKey: secrets.sealKey,
           sounds: SoundSettings.current.push, startToken: startToken))
       }
-      told.insert(server.id)
+      // Sans permis, la liaison suivante le redemande.
+      if isComplete { told.insert(server.id) } else { told.remove(server.id) }
     } catch {
       told.remove(server.id)
     }

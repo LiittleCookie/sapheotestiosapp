@@ -3188,6 +3188,7 @@ export interface components {
             bundle: string;
             environment: components["schemas"]["PushEnvironment"];
             preferences?: components["schemas"]["PushPreferences"];
+            relay?: components["schemas"]["PushRelay"] | null;
             /** @description Clé AES de 256 bits créée par l'appareil, en base64. */
             seal_key: string;
             sounds?: components["schemas"]["PushSounds"] | null;
@@ -3218,7 +3219,7 @@ export interface components {
             accepted: boolean;
             /** Format: int64 */
             at_ms: number;
-            /** @description Raison donnée par Apple (`BadDeviceToken`…), ou `unreachable`. */
+            /** @description Raison donnée par Apple (`BadDeviceToken`…) ou par le relais (`BadPermit`…), ou `unreachable`. */
             reason?: string | null;
         };
         /** @description Ce que l'utilisateur veut recevoir. */
@@ -3249,6 +3250,13 @@ export interface components {
              */
             when: components["schemas"]["PushWhen"];
         };
+        /** @description Relais de l'éditeur de l'app, qui signe à la place d'un serveur sans clé APNs. */
+        PushRelay: {
+            /** @description Nom d'hôte, joint en HTTPS. */
+            host: string;
+            /** @description Accordé par le relais à l'app de cet appareil. Il ne donne droit qu'à des notifications de cette app. */
+            permit: string;
+        };
         /** @description Son de chaque notification : un fichier livré avec l'app, ou `null` pour une notification muette. */
         PushSounds: {
             /**
@@ -3274,6 +3282,8 @@ export interface components {
             last?: components["schemas"]["PushOutcome"] | null;
             /** @description Cet appareil est inscrit. */
             registered: boolean;
+            /** @description Sans clé sur ce serveur, les envois à cet appareil passent par le relais. Capacité `push.relay`. */
+            relay?: boolean;
         };
         /**
          * @description Quand l'appareil veut être prévenu. Ne plus l'être du tout : `DELETE /v1/push/device`.

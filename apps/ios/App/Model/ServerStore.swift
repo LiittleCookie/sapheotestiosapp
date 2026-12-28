@@ -439,6 +439,17 @@ struct Ask: Identifiable, Hashable {
 
   func can(_ capability: String) -> Bool { health?.capabilities.contains(capability) == true }
 
+  func pushPath(_ status: PushStatus) -> PushPath { PushPath(status, hasRelay: RelayPermit.host != nil, knowsRelay: can("push.relay")) }
+
+  func pushState(_ status: PushStatus) -> String {
+    switch pushPath(status) {
+    case .key, .relay: status.registered ? "Prêts" : "En attente"
+    case .waiting: "En attente"
+    case .outdated: "Agent à mettre à jour"
+    case .keyless: "À configurer"
+    }
+  }
+
   // MARK: Conversation ou terminal
 
   func conversing(_ session: Session) -> Conversing { session.conversing(assistants: can("chat.assistants")) }

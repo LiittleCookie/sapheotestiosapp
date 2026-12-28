@@ -234,7 +234,7 @@ Une seule activité en direct résume tout le serveur : la session la plus impor
 demande qui attend. Elle propose les réponses courtes. Téléphone verrouillé, iOS demande Face ID avant d'envoyer.
 
 - App ouverte : elle la tient à jour elle-même.
-- App fermée : c'est votre serveur qui l'écrit, à condition d'avoir la [clé d'envoi](#envois-du-serveur).
+- App fermée : c'est [votre serveur](#envois-du-serveur) qui l'écrit.
 - Une activité vit au plus huit heures ; Merja en relance une avant, si un agent travaille encore.
 - Une seule activité par serveur : les doublons et celles d'un serveur retiré se terminent quand l'app s'ouvre. Retirée
   d'un geste, elle ne revient pas avant votre prochain retour dans l'app.
@@ -283,8 +283,24 @@ Une fois le droit accordé :
 
 ## Envois du serveur
 
-Prévenir un iPhone dont l'app est fermée passe par Apple. Votre serveur lui écrit lui-même, avec une clé de
-votre compte développeur.
+Prévenir un iPhone dont l'app est fermée passe par Apple, qui n'accepte un envoi que signé par l'éditeur de l'app. Il n'y a rien
+à régler : autorisez les notifications, et votre serveur passe par le **relais de Merja**, qui signe pour lui. Agent avec
+`push.relay` ; plus ancien, mettez-le à jour. *Réglages → Envois du serveur* envoie une notification d'essai.
+
+- **Ce que votre serveur chiffre** (AES-256-GCM), avec une clé que seuls cet iPhone et lui connaissent : le nom du serveur, ceux des
+  sessions, la commande à autoriser. Ni le relais ni Apple ne peuvent le lire.
+- **Ce que le relais et Apple voient** : un texte générique, « Un agent vous attend », le type d'événement, le son, des
+  identifiants techniques, le moment et la taille de l'envoi. Le relais voit aussi l'adresse IP de votre serveur.
+- **Ce que le relais garde** : rien. Il n'a ni base de données ni journal, et refuse tout message qui contiendrait un texte lisible.
+- **Qui peut s'en servir** : l'app Merja sur un vrai iPhone. Elle le prouve une fois auprès d'Apple (App Attest), reçoit un permis et le
+  confie à vos serveurs.
+- L'avancement d'un travail arrive sur l'île au plus une fois par minute par le relais. Une question, une fin ou une limite
+  part tout de suite.
+
+### Avec votre propre clé
+
+Pour une app que vous avez signée vous-même, le relais ne vous reconnaît pas : videz `MERJA_RELAY` dans `Config/Local.xcconfig`, et
+votre serveur écrira lui-même à Apple.
 
 1. Sur developer.apple.com, *Certificates, Identifiers & Profiles → Keys*, créez une clé avec *Apple Push
    Notifications service (APNs)*. Le fichier `AuthKey_….p8` ne se télécharge qu'une fois.
@@ -292,16 +308,9 @@ votre compte développeur.
    *Key ID* et *Team ID*.
 3. Envoyez une notification d'essai.
 
-Ce qu'il faut savoir :
-
-- Le contenu part chiffré (AES-256-GCM), avec une clé que seuls cet iPhone et votre serveur connaissent. Apple
-  voit un texte générique, « Un agent vous attend », le type d'événement, le son, des identifiants techniques, le moment et
-  la taille de l'envoi. Ni le nom du serveur, ni celui des sessions, ni la commande à autoriser.
-- La clé `.p8` reste sur le serveur, dans un fichier lisible par votre seul utilisateur, et n'en ressort pas.
-  Elle permet d'envoyer des notifications à **toutes** les apps de votre compte développeur : gardez-la sur un
-  serveur de confiance, et révoquez-la chez Apple au moindre doute.
-- Elle doit venir du compte qui a signé l'app. Avec une app signée par quelqu'un d'autre, les envois sont
-  impossibles : il n'existe pas de relais commun.
+La clé `.p8` reste sur le serveur, dans un fichier lisible par votre seul utilisateur, et n'en ressort pas. Elle permet d'envoyer des
+notifications à **toutes** les apps de votre compte développeur : gardez-la sur un serveur de confiance, et révoquez-la chez Apple au
+moindre doute. Un serveur qui a une clé n'utilise jamais le relais.
 
 Une demande réglée en moins de trois secondes ne prévient personne. Une tâche de moins de vingt secondes ne
 lance pas d'activité.

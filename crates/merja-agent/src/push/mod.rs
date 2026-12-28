@@ -1,7 +1,7 @@
 //! Notifications et activités en direct des iPhone reliés à ce serveur.
 //!
-//! L'agent observe, `plan` décide, `seal` chiffre, `apns` envoie. Sans clé APNs ou sans appareil
-//! inscrit, rien ne tourne et aucun fil de conversation n'est ouvert.
+//! L'agent observe, `plan` décide, `seal` chiffre, `apns` envoie, à Apple ou par le relais. Sans appareil inscrit,
+//! ou sans moyen de le joindre, rien ne tourne et aucun fil de conversation n'est ouvert.
 
 mod apns;
 mod plan;
@@ -15,7 +15,7 @@ use std::time::Duration;
 use merja_protocol::live::Live;
 use merja_protocol::push::{
     PushActivity, PushDevice, PushEnvironment, PushKey, PushKeyInfo, PushOutcome, PushPreferences,
-    PushSounds, PushStatus,
+    PushRelay, PushSounds, PushStatus,
 };
 use merja_protocol::system::Event;
 use serde::{Deserialize, Serialize};
@@ -50,6 +50,8 @@ struct Saved {
     preferences: PushPreferences,
     #[serde(default)]
     sounds: Option<PushSounds>,
+    #[serde(default)]
+    relay: Option<PushRelay>,
     #[serde(default)]
     activity: Option<Shown>,
     /// L'utilisateur a retiré la dernière activité : ne pas la lui remettre sous les yeux.
@@ -112,6 +114,17 @@ fn sound_file(name: &str) -> bool {
     (1..=64).contains(&name.len()) && !name.starts_with('.') && name.bytes().all(plain)
 }
 
+/// Un nom d'hôte complet, sans port ni chemin, et un permis d'un seul tenant.
+fn is_relay(relay: &PushRelay) -> bool {
+    let host = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-');
+    let permit = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_');
+    (4..=253).contains(&relay.host.len())
+        && relay.host.contains('.')
+        && relay.host.bytes().all(host)
+        && (1..=256).contains(&relay.permit.len())
+        && relay.permit.bytes().all(permit)
+}
+
 impl Push {
     pub fn load(paths: &Paths) -> io::Result<Self> {
         let path = paths.config().join("push.json");
@@ -147,6 +160,7 @@ impl Push {
             key: book.key.as_ref().map(info),
             registered: saved.is_some(),
             activity: saved.is_some_and(|saved| saved.activity.is_some()),
+            relay: book.key.is_none() && saved.is_some_and(|saved| saved.relay.is_some()),
             last: lock(&self.tracks).get(device).and_then(|track| track.last.clone()),
         }
     }
@@ -179,8 +193,14 @@ impl Push {
             || seal::key(&request.seal_key).is_none()
             || tokens.into_iter().flatten().any(|token| !hexadecimal(token))
             || sounds.flatten().any(|name| !sound_file(name))
+            || request.relay.as_ref().is_some_and(|relay| !is_relay(relay))
         {
             return Err(ApiError::invalid("bad_push_device", "malformed registration"));
+        }
+        // Un permis neuf efface le refus du précédent : l'app n'a plus à en redemander un.
+        let renewed = |saved: &Saved| saved.relay != request.relay;
+        if lock(&self.book).devices.get(device).is_some_and(renewed) {
+            self.track(device, |track| track.last = None);
         }
         self.change(|book| {
             let before = book.devices.remove(device);
@@ -199,6 +219,7 @@ impl Push {
                 start_token: request.start_token,
                 preferences: request.preferences,
                 sounds: request.sounds,
+                relay: request.relay,
                 activity: same.and_then(|before| before.activity),
                 dismissed,
             };
@@ -240,22 +261,24 @@ impl Push {
     pub async fn test(&self, device: &str) -> ApiResult<PushOutcome> {
         let saved = lock(&self.book).devices.get(device).cloned().ok_or_else(unregistered)?;
         let token = saved.alert_token.clone().ok_or_else(unregistered)?;
-        let mut aps = json!({
-            "alert": { "title-loc-key": "push.test.title", "loc-key": "push.test.body" },
-        });
-        ring(&mut aps, saved.sound(&News { note: Note::Asks, silent: false }));
-        let body = json!({ "aps": aps, "link": device });
-        let message = saved.message(token, Kind::Alert, 10, now_ms() + ALERT_KEPT_MS, body);
-        self.send(device, &message).await;
+        self.send(device, &saved.trial(device, token)).await;
         lock(&self.tracks).get(device).and_then(|track| track.last.clone()).ok_or_else(unregistered)
     }
 
-    async fn ready(&self) -> bool {
-        let registered = !lock(&self.book).devices.is_empty();
+    async fn has_key(&self) -> bool {
         match &self.apns {
-            Some(apns) if registered => apns.ready().await,
-            _ => false,
+            Some(apns) => apns.ready().await,
+            None => false,
         }
+    }
+
+    async fn ready(&self) -> bool {
+        let (registered, relayed) = {
+            let book = lock(&self.book);
+            let relayed = book.devices.values().any(|saved| saved.relay.is_some());
+            (!book.devices.is_empty(), relayed)
+        };
+        registered && (relayed || self.has_key().await)
     }
 
     /// Envoie, retient l'issue et oublie un jeton dont Apple ne veut plus.
@@ -298,13 +321,15 @@ impl Push {
     }
 
     async fn deliver(&self, reading: &Reading, seen: &HashMap<String, i64>, now: i64) {
+        let own = self.has_key().await;
         let devices: Vec<(String, Saved)> = {
             let book = lock(&self.book);
-            book.devices.iter().map(|(id, saved)| (id.clone(), saved.clone())).collect()
+            let reached = book.devices.iter().filter(|(_, saved)| own || saved.relay.is_some());
+            reached.map(|(id, saved)| (id.clone(), saved.clone())).collect()
         };
         for (id, saved) in devices {
             let steps = self.track(&id, |track| {
-                track.memory.next(reading, saved.reach(seen.get(&id).copied()), now)
+                track.memory.next(reading, saved.reach(seen.get(&id).copied(), !own), now)
             });
             for step in steps {
                 let ends = matches!(step, Step::End { .. });
@@ -329,7 +354,7 @@ impl Push {
         }
     }
 
-    /// Suit les agents tant qu'un iPhone est inscrit et qu'une clé permet de lui parler.
+    /// Suit les agents tant qu'un iPhone est inscrit et qu'une clé ou un relais permet de lui parler.
     pub async fn watch(app: Weak<App>) {
         let Some(mut events) = app.upgrade().map(|app| app.events.subscribe()) else { return };
         loop {
@@ -399,13 +424,14 @@ impl Saved {
         }
     }
 
-    fn reach(&self, seen_ms: Option<i64>) -> Reach {
+    fn reach(&self, seen_ms: Option<i64>, relayed: bool) -> Reach {
         Reach {
             preferences: self.preferences,
             alerts: self.alert_token.is_some(),
             start: self.start_token.is_some() && !self.dismissed,
             activity: self.activity.as_ref().map(|shown| shown.started_at_ms),
             seen_ms,
+            relayed,
         }
     }
 
@@ -425,8 +451,19 @@ impl Saved {
             priority,
             expires_at_ms,
             collapse: None,
+            relay: self.relay.clone(),
             body,
         }
+    }
+
+    /// Notification d'essai, demandée depuis les réglages de l'app.
+    fn trial(&self, device: &str, token: String) -> Message {
+        let mut aps = json!({
+            "alert": { "title-loc-key": "push.test.title", "loc-key": "push.test.body" },
+        });
+        ring(&mut aps, self.sound(&News { note: Note::Asks, silent: false }));
+        let body = json!({ "aps": aps, "link": device });
+        self.message(token, Kind::Alert, 10, now_ms() + ALERT_KEPT_MS, body)
     }
 
     /// Le texte visible par Apple est toujours générique : l'app le traduit, puis l'extension de
@@ -562,6 +599,7 @@ mod tests {
             start_token: Some("bb".into()),
             preferences: PushPreferences::default(),
             sounds: None,
+            relay: None,
         }
     }
 
@@ -649,6 +687,7 @@ mod tests {
                 start_token: device.start_token,
                 preferences: device.preferences,
                 sounds,
+                relay: None,
                 activity: Some(Shown { token: "cc".into(), started_at_ms: 0 }),
                 dismissed: false,
             }
@@ -723,7 +762,7 @@ mod tests {
             started_at_ms: 0,
             dismissed,
         };
-        let starts = || lock(&push.book).devices["phone"].reach(None).start;
+        let starts = || lock(&push.book).devices["phone"].reach(None, false).start;
         push.show_activity("phone", shown(Some("cc"), false)).unwrap();
         assert!(starts());
         // App fermée : seul le refus d'Apple le dit.
@@ -757,6 +796,140 @@ mod tests {
         assert_eq!(received[0].body["aps"], json!({ "content-available": 1 }));
         assert_eq!(received[0].body["note"], "ask");
         assert!(received[0].body["sealed"].is_string());
+    }
+
+    fn relayed() -> PushDevice {
+        let relay = PushRelay { host: "relay.test".into(), permit: "permit.ab.cd_ef-1".into() };
+        PushDevice { relay: Some(relay), ..device() }
+    }
+
+    #[tokio::test]
+    async fn without_a_key_the_relay_carries_the_same_message() {
+        let apple = Arc::new(Apple::default());
+        let (_dir, push) = push(&apple).await;
+        push.remove_key().await.unwrap();
+        push.register("phone", relayed()).unwrap();
+        push.register("other", device()).unwrap();
+        assert!(push.ready().await);
+        push.deliver(&asking(), &HashMap::new(), 10_000).await;
+        let received = apple.received.lock().unwrap().clone();
+        // L'appareil que rien ne permet de joindre n'est pas tenté.
+        let paths: Vec<&str> = received.iter().map(|one| one.path.as_str()).collect();
+        assert_eq!(paths, ["/sandbox/3/device/bb", "/sandbox/3/device/aa"]);
+        assert!(push.status("other").last.is_none());
+        for one in &received {
+            assert_eq!(one.host, "relay.test");
+            assert_eq!(one.headers["authorization"], "bearer permit.ab.cd_ef-1");
+            assert!(!one.body.to_string().contains("secr"));
+        }
+        let status = push.status("phone");
+        assert!(status.relay && status.last.unwrap().accepted);
+        assert!(!push.status("other").relay);
+    }
+
+    #[tokio::test]
+    async fn a_server_with_its_own_key_never_uses_the_relay() {
+        let apple = Arc::new(Apple::default());
+        let (_dir, push) = push(&apple).await;
+        push.set_key(key()).await.unwrap();
+        push.register("phone", relayed()).unwrap();
+        push.deliver(&asking(), &HashMap::new(), 10_000).await;
+        let received = apple.received.lock().unwrap().clone();
+        assert_eq!(received[0].host, "api.sandbox.push.apple.com");
+        assert!(!received[0].headers["authorization"].to_str().unwrap().contains("permit"));
+        assert!(!push.status("phone").relay);
+    }
+
+    #[tokio::test]
+    async fn a_refused_permit_is_told_to_the_app() {
+        let apple = Arc::new(Apple::default());
+        *apple.answers.lock().unwrap() = vec![(403, "BadPermit")];
+        let (_dir, push) = push(&apple).await;
+        push.remove_key().await.unwrap();
+        push.register("phone", relayed()).unwrap();
+        let outcome = push.test("phone").await.unwrap();
+        assert_eq!((outcome.accepted, outcome.reason.as_deref()), (false, Some("BadPermit")));
+        // Les jetons restent : l'app rapporte un permis neuf.
+        assert!(lock(&push.book).devices["phone"].alert_token.is_some());
+        push.register("phone", relayed()).unwrap();
+        assert!(push.status("phone").last.is_some());
+        let relay = PushRelay { host: "relay.test".into(), permit: "permit.new".into() };
+        push.register("phone", PushDevice { relay: Some(relay), ..device() }).unwrap();
+        assert!(push.status("phone").last.is_none());
+    }
+
+    #[tokio::test]
+    async fn only_a_plain_host_and_permit_make_a_relay() {
+        let (_dir, push) = push(&Arc::default()).await;
+        let with = |host: &str, permit: &str| {
+            let relay = PushRelay { host: host.into(), permit: permit.into() };
+            push.register("phone", PushDevice { relay: Some(relay), ..device() }).is_ok()
+        };
+        assert!(with("push.example.com", "permit.a.b"));
+        for host in ["", "localhost", "a.b/c", "a.b:80", "user@a.bc", "a b.cd"] {
+            assert!(!with(host, "permit.a.b"), "{host}");
+        }
+        for permit in ["", "a b", "a\r\nx: y"] {
+            assert!(!with("push.example.com", permit), "{permit}");
+        }
+    }
+
+    /// Le relais n'accepte que ces formes : les siennes sont relues dans ce fichier par `apps/relay/test`.
+    /// Après un changement voulu : `MERJA_WRITE=1`, puis publier le relais avant l'agent.
+    #[test]
+    fn the_relay_knows_every_message() {
+        let mut saved: Saved = serde_json::from_value(json!({
+            "environment": "production", "bundle": "app.test", "seal_key": STANDARD.encode([7; 32]),
+            "alert_token": "aa", "start_token": "bb", "preferences": {},
+            "activity": { "token": "cc", "started_at_ms": 0 },
+        }))
+        .unwrap();
+        let news = |note: Note, silent| News { note, silent };
+        let steps = [
+            Step::Alert(news(Note::Asks, false)),
+            Step::Alert(news(Note::Done("atelier".into()), false)),
+            Step::Alert(news(Note::Limited("compte".into()), true)),
+            Step::Start(news(Note::Working, true)),
+            Step::Start(news(Note::Asks, false)),
+            Step::Update { urgent: false, note: None },
+            Step::Update { urgent: true, note: Some(news(Note::Done("a".into()), false)) },
+            Step::End { dismiss_at_ms: 9_000 },
+            Step::Wake(news(Note::Done("atelier".into()), true)),
+            Step::Withdraw(vec!["toolu_01A".into(), "codex:12/3".into()]),
+        ];
+        let live = asking().live;
+        let mut all = Vec::new();
+        for step in &steps {
+            all.push(saved.compose("phone", step, &live, 0, 1).unwrap().unwrap());
+            saved.sounds = Some(PushSounds {
+                asks: Some("water-asks.wav".into()),
+                done: Some("wood-done.wav".into()),
+                error: None,
+            });
+        }
+        all.push(saved.trial("phone", "aa".into()));
+        let shown: Vec<Value> = all
+            .into_iter()
+            .map(|Message { kind, mut body, .. }| {
+                // Un contenu chiffré change à chaque fois.
+                let hide = |value: Option<&mut Value>| {
+                    if let Some(value) = value {
+                        *value = json!("c2NlbGzDqQ==");
+                    }
+                };
+                hide(body.get_mut("sealed"));
+                hide(body.get_mut("about"));
+                hide(body.pointer_mut("/aps/content-state/sealed"));
+                json!({ "type": kind.name(), "body": body })
+            })
+            .collect();
+        let path =
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps/relay/test/fixtures/messages.json");
+        let text = serde_json::to_string_pretty(&shown).unwrap() + "\n";
+        if std::env::var_os("MERJA_WRITE").is_some() {
+            std::fs::write(path, &text).unwrap();
+        }
+        assert_eq!(std::fs::read_to_string(path).unwrap(), text);
     }
 
     #[tokio::test]

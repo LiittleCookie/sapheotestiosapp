@@ -2,14 +2,23 @@
 
 ## Unreleased
 
+## 0.8.0, 28/12/2026
+
 ### Ajouté / Added
 
+- iPhone : les notifications et l'île vivent app fermée sans rien régler. Votre serveur chiffre chaque message, et le relais de Merja le
+  signe et le passe à Apple, sans pouvoir le lire ni le garder. Un serveur qui a sa propre clé d'Apple continue de s'en servir.
+  / iPhone: notifications and the island work with the app closed, with nothing to set up. Your server encrypts each message, and the Merja
+  relay signs it and hands it to Apple, unable to read it or keep it. A server with its own Apple key keeps using it.
 - iPhone : une dictée ne part vers un service qu'avec votre accord, demandé une fois par service et repris dans **Réglages**,
   **Dictée**. Sans lui, l'iPhone transcrit seul. L'écran qui relie un serveur dit où vont vos messages, et les réglages mènent à
   l'aide, à la politique de confidentialité et aux conditions d'utilisation.
   / iPhone: a dictation only leaves for a service with your consent, asked once per service and changed in **Réglages** (settings),
   **Dictée** (dictation). Without it, the iPhone transcribes by itself. The screen that links a server says where your messages go,
   and the settings lead to help, the privacy policy and the terms of use.
+
+- iPhone : les réglages montrent aussi le numéro de compilation, pour distinguer deux essais TestFlight d'une même version.
+  / iPhone: the settings also show the build number, to tell apart two TestFlight builds of the same version.
 
 ### Corrigé / Fixed
 

@@ -1,5 +1,9 @@
 //! Envoi à Apple : HTTP/2, jeton signé ES256. Rien n'est lu en retour, hormis la raison d'un refus.
+//!
+//! Sans clé, la même requête part vers le relais de l'éditeur (`apps/relay`), avec un permis à la place du jeton.
 
+use std::collections::HashMap;
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -12,7 +16,7 @@ use http_body_util::{BodyExt, Full, Limited};
 use hyper::client::conn::http2::SendRequest;
 use hyper::{Method, Request, StatusCode};
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
-use merja_protocol::push::{PushEnvironment, PushKey};
+use merja_protocol::push::{PushEnvironment, PushKey, PushRelay};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{PrivatePkcs8KeyDer, ServerName};
 use rustls::{ClientConfig, RootCertStore};
@@ -36,6 +40,18 @@ pub enum Kind {
     Background,
 }
 
+impl Kind {
+    /// Nom donné par Apple.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Alert => "alert",
+            Self::Activity => "liveactivity",
+            Self::Background => "background",
+        }
+    }
+}
+
 pub struct Message {
     pub environment: PushEnvironment,
     pub bundle: String,
@@ -47,6 +63,8 @@ pub struct Message {
     pub expires_at_ms: i64,
     /// Une notification de même nom remplace la précédente.
     pub collapse: Option<String>,
+    /// Par où passer si ce serveur n'a pas de clé.
+    pub relay: Option<PushRelay>,
     pub body: Value,
 }
 
@@ -109,22 +127,15 @@ impl Signer {
     }
 }
 
-/// Où joindre Apple. Les essais visent un faux serveur local.
-#[derive(Clone)]
-struct Endpoint {
-    host: String,
-    port: u16,
-    address: Option<std::net::SocketAddr>,
-}
-
 type Link = SendRequest<Full<Bytes>>;
 
 pub struct Apns {
-    sandbox: Endpoint,
-    production: Endpoint,
     tls: TlsConnector,
     signer: tokio::sync::Mutex<Option<Signer>>,
-    links: tokio::sync::Mutex<[Option<Link>; 2]>,
+    /// Une liaison par hôte : les deux services d'Apple, ou le relais.
+    links: tokio::sync::Mutex<HashMap<String, Link>>,
+    /// Les essais répondent à la place de tous les hôtes.
+    stand_in: Option<SocketAddr>,
 }
 
 impl Apns {
@@ -132,13 +143,11 @@ impl Apns {
     pub fn new(signer: Option<Signer>) -> Option<Self> {
         let mut roots = RootCertStore::empty();
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        let at = |host: &str| Endpoint { host: host.to_owned(), port: 443, address: None };
-        Self::to(at("api.sandbox.push.apple.com"), at("api.push.apple.com"), roots, signer)
+        Self::to(None, roots, signer)
     }
 
     fn to(
-        sandbox: Endpoint,
-        production: Endpoint,
+        stand_in: Option<SocketAddr>,
         roots: RootCertStore,
         signer: Option<Signer>,
     ) -> Option<Self> {
@@ -150,11 +159,10 @@ impl Apns {
             .with_no_client_auth();
         config.alpn_protocols = vec![b"h2".to_vec()];
         Some(Self {
-            sandbox,
-            production,
             tls: TlsConnector::from(Arc::new(config)),
             signer: tokio::sync::Mutex::new(signer),
             links: tokio::sync::Mutex::default(),
+            stand_in,
         })
     }
 
@@ -166,13 +174,13 @@ impl Apns {
         self.signer.lock().await.is_some()
     }
 
-    async fn connect(&self, to: &Endpoint) -> std::io::Result<Link> {
-        let stream = match to.address {
+    async fn connect(&self, host: &str) -> std::io::Result<Link> {
+        let stream = match self.stand_in {
             Some(address) => TcpStream::connect(address).await?,
-            None => TcpStream::connect((to.host.as_str(), to.port)).await?,
+            None => TcpStream::connect((host, 443)).await?,
         };
         stream.set_nodelay(true)?;
-        let name = ServerName::try_from(to.host.clone()).map_err(std::io::Error::other)?;
+        let name = ServerName::try_from(host.to_owned()).map_err(std::io::Error::other)?;
         let stream = self.tls.connect(name, stream).await?;
         let (link, connection) = hyper::client::conn::http2::Builder::new(TokioExecutor::new())
             .timer(TokioTimer::new())
@@ -184,23 +192,20 @@ impl Apns {
             .map_err(std::io::Error::other)?;
         tokio::spawn(async move {
             if let Err(error) = connection.await {
-                tracing::debug!(%error, "connection to Apple closed");
+                tracing::debug!(%error, "push connection closed");
             }
         });
         Ok(link)
     }
 
-    async fn link(&self, environment: PushEnvironment, fresh: bool) -> std::io::Result<Link> {
-        let (slot, endpoint) = match environment {
-            PushEnvironment::Sandbox => (0, &self.sandbox),
-            PushEnvironment::Production => (1, &self.production),
-        };
+    async fn link(&self, host: &str, fresh: bool) -> std::io::Result<Link> {
         let mut links = self.links.lock().await;
-        if let Some(link) = links[slot].as_ref().filter(|link| !fresh && !link.is_closed()) {
+        links.retain(|_, link| !link.is_closed());
+        if let Some(link) = links.get(host).filter(|_| !fresh) {
             return Ok(link.clone());
         }
-        let link = self.connect(endpoint).await?;
-        links[slot] = Some(link.clone());
+        let link = self.connect(host).await?;
+        links.insert(host.to_owned(), link.clone());
         Ok(link)
     }
 
@@ -225,23 +230,25 @@ impl Apns {
 
     async fn attempt(&self, message: &Message, fresh: bool) -> Result<(), Refusal> {
         let token = self.signer.lock().await.as_mut().and_then(Signer::token);
-        let token = token.ok_or_else(|| Refusal::Refused("NoKey".to_owned()))?;
-        let host = match message.environment {
-            PushEnvironment::Sandbox => &self.sandbox.host,
-            PushEnvironment::Production => &self.production.host,
-        };
-        let (kind, topic) = match message.kind {
-            Kind::Alert => ("alert", message.bundle.clone()),
-            Kind::Background => ("background", message.bundle.clone()),
-            Kind::Activity => {
-                ("liveactivity", format!("{}.push-type.liveactivity", message.bundle))
+        let sandbox = message.environment == PushEnvironment::Sandbox;
+        let (host, path, token) = match (token, &message.relay) {
+            (Some(token), _) if sandbox => ("api.sandbox.push.apple.com", "", token),
+            (Some(token), _) => ("api.push.apple.com", "", token),
+            (None, Some(relay)) => {
+                let path = if sandbox { "/sandbox" } else { "" };
+                (relay.host.as_str(), path, relay.permit.clone())
             }
+            (None, None) => return Err(Refusal::Refused("NoKey".to_owned())),
+        };
+        let topic = match message.kind {
+            Kind::Alert | Kind::Background => message.bundle.clone(),
+            Kind::Activity => format!("{}.push-type.liveactivity", message.bundle),
         };
         let mut request = Request::builder()
             .method(Method::POST)
-            .uri(format!("https://{host}/3/device/{}", message.token))
+            .uri(format!("https://{host}{path}/3/device/{}", message.token))
             .header("authorization", format!("bearer {token}"))
-            .header("apns-push-type", kind)
+            .header("apns-push-type", message.kind.name())
             .header("apns-topic", topic)
             .header("apns-priority", message.priority.to_string())
             .header("apns-expiration", (message.expires_at_ms / 1000).to_string());
@@ -252,11 +259,10 @@ impl Apns {
             .body(Full::new(Bytes::from(message.body.to_string())))
             .map_err(|_| Refusal::Refused("BadRequest".to_owned()))?;
         let unreachable = |error: &dyn std::fmt::Display| {
-            tracing::debug!(%error, "Apple is unreachable");
+            tracing::debug!(%error, host, "push service is unreachable");
             Refusal::Unreachable
         };
-        let mut link =
-            self.link(message.environment, fresh).await.map_err(|error| unreachable(&error))?;
+        let mut link = self.link(host, fresh).await.map_err(|error| unreachable(&error))?;
         link.ready().await.map_err(|error| unreachable(&error))?;
         let response = link.send_request(request).await.map_err(|error| unreachable(&error))?;
         let status = response.status();
@@ -280,7 +286,9 @@ fn refusal(status: StatusCode, body: &[u8]) -> Refusal {
         |text: &String| text.len() < 64 && text.bytes().all(|byte| byte.is_ascii_alphanumeric());
     let reason = reason.ok().filter(word).unwrap_or_else(|| status.as_u16().to_string());
     let gone = ["BadDeviceToken", "DeviceTokenNotForTopic", "ExpiredToken", "Unregistered"];
-    if status == StatusCode::GONE || gone.contains(&reason.as_str()) {
+    if reason == "AppleUnreachable" {
+        Refusal::Unreachable
+    } else if status == StatusCode::GONE || gone.contains(&reason.as_str()) {
         Refusal::Gone(reason)
     } else {
         Refusal::Refused(reason)
@@ -299,6 +307,7 @@ pub mod fake {
 
     #[derive(Debug, Clone)]
     pub struct Received {
+        pub host: String,
         pub path: String,
         pub headers: hyper::HeaderMap,
         pub body: Value,
@@ -323,7 +332,8 @@ pub mod fake {
 
     pub async fn start(apple: Arc<Apple>) -> Apns {
         let pair = rcgen::KeyPair::generate().unwrap();
-        let params = rcgen::CertificateParams::new(vec!["apple.test".to_owned()]).unwrap();
+        let hosts = ["api.push.apple.com", "api.sandbox.push.apple.com", "relay.test"];
+        let params = rcgen::CertificateParams::new(hosts.map(str::to_owned)).unwrap();
         let certificate = params.self_signed(&pair).unwrap();
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let mut config = rustls::ServerConfig::builder_with_provider(provider)
@@ -352,6 +362,7 @@ pub mod fake {
                             let (head, body) = request.into_parts();
                             let body = body.collect().await.unwrap().to_bytes();
                             apple.received.lock().unwrap().push(Received {
+                                host: head.uri.host().unwrap_or_default().to_owned(),
                                 path: head.uri.path().to_owned(),
                                 headers: head.headers,
                                 body: serde_json::from_slice(&body).unwrap(),
@@ -376,8 +387,7 @@ pub mod fake {
                 });
             }
         });
-        let endpoint = Endpoint { host: "apple.test".into(), port: 443, address: Some(address) };
-        Apns::to(endpoint.clone(), endpoint, roots, Signer::new(&key())).unwrap()
+        Apns::to(Some(address), roots, Signer::new(&key())).unwrap()
     }
 }
 
@@ -396,6 +406,7 @@ mod tests {
             priority: 10,
             expires_at_ms: 5_000,
             collapse: Some("ask".into()),
+            relay: None,
             body: json!({ "aps": {} }),
         }
     }

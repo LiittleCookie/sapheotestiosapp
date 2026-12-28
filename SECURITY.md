@@ -12,7 +12,7 @@ Seule la dernière version publiée reçoit des corrections.
 
 Sont particulièrement concernés : l'écoute réseau de l'agent, l'authentification et l'appairage, la
 vérification de l'identité du serveur, le Trousseau, les mises à jour, l'installation des skills et des
-outils, et le script de protection du serveur, qui s'exécute en administrateur.
+outils, le script de protection du serveur, qui s'exécute en administrateur, et le relais des notifications.
 Un programme malveillant déjà lancé sous votre compte peut lire vos terminaux, avec ou sans Merja : voir
 [les limites sans root](ROOT-LIMITS.md).
 
@@ -29,7 +29,7 @@ server address.
 Only the latest published version receives fixes.
 
 Especially in scope: the agent's network listener, authentication and pairing, server identity checks, the
-Keychain, updates, the installation of skills and tools, and the server protection script, which runs as an
-administrator. A malicious program already running under your
+Keychain, updates, the installation of skills and tools, the server protection script, which runs as an
+administrator, and the notification relay. A malicious program already running under your
 account can read your terminals, with or without Merja: see
 [limits without root](ROOT-LIMITS.md#limits-without-root).

@@ -42,6 +42,7 @@ apps/ios/           app iPhone en SwiftUI
   MerjaKit/         cœur Swift sans interface : modèles générés, liaison, règles ; testé sous Linux
   App/  Island/  Notice/  Shared/   l'app, ses activités et widgets, ses notifications, ce qu'ils partagent
   Watch/            app Apple Watch ; CarPlay est dans App/CarPlay, inactif par défaut
+apps/relay/         relais des notifications, sur Cloudflare Workers (TypeScript, sans dépendance)
 scripts/            compilation, versions, signature des mises à jour
 .github/workflows/  contrôles et production du .dmg
 docs/fr  docs/en    documentation utilisateur et développeur
@@ -437,10 +438,10 @@ que les agents IA utilisent. Le jeton reste à `gh` : Merja ne le demande pas et
 étape, et la demande qui attend. Il ne lit rien de plus que le mode chat (3.8). Une demande trop longue pour être
 lue en entier est marquée partielle : aucun client ne propose de l'accepter sans l'ouvrir.
 
-`push/` s'en sert pour écrire à Apple. Sans clé d'envoi ni iPhone inscrit, rien ne tourne.
+`push/` s'en sert pour écrire à Apple, avec la clé du serveur ou par le relais. Sans iPhone à joindre, rien ne tourne.
 
 - `plan.rs` décide, sans horloge ni réseau. Une demande réglée en moins de 3 s ne prévient personne, un travail de
-  moins de 20 s ne lance pas d'activité, l'avancement part au plus toutes les 15 s, une demande tout de suite. Une
+  moins de 20 s ne lance pas d'activité, l'avancement part au plus toutes les 15 s (60 s par le relais), une demande tout de suite. Une
   activité est entretenue toutes les 8 min et remplacée avant la limite de huit heures d'iOS.
 - Une demande passe toujours par une notification « time-sensitive », activité affichée ou non : elle seule se montre
   malgré « Ne pas déranger », et elle porte les boutons. L'activité se met alors à jour sans bruit, pour ne sonner qu'une
@@ -452,15 +453,25 @@ lue en entier est marquée partielle : aucun client ne propose de l'accepter san
   retirée.
 - Activité balayée : l'app le dit, ou Apple refuse le jeton. L'agent n'en lance plus avant que l'app en montre une.
 - `seal.rs` chiffre en AES-256-GCM, avec une clé par iPhone, créée par lui et reçue par la liaison épinglée.
-- `apns.rs` signe (ES256) et envoie en HTTP/2, vers Apple seulement. De la réponse, il ne garde que la raison d'un
-  refus. Un jeton refusé comme périmé est oublié.
+- `apns.rs` signe (ES256) et envoie en HTTP/2 à Apple. Sans clé, la même requête part vers le relais donné par
+  l'app, avec un permis à la place de la signature. De la réponse, il ne garde que la raison d'un refus. Un jeton refusé comme périmé est oublié.
 - La clé `.p8` est dans un fichier en 0600. `GET /v1/push` ne rend que ses identifiants.
 
 Une seule activité par serveur, plutôt qu'une par session : iOS n'en montre qu'une dans l'île, et une demande ne
 doit pas se cacher derrière une autre.
 
-Pas de relais public : il faudrait garder la clé de l'éditeur sur un service central, que Merja n'a pas. La
-conséquence est écrite dans la documentation : la clé vient du compte qui a signé l'app.
+**Relais (`apps/relay`).** Apple exige la signature de l'éditeur : sans relais, seul l'éditeur recevrait ses notifications. C'est
+le seul service central de Merja, et il ne peut ni lire ni parler à la place d'un serveur.
+
+- Il ne garde rien : permis et demandes sont des signatures HMAC qu'il revérifie. Aucun journal, aucune base. Seuls
+  restent des compteurs d'une minute (débit) et la signature d'Apple, renouvelée toutes les 45 min.
+- Un permis s'obtient contre une attestation App Attest : la chaîne remonte à la racine d'Apple, l'app et la demande sont les
+  bonnes. Le même appareil garde le même numéro, qu'on peut freiner ou bloquer (`BLOCKED`).
+- Il n'accepte que les messages que l'agent sait écrire (`shape.ts`). Tout champ inconnu, tout texte lisible est refusé : un
+  permis volé ne permet pas d'écrire une fausse alerte. `test/fixtures/messages.json` est commun aux essais de l'agent et du
+  relais. Un nouveau champ se publie dans le relais **avant** l'agent.
+- L'adresse du relais vient de l'app (`MERJA_RELAY`), jamais de l'agent : en changer ne demande pas de mettre à jour les serveurs.
+- S'il tombe, l'app ouverte et les serveurs qui ont leur clé ne sont pas touchés.
 
 ### 3.14 App iPhone
 
@@ -957,7 +968,8 @@ liaison avec chacun. Changer de serveur remonte l'écran entier : rien d'un serv
 | Autorisation du micro par macOS pour l'app livrée | premier essai du Mac | enregistrement par le cœur Rust |
 | Protection d'un vrai VPS chez un hébergeur, depuis l'app (le script est essayé sur de vrais Debian 12 et 13, Ubuntu 22.04 et 24.04 en conteneurs) | premier VPS neuf | correctif ; le retour arrière limite le risque |
 | iOS accepte le certificat épinglé à travers le vrai tunnel de Tailscale (prouvé dans un simulateur, vers une adresse de sa plage) | premier iPhone | exception réseau plus large, l'empreinte reste exigée |
-| Envois réels d'Apple : île app fermée, notifications chiffrées, relance avant huit heures (essayés face à un faux service local) | premier iPhone signé | île tenue par l'app ouverte seulement |
+| Relance de l'île avant huit heures (essayée face à un faux service local) | un iPhone laissé fermé une journée de travail | île tenue par l'app ouverte seulement |
+| Charge du relais : environ 500 envois par jour pour quelqu'un de très actif, d'après les délais de `plan.rs` | premiers utilisateurs | offre payante de Cloudflare, ou avancement plus rare |
 | Une équipe de vrais agents, du partage à la réunion des branches (outils et consignes reçus par les vrais Claude Code et Codex, face à un modèle simulé) | premier essai | consignes revues |
 | Une session d'équipe Codex rouverte retrouve ses outils | premier essai | nouvelle session |
 | Commit relu dans un vrai projet, avec ses outils de contrôle (Husky, pre-commit), Git LFS ou une signature GPG | premier essai | commit au terminal |

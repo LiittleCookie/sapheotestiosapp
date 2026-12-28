@@ -26,6 +26,7 @@ cd src-tauri && cargo-zigbuild clippy --target aarch64-apple-darwin -- -D warnin
 ```
 
 ```bash
+cd apps/relay && npm ci && npm run typecheck && npm test   # relais des notifications ; mise en ligne : docs/fr/publier.md
 apps/ios/scripts/test-kit.sh                 # cœur Swift sous Linux (Docker) ; types.mjs après un changement de l'API
 git push origin HEAD:refs/heads/ci/ios       # compile et essaie l'app iPhone sur un Mac de GitHub (ios.yml)
 ```
@@ -58,6 +59,8 @@ une machine partagée. Les autres tests lisent un faux système par `MERJA_SYSTE
   `Island` activité en direct et widgets, `Notice` déchiffre les notifications, `Demo` réponses enregistrées par
   `scripts/record.py`, `scripts/fake-agent.mjs` faux agent des essais. Agent : `live.rs` et `push/`. `Watch` : la montre ;
   `App/CarPlay` : inactif par défaut.
+- `apps/relay` : signe les notifications des serveurs sans clé (Cloudflare Workers). Il ne garde rien et n'accepte que les messages connus de
+  `shape.ts` : après un changement de `push/mod.rs`, `MERJA_WRITE=1 cargo test -p merja-agent --lib push`, et publier le relais avant l'agent.
 - 0.5 : agent `routines`, `prompts`, `points`, `history`, `github/issues` ; Mac `features/panel` et `src-tauri/src/panel.rs`.
 - `apps/desktop/src-tauri` : coque mince (Trousseau, menu, barre de menus, updater). Ne se compile que pour macOS.
 
