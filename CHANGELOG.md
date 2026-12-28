@@ -5,9 +5,9 @@
 ### Ajouté / Added
 
 - PDF joints : l'agent en tire le texte et le donne à l'IA avec l'original, pour tous les outils. Un scan ou un PDF illisible part seul,
-  et c'est dit. À prouver : le gain en justesse et en jetons.
+  et c'est dit. Essayé avec Claude Code, Codex et Vibe ; Gemini CLI reste à prouver.
   / Attached PDFs: the agent extracts their text and hands it to the AI along with the original, for every tool. A scan or an unreadable
-  PDF goes alone, and it is said. Still to be proven: the gain in accuracy and tokens.
+  PDF goes alone, and it is said. Tried with Claude Code, Codex and Vibe; Gemini CLI still to be proven.
 - Mac et iPhone : continuer une conversation dans une nouvelle session, avec la même IA ou une autre, à partir d'une reprise écrite par
   l'agent et relue par vous. Dans une longue conversation, une demande sans rapport est proposée à part, déjà rédigée.
   / Mac and iPhone: carry a conversation on in a new session, with the same AI or another one, from a recap written by the agent and read

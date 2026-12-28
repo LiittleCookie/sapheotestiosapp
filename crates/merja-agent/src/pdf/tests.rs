@@ -12,7 +12,7 @@ fn read(name: &str) -> Option<String> {
 }
 
 fn page(markdown: &str) -> Page {
-    Page { read: markdown.to_owned(), markdown: markdown.to_owned(), needs_ocr: false }
+    Page { read: markdown.to_owned(), markdown: markdown.to_owned(), ..Page::default() }
 }
 
 const PROSE: &str = "Une page avec assez de texte pour compter.";
@@ -44,8 +44,75 @@ fn nothing_is_written_for_a_scan_or_an_unreadable_file() {
 }
 
 #[test]
-fn a_table_whose_exponents_came_loose_is_flagged() {
+fn lost_exponents_go_back_to_their_cell() {
     let text = read("exposants.pdf").unwrap();
+    assert!(!text.contains("détachés") && !text.contains("\n<sup>"), "{text}");
+    for row in ["|600<sup>1</sup>|Aucune|", "|5000<sup>2</sup>|", "|600<sup>3</sup>|Agences|"] {
+        assert!(text.contains(row), "{text}");
+    }
+
+    let piece = |text: &str, x: f32, y: f32, size: f32| Piece {
+        text: text.to_owned(),
+        x,
+        y,
+        width: 10.0,
+        size,
+    };
+    // Deux lignes de même coût : chacune garde son exposant.
+    let pieces = [
+        piece("Base", 0.0, 100.0, 10.0),
+        piece("3.3 ·", 80.0, 100.0, 10.0),
+        piece("10", 92.0, 100.0, 10.0),
+        piece("18", 102.0, 103.6, 7.0),
+        piece("Grand", 0.0, 80.0, 10.0),
+        piece("3.3 ·", 80.0, 80.0, 10.0),
+        piece("10", 92.0, 80.0, 10.0),
+        piece("19", 102.0, 83.6, 7.0),
+    ];
+    let table = "|Modèle|Coût|\n|---|---|\n|Base|3.3 · 10|\n|Grand|3.3 · 10|";
+    let shown = |after: &str, pieces: &[Piece]| {
+        let page =
+            Page { pieces: pieces.to_vec(), ..page(&format!("{PROSE}\n\n{table}\n\n{after}")) };
+        document("x", &[page]).unwrap()
+    };
+    let text = shown("<sup>18</sup> <sup>19</sup>", &pieces);
+    assert!(text.contains("|Base|3.3 · 10<sup>18</sup>|\n|Grand|3.3 · 10<sup>19</sup>|"), "{text}");
+    assert!(!text.contains("détachés") && !text.contains("\n<sup>"), "{text}");
+    // Perdus sans laisser de trace.
+    assert!(shown("Fin.", &pieces).contains("|Grand|3.3 · 10<sup>19</sup>|"));
+    // Un seul qui manque, et rien n'est remis : le tableau est signalé tel quel.
+    for (after, pieces) in [
+        ("<sup>18</sup> <sup>19</sup> <sup>20</sup>", &pieces[..]),
+        ("<sup>18</sup> <sup>19</sup>", &pieces[..7]),
+    ] {
+        let text = shown(after, pieces);
+        assert!(text.contains("détachés") && text.contains("|Base|3.3 · 10|"), "{text}");
+    }
+}
+
+#[test]
+fn two_cells_that_could_carry_the_exponent_leave_the_table_flagged() {
+    let piece = |text: &str, x: f32, y: f32, size: f32| Piece {
+        text: text.to_owned(),
+        x,
+        y,
+        width: 10.0,
+        size,
+    };
+    let pieces = [
+        piece("Base", 0.0, 100.0, 10.0),
+        piece("10", 40.0, 100.0, 10.0),
+        piece("10", 92.0, 100.0, 10.0),
+        piece("18", 102.0, 103.6, 7.0),
+    ];
+    let markdown = format!("{PROSE}\n\n|Modèle|a|b|\n|---|---|---|\n|Base|10|10|\n\n<sup>18</sup>");
+    let page = Page { pieces: pieces.to_vec(), ..page(&markdown) };
+    assert!(document("x", &[page]).unwrap().contains("détachés"));
+}
+
+#[test]
+fn a_table_whose_exponents_came_loose_is_flagged() {
+    let text = read("exposants-doute.pdf").unwrap();
     assert!(text.contains("page 1 de l'original.\n\n|Paiement|"), "{text}");
 
     let table = "|a|b|\n|---|---|\n|600|1|";
@@ -62,7 +129,7 @@ fn a_table_whose_exponents_came_loose_is_flagged() {
 #[test]
 fn text_that_did_not_make_it_is_announced_past_both_thresholds() {
     let missing = |read: usize, kept: usize| {
-        let page = Page { read: "a".repeat(read), markdown: "a".repeat(kept), needs_ocr: false };
+        let page = Page { read: "a".repeat(read), markdown: "a".repeat(kept), ..Page::default() };
         document("x", &[page]).unwrap().contains("une partie du texte")
     };
     assert!(missing(1000, 979));
@@ -74,7 +141,7 @@ fn text_that_did_not_make_it_is_announced_past_both_thresholds() {
     let page = Page {
         read: format!("{}{}", "a".repeat(30), "sup".repeat(20)),
         markdown: tagged,
-        needs_ocr: false,
+        ..Page::default()
     };
     assert!(document("x", &[page]).unwrap().contains("une partie du texte"));
 }

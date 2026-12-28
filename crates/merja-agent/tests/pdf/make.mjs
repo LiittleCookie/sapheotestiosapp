@@ -125,8 +125,8 @@ const invoice =
     720,
   );
 
-// Des appels de note posés au-dessus des valeurs d'un tableau.
-const notes =
+// Des appels de note au-dessus des valeurs d'un tableau, contre elles ou, pour l'un d'eux, posé dessus.
+const notes = (places) =>
   text(50, 780, "Seuils de déclaration par catégorie de paiement", 14) +
   table(
     [
@@ -138,14 +138,13 @@ const notes =
     [50, 250, 350, 500],
     750,
   ) +
-  text(274, 721, "1", 7) +
-  text(274, 701, "2", 7) +
-  text(274, 681, "3", 7) +
+  places.map((x, at) => text(x, 721 - 20 * at, String(at + 1), 7)).join("") +
   text(50, 640, "Les appels de note renvoient au bas de la page.");
 
 const files = {
   "facture.pdf": pdf([invoice]),
-  "exposants.pdf": pdf([notes]),
+  "exposants.pdf": pdf([notes([274, 280, 274])]),
+  "exposants-doute.pdf": pdf([notes([274, 274, 274])]),
   "scan.pdf": pdf([{ image: true }]),
   "deux-pages.pdf": pdf([
     text(50, 780, "Première page : devis de rénovation de la toiture."),

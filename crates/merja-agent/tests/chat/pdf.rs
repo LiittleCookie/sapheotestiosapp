@@ -46,7 +46,8 @@ async fn the_text_of_a_pdf_is_extracted_and_reaches_the_tool_before_the_original
     let (status, body) = stage.call(Method::POST, &path, Some(message)).await;
     assert_eq!(status, StatusCode::ACCEPTED, "{body}");
     let received = format!(
-        "compare\nPas de texte extrait de scan.pdf : ouvrez l'original.\n{}\n{}\n{}",
+        "compare\nPas de texte extrait de scan.pdf : ouvrez l'original.\n{}\n\
+         {} (original, seulement si le texte ne suffit pas)\n{}",
         extracted.display(),
         invoice.0.display(),
         scan.0.display()

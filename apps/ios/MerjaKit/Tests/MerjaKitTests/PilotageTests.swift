@@ -164,6 +164,8 @@ private func session(_ kind: SessionKind, assistant: String? = nil, agent: ChatA
   @Test func showsOnlyTheOriginalNextToItsText() {
     let one = Attached.sent("Lis\n\(path("facture.pdf.md"))\n\(path("facture.pdf"))")
     #expect(one == (text: "Lis", files: [.init(name: "facture.pdf", extracted: true)]))
+    let told = Attached.sent("Lis\n\(path("facture.pdf.md"))\n\(path("facture.pdf")) (original, seulement si le texte ne suffit pas)")
+    #expect(told.text == "Lis" && told.files == [.init(name: "facture.pdf", extracted: true)])
     let bare = Attached.sent("Fichiers joints :\n\(path("facture.md"))\n\(path("facture"))")
     #expect(bare == (text: "", files: [.init(name: "facture", extracted: true)]))
   }

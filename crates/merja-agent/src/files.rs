@@ -17,6 +17,9 @@ use crate::paths::Paths;
 use crate::pdf;
 use crate::util::{create_private_dir, random_hex};
 
+/// Écrit après le chemin d'un PDF dont le texte précède : sans cela, l'outil ouvre les deux. Les apps
+/// le retirent du nom qu'elles montrent.
+pub const ORIGINAL: &str = " (original, seulement si le texte ne suffit pas)";
 pub const MAX_FILE: u64 = 100 << 20;
 /// Total gardé pour une session.
 pub const MAX_SESSION: u64 = 1 << 30;
@@ -211,6 +214,8 @@ pub fn attach(paths: &Paths, session: &str, text: &str, ids: &[String]) -> ApiRe
         match pdf::state(path) {
             Some(FileText::Extracted) => {
                 listed.push(pdf::beside(path).to_string_lossy().into_owned());
+                listed.push(format!("{original}{ORIGINAL}"));
+                continue;
             }
             Some(FileText::Missing) => {
                 unread.push(path.file_name().unwrap_or_default().to_string_lossy().into_owned());

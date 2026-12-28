@@ -30,11 +30,16 @@ public enum Attached {
     }
   }
 
+  /// Ce que l'agent écrit après le chemin d'un PDF dont il a extrait le texte.
+  private static let original = " (original, seulement si le texte ne suffit pas)"
+
   /// Sépare d'un message les chemins que l'agent a ajoutés à la fin : `…/files/<session>/<32 hexa>/<nom>`.
   public static func sent(_ text: String) -> (text: String, files: [Sent]) {
     var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
     var found: [(path: String, name: String)] = []
-    while let line = lines.last, let name = name(of: line) {
+    while let last = lines.last {
+      let line = last.hasSuffix(original) ? String(last.dropLast(original.count)) : last
+      guard let name = name(of: line) else { break }
       found.insert((line, name), at: 0)
       lines.removeLast()
     }

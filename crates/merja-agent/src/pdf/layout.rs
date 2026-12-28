@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
+use super::scripts::{Piece, alone, restore};
+
 /// Ce que la bibliothèque a tiré d'une page.
 #[derive(Debug, Default)]
 pub struct Page {
@@ -11,6 +13,8 @@ pub struct Page {
     /// Le même, mis en forme.
     pub markdown: String,
     pub needs_ocr: bool,
+    /// Où est posé chaque morceau de ce texte.
+    pub pieces: Vec<Piece>,
 }
 
 pub const MAX_TEXT: usize = 2 << 20;
@@ -43,7 +47,7 @@ pub fn document(name: &str, pages: &[Page]) -> Option<String> {
                      page {number} de l'original.\n"
                 );
             }
-            block.push_str(&warn_tables(shown, number));
+            block.push_str(&tables(shown, &page.pieces, number));
             block.push('\n');
         }
         if text.len() + block.len() > MAX_TEXT {
@@ -81,47 +85,47 @@ fn lost(read: &str, markdown: &str) -> bool {
 }
 
 /// Des exposants sortis de leur tableau se retrouvent seuls sur la ligne d'après : les valeurs du
-/// tableau sont alors fausses à la lecture, sans que rien ne le montre.
-fn warn_tables(markdown: &str, page: usize) -> String {
+/// tableau sont alors fausses à la lecture, sans que rien ne le montre. Ils y sont remis, ou le
+/// tableau est signalé.
+fn tables(markdown: &str, pieces: &[Piece], page: usize) -> String {
     let lines: Vec<&str> = markdown.lines().collect();
-    let row = |line: &str| line.trim_start().starts_with('|');
-    let mut warned = Vec::new();
-    let mut table = None;
-    for (at, line) in lines.iter().enumerate() {
-        if row(line) {
-            table.get_or_insert(at);
-        } else if !line.trim().is_empty()
-            && let Some(start) = table.take()
-            && only_scripts(line)
-        {
-            warned.push(start);
+    let mut out: Vec<String> = Vec::new();
+    let mut at = 0;
+    while at < lines.len() {
+        let row = |line: &&&str| line.trim_start().starts_with('|');
+        let table = &lines[at..at + lines[at..].iter().take_while(row).count()];
+        if table.is_empty() {
+            out.push(lines[at].to_owned());
+            at += 1;
+            continue;
         }
-    }
-    let mut out = String::new();
-    for (at, line) in lines.iter().enumerate() {
-        if warned.contains(&at) {
-            let _ = writeln!(
-                out,
+        at += table.len();
+        // Ils peuvent tomber sur plusieurs lignes.
+        let (mut lost, mut after) = (Vec::new(), at);
+        for (next, line) in lines.iter().enumerate().skip(at) {
+            match alone(line) {
+                Some(scripts) => {
+                    lost.extend(scripts);
+                    after = next + 1;
+                }
+                None if line.trim().is_empty() => {}
+                None => break,
+            }
+        }
+        // Certains disparaissent même sans laisser de trace.
+        if let Some(whole) = restore(table, &lost, pieces) {
+            out.extend(whole);
+            at = after;
+            continue;
+        }
+        if !lost.is_empty() {
+            out.push(format!(
                 "Attention : les exposants de ce tableau sont détachés. Lisez ses valeurs page \
                  {page} de l'original.\n"
-            );
+            ));
         }
-        out.push_str(line);
-        out.push('\n');
+        out.extend(table.iter().map(|line| (*line).to_owned()));
     }
-    out
-}
-
-fn only_scripts(line: &str) -> bool {
-    let mut rest = line.trim();
-    while !rest.is_empty() {
-        let Some(after) = ["sup", "sub"].iter().find_map(|tag| {
-            let inside = rest.strip_prefix(&format!("<{tag}>"))?;
-            inside.split_once(&format!("</{tag}>")).map(|(_, after)| after)
-        }) else {
-            return false;
-        };
-        rest = after.trim_start();
-    }
-    !line.trim().is_empty()
+    out.push(String::new());
+    out.join("\n")
 }

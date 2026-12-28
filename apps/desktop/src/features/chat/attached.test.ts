@@ -41,6 +41,15 @@ describe("fichiers joints d'un message", () => {
     });
   });
 
+  it("retire ce que l'agent dit de l'original à l'outil", () => {
+    const original = `${path("facture.pdf")} (original, seulement si le texte ne suffit pas)`;
+    expect(attached(`Relis\n${path("facture.pdf.md")}\n${original}`)).toEqual({
+      text: "Relis",
+      files: [read("facture.pdf")],
+    });
+    expect(attached(path("devis (original).pdf")).files).toEqual([plain("devis (original).pdf")]);
+  });
+
   it("garde la ligne qui signale un scan, sans l'annonce des fichiers", () => {
     const note = "Pas de texte extrait de scan.pdf : ouvrez l'original.";
     expect(attached(`${note}\nFichier joint :\n${path("scan.pdf")}`)).toEqual({

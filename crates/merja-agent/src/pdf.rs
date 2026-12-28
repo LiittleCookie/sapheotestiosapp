@@ -3,6 +3,7 @@
 //! et en temps : un PDF piégé ou énorme ne touche ni l'agent ni l'envoi.
 
 mod layout;
+mod scripts;
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -16,6 +17,8 @@ use merja_protocol::chat::FileText;
 use pdf_inspector::types::ItemType;
 use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
 use tokio::sync::{Semaphore, watch};
+
+use self::scripts::Piece;
 
 /// Sous-commande cachée du programme de l'agent.
 pub const COMMAND: &str = "pdf-text";
@@ -146,11 +149,22 @@ fn convert(name: &str, bytes: &[u8]) -> Option<String> {
         .pages
         .into_iter()
         .map(|page| {
-            let on_page = read.iter().filter(|item| {
-                item.page == page.page + 1 && matches!(item.item_type, ItemType::Text)
+            let on_page: Vec<_> = read
+                .iter()
+                .filter(|item| {
+                    item.page == page.page + 1 && matches!(item.item_type, ItemType::Text)
+                })
+                .collect();
+            let pieces = on_page.iter().filter(|item| item.rotation == 0.0).map(|item| Piece {
+                text: item.text.clone(),
+                x: item.x,
+                y: item.y,
+                width: item.width,
+                size: item.font_size,
             });
             layout::Page {
-                read: on_page.map(|item| item.text.as_str()).collect::<Vec<_>>().join(" "),
+                read: on_page.iter().map(|item| item.text.as_str()).collect::<Vec<_>>().join(" "),
+                pieces: pieces.collect(),
                 markdown: page.markdown,
                 needs_ocr: page.needs_ocr,
             }

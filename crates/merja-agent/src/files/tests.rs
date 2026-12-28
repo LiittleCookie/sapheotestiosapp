@@ -171,7 +171,11 @@ async fn a_pdf_never_holds_the_upload_and_its_text_goes_before_it() {
 
     settle(&paths, "s1", &ids).await;
     let text = pdf::beside(&original);
-    let both = format!("{}\n{}", text.display(), original.display());
+    let both = format!(
+        "{}\n{} (original, seulement si le texte ne suffit pas)",
+        text.display(),
+        original.display()
+    );
     assert_eq!(attach(&paths, "s1", "lis", &ids).unwrap(), format!("lis\n{both}"));
     assert_eq!(attach(&paths, "s1", "", &ids).unwrap(), format!("Fichiers joints :\n{both}"));
     assert_eq!(path(&paths, "s1", &saved), original, "l'original reste le fichier de l'envoi");
