@@ -10,6 +10,7 @@ pub mod chat;
 pub mod error;
 pub mod history;
 pub mod issues;
+pub mod launch;
 pub mod library;
 pub mod live;
 pub mod pairing;

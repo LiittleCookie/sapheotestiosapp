@@ -171,6 +171,7 @@
   line-height: 1.5;
 }
 
+/* Seul le bouton d'envoi : ceux des niveaux gardent leur place. */
 .fresh > button {
   justify-self: end;
 }

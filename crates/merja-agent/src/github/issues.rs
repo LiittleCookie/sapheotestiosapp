@@ -168,6 +168,8 @@ impl Store {
                 ..NewCopy::default()
             }),
             account_id: wanted.account_id,
+            model: wanted.model,
+            effort: wanted.effort,
             ..CreateSession::new(wanted.kind)
         };
         let (session, copy) = app.open_session(request, None).await?;

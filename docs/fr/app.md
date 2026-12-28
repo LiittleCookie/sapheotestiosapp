@@ -173,6 +173,17 @@ macOS demande l'accès au micro la première fois. Avec une app non signée par 
 
 Essayé avec un micro simulé et de faux services ; avec de vrais comptes et sur un vrai Mac, cela reste à prouver.
 
+### Choisir la réflexion de l'IA
+
+**Nouvelle session** accepte une première demande. En la lisant, Merja conseille combien l'IA doit réfléchir et dit pourquoi, par exemple
+« Moyen : une fonction bien définie. » Un autre niveau se choisit d'un clic, comme le modèle. Un niveau déjà enregistré dans l'outil
+reste choisi, et le conseil s'affiche à côté.
+
+Le même choix existe pour une tâche programmée, un ticket confié et le panneau de la barre de menus. Les agents d'une équipe suivent la
+même règle, chacun d'après sa tâche. Dans une conversation, le niveau en cours est près du champ : cliquez pour en changer.
+
+[Ce que permet chaque outil](outils.md#la-réflexion-de-lia).
+
 ### Mettre des demandes à la suite
 
 Pendant que l'agent travaille, ⌘Entrée ou le bouton à côté d'« Envoyer » met votre message à la suite. Chaque demande part

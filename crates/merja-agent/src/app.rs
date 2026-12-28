@@ -21,6 +21,7 @@ use crate::assistants::Versions;
 use crate::auth::Devices;
 use crate::chat::{Chats, codex, pasteable};
 use crate::config::Config;
+use crate::effort;
 use crate::error::{ApiError, ApiResult};
 use crate::events::Events;
 use crate::images;
@@ -49,7 +50,7 @@ use crate::voice::Dictation;
 use crate::{aiconfig, git, github, handover, history, legacy, library, needs, process, team};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CAPABILITIES: [&str; 65] = [
+const CAPABILITIES: [&str; 67] = [
     "sessions",
     "sessions.reopen",
     "sessions.account",
@@ -71,6 +72,8 @@ const CAPABILITIES: [&str; 65] = [
     "sessions.screen",
     "sessions.input",
     "sessions.size",
+    "sessions.advice",
+    "sessions.effort",
     "chat.visitors",
     "chat.assistants",
     "chat.terminal",
@@ -139,6 +142,8 @@ pub struct App {
     copying: tokio::sync::Mutex<()>,
     pub latest: Latest,
     pub assistants: Versions,
+    /// Modèles et réglages lus dans les outils.
+    pub readings: effort::Readings,
     /// Réveille la mise à jour automatique des outils.
     pub upkeep: Arc<Notify>,
     pub busy: Busy,
@@ -200,6 +205,7 @@ impl App {
             copying: tokio::sync::Mutex::default(),
             latest: Latest::default(),
             assistants: Versions::default(),
+            readings: effort::Readings::default(),
             upkeep: Arc::default(),
             busy: Busy::default(),
             mcp: Checks::default(),

@@ -983,6 +983,38 @@
         ]
       }
     },
+    "/v1/launch-options": {
+      "post": {
+        "summary": "Modèles et effort proposés pour une session à ouvrir. Capacité `sessions.advice`.",
+        "operationId": "post_launch-options",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaunchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchOptions"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/library": {
       "get": {
         "summary": "Catalogue et skills installées, sans accès au réseau.",
@@ -3103,6 +3135,70 @@
         ]
       }
     },
+    "/v1/sessions/{id}/effort": {
+      "get": {
+        "summary": "Effort d'une session en marche et niveaux possibles. Capacité `sessions.effort`.",
+        "operationId": "get_sessions_id_effort",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionEffort"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Change l'effort d'une session en marche. Capacité `sessions.effort`.",
+        "operationId": "post_sessions_id_effort",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetEffort"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/sessions/{id}/files": {
       "post": {
         "summary": "Dépose un fichier de tout type (100 Mo au plus) pour un prochain message de la session.",
@@ -4218,6 +4314,23 @@
           }
         }
       },
+      "AdviceReason": {
+        "type": "string",
+        "enum": [
+          "small_change",
+          "draft",
+          "question",
+          "feature",
+          "bug",
+          "edge_cases",
+          "refactor",
+          "tests",
+          "design",
+          "security",
+          "performance",
+          "large"
+        ]
+      },
       "AgentBuild": {
         "type": "object",
         "required": [
@@ -4515,6 +4628,15 @@
             ]
           }
         }
+      },
+      "CacheEffect": {
+        "type": "string",
+        "description": "Ce que devient la conversation déjà lue par le modèle quand l'effort change.",
+        "enum": [
+          "kept",
+          "lost",
+          "unknown"
+        ]
       },
       "Capacity": {
         "type": "object",
@@ -5194,6 +5316,14 @@
           "deny"
         ]
       },
+      "ChosenFrom": {
+        "type": "string",
+        "enum": [
+          "saved",
+          "advice",
+          "model"
+        ]
+      },
       "ClaimPairing": {
         "type": "object",
         "required": [
@@ -5786,6 +5916,79 @@
           "waiting",
           "limited",
           "done"
+        ]
+      },
+      "EffortAdvice": {
+        "type": "object",
+        "required": [
+          "level",
+          "reason"
+        ],
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/AdviceReason"
+          }
+        }
+      },
+      "EffortChoice": {
+        "type": "object",
+        "required": [
+          "from"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/ChosenFrom"
+          },
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "EffortLevel": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Nom donné par l'outil, à lui renvoyer."
+          },
+          "step": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EffortStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "EffortScope": {
+        "type": "string",
+        "enum": [
+          "session",
+          "default"
+        ]
+      },
+      "EffortStep": {
+        "type": "string",
+        "description": "Place d'un niveau, du plus léger au plus poussé, commune à tous les outils.",
+        "enum": [
+          "off",
+          "light",
+          "medium",
+          "strong",
+          "stronger",
+          "max"
         ]
       },
       "ErrorBody": {
@@ -6959,6 +7162,129 @@
           }
         }
       },
+      "LaunchEffort": {
+        "type": "object",
+        "required": [
+          "levels",
+          "chosen"
+        ],
+        "properties": {
+          "advice": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EffortAdvice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chosen": {
+            "$ref": "#/components/schemas/EffortChoice",
+            "description": "Niveau à montrer comme choisi : l'enregistré, sinon le conseillé, sinon celui du modèle."
+          },
+          "current": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Appliqué si on ne demande rien."
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EffortLevel"
+            },
+            "description": "Du plus léger au plus poussé."
+          },
+          "saved": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Enregistré par l'utilisateur dans l'outil."
+          }
+        }
+      },
+      "LaunchOptions": {
+        "type": "object",
+        "required": [
+          "models"
+        ],
+        "properties": {
+          "effort": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LaunchEffort",
+                "description": "`null` : l'outil n'a pas ce réglage, ou on n'en sait rien."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Celui qui sera pris."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelChoice"
+            },
+            "description": "Vide si l'outil ne les donne pas."
+          }
+        }
+      },
+      "LaunchRequest": {
+        "type": "object",
+        "description": "Ce qui va être ouvert : `POST /v1/launch-options`.",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "account_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assistant": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Outil du catalogue, pour le genre `assistant`."
+          },
+          "cwd": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Dossier de départ. Par défaut, le home."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SessionKind"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Modèle choisi, dans les mots de l'outil."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Demande en cours d'écriture, pour le conseil. Ni gardée ni journalisée."
+          }
+        }
+      },
       "Library": {
         "type": "object",
         "required": [
@@ -7669,6 +7995,32 @@
           },
           "state": {
             "$ref": "#/components/schemas/PullState"
+          }
+        }
+      },
+      "ModelChoice": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "older"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "older": {
+            "type": "boolean",
+            "description": "Ancien modèle, à ranger à part."
           }
         }
       },
@@ -9607,12 +9959,25 @@
           "cwd": {
             "type": "string"
           },
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "enabled": {
             "type": "boolean"
           },
           "kind": {
             "$ref": "#/components/schemas/SessionKind",
             "description": "Claude ou Codex."
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Modèle et effort demandés à chaque passage, dans les mots de l'outil. Capacité\n`sessions.advice`."
           },
           "name": {
             "type": "string"
@@ -10358,6 +10723,35 @@
           }
         }
       },
+      "SessionEffort": {
+        "type": "object",
+        "description": "Effort d'une session en cours : `GET /v1/sessions/{id}/effort`.",
+        "required": [
+          "levels",
+          "cache",
+          "scope"
+        ],
+        "properties": {
+          "cache": {
+            "$ref": "#/components/schemas/CacheEffect"
+          },
+          "current": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EffortLevel"
+            }
+          },
+          "scope": {
+            "$ref": "#/components/schemas/EffortScope"
+          }
+        }
+      },
       "SessionKind": {
         "type": "string",
         "enum": [
@@ -10442,6 +10836,22 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "SetEffort": {
+        "type": "object",
+        "description": "`POST /v1/sessions/{id}/effort`. Refus : `effort_unavailable`, `invalid_effort`, `session_busy`,\n`effort_needs_default`, `effort_unchanged_screen`.",
+        "required": [
+          "level"
+        ],
+        "properties": {
+          "as_default": {
+            "type": "boolean",
+            "description": "Accord pour que ce niveau devienne le réglage par défaut de l'outil."
+          },
+          "level": {
+            "type": "string"
           }
         }
       },
@@ -10694,9 +11104,22 @@
               "null"
             ]
           },
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "kind": {
             "$ref": "#/components/schemas/SessionKind",
             "description": "Claude ou Codex."
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Modèle et effort, dans les mots de l'outil. Capacité `sessions.advice`."
           },
           "note": {
             "type": [

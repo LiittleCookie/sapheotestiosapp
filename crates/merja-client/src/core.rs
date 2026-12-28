@@ -1010,6 +1010,7 @@ fn open_to_interface(path: &str) -> bool {
         "health",
         "issues",
         "jobs",
+        "launch-options",
         "library",
         "needs",
         "ports",

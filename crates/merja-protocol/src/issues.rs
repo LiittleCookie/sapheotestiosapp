@@ -79,4 +79,9 @@ pub struct StartIssue {
     /// Consignes ajoutées par l'utilisateur.
     #[serde(default)]
     pub note: Option<String>,
+    /// Modèle et effort, dans les mots de l'outil. Capacité `sessions.advice`.
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub effort: Option<String>,
 }

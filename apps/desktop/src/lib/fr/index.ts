@@ -3,6 +3,7 @@
 import { assistants } from "./assistants";
 import { chat } from "./chat";
 import { config } from "./config";
+import { effort, effortFailures } from "./effort";
 import { library } from "./library";
 import { news } from "./news";
 import { panel } from "./panel";
@@ -668,6 +669,7 @@ const failures: Record<string, { what: string; fix: string }> = {
   },
   ...routines.failures,
   ...prompts.failures,
+  ...effortFailures,
   ...today.failures,
   ...pointFailures,
   ...searchFailures,
@@ -1069,6 +1071,7 @@ export const fr = {
   chat,
   usage,
   config,
+  effort,
   assistants,
   library,
   news,

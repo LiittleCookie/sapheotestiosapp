@@ -47,8 +47,10 @@ const MAX_MESSAGE: usize = 64 * 1024 * 1024;
 type Reply<T> = oneshot::Sender<ApiResult<T>>;
 
 enum Ask {
-    /// Texte, puis chemins des images jointes.
-    Send(String, Vec<String>, Reply<()>),
+    /// Texte, chemins des images jointes, puis effort à partir de ce tour. Rend si un tour a été
+    /// ouvert.
+    Send(String, Vec<String>, Option<String>, Reply<bool>),
+    Serves(Reply<()>),
     Interrupt(Reply<()>),
     Answer(String, ChatReply, Reply<()>),
     Commands(Reply<Vec<ChatCommand>>),
@@ -59,7 +61,8 @@ impl Ask {
     fn refuse(self) {
         let error = || not_ready();
         match self {
-            Self::Send(_, _, reply) | Self::Interrupt(reply) => drop(reply.send(Err(error()))),
+            Self::Send(_, _, _, reply) => drop(reply.send(Err(error()))),
+            Self::Serves(reply) | Self::Interrupt(reply) => drop(reply.send(Err(error()))),
             Self::Answer(_, _, reply) => drop(reply.send(Err(closed()))),
             // Sans le service, les commandes intégrées restent connues.
             Self::Commands(reply) => drop(reply.send(Ok(commands::list(Vec::new())))),
@@ -117,12 +120,23 @@ impl Codex {
     }
 
     /// `Outgoing::Terminal` : rien n'a été envoyé, le texte est à saisir dans le terminal.
-    pub async fn send(&self, text: &str, images: &[String]) -> ApiResult<Outgoing> {
+    pub async fn send(
+        &self,
+        text: &str,
+        images: &[String],
+        effort: Option<String>,
+    ) -> ApiResult<(Outgoing, bool)> {
         if route(text) == Outgoing::Terminal {
-            return Ok(Outgoing::Terminal);
+            return Ok((Outgoing::Terminal, false));
         }
-        self.ask(|reply| Ask::Send(text.to_owned(), images.to_vec(), reply)).await?;
-        Ok(Outgoing::Turn)
+        let message = |reply| Ask::Send(text.to_owned(), images.to_vec(), effort, reply);
+        let opened = self.ask(message).await?;
+        Ok((Outgoing::Turn, opened))
+    }
+
+    /// La conversation est-elle chargée par le service ?
+    pub async fn serves(&self) -> ApiResult<()> {
+        self.ask(Ask::Serves).await
     }
 
     pub async fn interrupt(&self) -> ApiResult<()> {
@@ -560,7 +574,8 @@ impl Follower {
         stage: Stage,
         text: &str,
         images: &[String],
-    ) -> ApiResult<()> {
+        effort: Option<&str>,
+    ) -> ApiResult<bool> {
         if matches!(stage, Stage::Waiting { .. }) {
             return Err(not_ready());
         }
@@ -571,7 +586,7 @@ impl Follower {
         if commands::split(text).is_some_and(|(name, _)| name == "compact") {
             let params = json!({ "threadId": thread_id });
             link.call("thread/compact/start", params).await.map_err(Failure::api)?;
-            return Ok(());
+            return Ok(false);
         }
         let skills = if text.starts_with('/') || text.contains('$') {
             self.skills(link).await
@@ -579,10 +594,15 @@ impl Follower {
             Vec::new()
         };
         // Pendant un tour, le service ajoute le message à ce tour, comme le terminal.
-        let params =
+        let opened = self.conversation.turn.is_none();
+        let mut params =
             json!({"threadId": thread_id, "input": commands::input(text, &skills, images)});
+        // Vaut pour ce tour et les suivants, sans toucher aux réglages.
+        if let Some(effort) = effort {
+            params["effort"] = json!(effort);
+        }
         link.call("turn/start", params).await.map_err(Failure::api)?;
-        Ok(())
+        Ok(opened)
     }
 
     async fn answer(&mut self, link: &mut Link, request: &str, reply: ChatReply) -> ApiResult<()> {
@@ -613,8 +633,13 @@ impl Follower {
 
     async fn serve(&mut self, link: &mut Link, stage: Stage, ask: Ask) {
         match ask {
-            Ask::Send(text, images, reply) => {
-                let _ = reply.send(self.submit(link, stage, &text, &images).await);
+            Ask::Send(text, images, effort, reply) => {
+                let sent = self.submit(link, stage, &text, &images, effort.as_deref()).await;
+                let _ = reply.send(sent);
+            }
+            Ask::Serves(reply) => {
+                let waiting = matches!(stage, Stage::Waiting { .. });
+                let _ = reply.send(if waiting { Err(not_ready()) } else { Ok(()) });
             }
             Ask::Interrupt(reply) => {
                 let result = match &self.conversation.turn {

@@ -1,6 +1,8 @@
 import { GitFork, Plus } from "@phosphor-icons/react";
 import { useState } from "react";
 import { prepare } from "@/features/chat/Composer";
+import { Effort } from "@/features/effort/Effort";
+import { resolve, useLaunchOptions, type Picked } from "@/features/effort/choice";
 import { useAssistants } from "@/features/tools/Assistants";
 import { useAccounts } from "@/features/tools/signIn";
 import { useTools } from "@/features/tools/ToolList";
@@ -38,6 +40,10 @@ export interface Launch {
   mode?: Mode;
   /** Message proposé dans la conversation, à relire avant de l'envoyer. */
   draft?: string;
+  /** Première demande, envoyée par l'agent dès que l'outil est prêt. */
+  prompt?: string;
+  model?: string | undefined;
+  effort?: string | undefined;
 }
 
 interface Choice {
@@ -61,6 +67,7 @@ export function useLaunch(
   const fresh = useCan(server)("projects.copies.base");
   return useAction(async (wanted: Launch) => {
     const { kind, assistant, cwd, place, copy, base, account, mode, draft } = wanted;
+    const { prompt, model, effort } = wanted;
     const session = await api<Session>(server, "POST", "/v1/sessions", {
       kind,
       assistant: assistant ?? null,
@@ -69,6 +76,9 @@ export function useLaunch(
         place === "copy" ? { name: copy ?? null, ...(base ? { base } : fresh && { fresh }) } : null,
       team: place === "team",
       account_id: account ?? null,
+      ...(prompt && { prompt }),
+      ...(model && { model }),
+      ...(effort && { effort }),
     });
     if (draft) prepare(session.id, draft);
     onOpen(session, mode);
@@ -233,6 +243,27 @@ export function NewSessionDialog({
   );
   const place = possible.includes(wished) ? wished : "here";
   const talks = chosen && (chats(chosen.kind) || (assistants && readsAssistant(chosen.assistant)));
+  const [request, setRequest] = useState("");
+  const [pick, setPick] = useState<Picked>({});
+  const asks = useCan(server)("sessions.prompt") && talks;
+  const { options, usual } = useLaunchOptions(
+    server,
+    talks && chosen.ready
+      ? {
+          kind: chosen.kind,
+          assistant: chosen.assistant,
+          account: chosen.account,
+          cwd: where || undefined,
+          model: pick.model,
+          text: asks ? request : "",
+        }
+      : undefined,
+  );
+  // Les niveaux et le modèle sont ceux d'un outil : en changer efface le choix.
+  const choose = (key: string) => {
+    if (key !== chosen?.key) setPick({});
+    setPicked(key);
+  };
   const changes = git ? git.modified + git.staged + git.untracked + git.conflicted : 0;
   const start = (base?: string) => {
     if (!chosen || launch.isPending) return;
@@ -250,6 +281,9 @@ export function NewSessionDialog({
         base,
         account: chosen.account,
         mode: talks ? shown : undefined,
+        prompt: asks ? request.trim() : undefined,
+        model: talks ? pick.model : undefined,
+        effort: talks ? resolve(options?.effort, pick.effort).sent : undefined,
       },
       { onSuccess: onClose },
     );
@@ -263,7 +297,7 @@ export function NewSessionDialog({
     const at = choices.findIndex((choice) => choice.key === chosen?.key);
     const next = choices[(at + step + choices.length) % choices.length];
     if (!next) return;
-    setPicked(next.key);
+    choose(next.key);
     document.getElementById(`choice-${next.key}`)?.focus();
   };
   return (
@@ -331,7 +365,7 @@ export function NewSessionDialog({
               }
               tabIndex={choice.key === chosen?.key ? 0 : -1}
               autoFocus={choice.key === chosen?.key}
-              onClick={() => setPicked(choice.key)}
+              onClick={() => choose(choice.key)}
               onDoubleClick={(event) => event.currentTarget.form?.requestSubmit()}
             >
               <KindIcon of={choice} size={18} />
@@ -350,6 +384,34 @@ export function NewSessionDialog({
             </button>
           ))}
         </div>
+        {asks && (
+          <div className={css.prompt}>
+            <label htmlFor="new-session-prompt">{t.effort.prompt}</label>
+            <textarea
+              id="new-session-prompt"
+              rows={2}
+              value={request}
+              placeholder={t.effort.promptHint}
+              onChange={(event) => setRequest(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+          </div>
+        )}
+        {talks && (
+          <Effort
+            key={`${chosen.kind}${chosen.assistant ?? ""}`}
+            options={options}
+            usual={usual}
+            tool={chosen.assistant ? chosen.name : text.kinds[chosen.kind]}
+            picked={pick}
+            onChange={setPick}
+            withModel
+          />
+        )}
         {talks && (
           <Segments
             label={text.mode}

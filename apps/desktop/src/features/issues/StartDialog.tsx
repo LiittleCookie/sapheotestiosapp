@@ -1,12 +1,15 @@
 import { useId, useState } from "react";
+import { useProjects } from "@/app/data";
 import { chats } from "@/app/layout";
 import { useChoices } from "@/app/NewSession";
+import { Effort } from "@/features/effort/Effort";
+import { resolve, useLaunchOptions, type Picked } from "@/features/effort/choice";
 import css from "@/features/pulls/pulls.module.css";
 import type { Session } from "@/lib/api";
 import { useAction } from "@/lib/server";
 import { t } from "@/lib/text";
 import { Button, Dialog, FailureNotice, Select } from "@/ui";
-import { start } from "./issues";
+import { start, useIssue } from "./issues";
 import { reread } from "@/features/pulls/pulls";
 
 const text = t.issues.dialog;
@@ -39,12 +42,29 @@ export function StartDialog({
   const accounts = choices.filter((choice) => choice.kind === kind);
   // Le compte conseillé vient en premier : il est proposé, l'utilisateur décide.
   const chosen = accounts.find((choice) => choice.key === account) ?? accounts[0];
+  const [pick, setPick] = useState<Picked>({});
+  const cwd = useProjects(server).data?.find((one) => one.id === project)?.path;
+  const issue = useIssue(server, project, number).data;
+  const { options, usual } = useLaunchOptions(
+    server,
+    chosen && issue && cwd
+      ? {
+          kind: chosen.kind,
+          account: chosen.account,
+          cwd,
+          model: pick.model,
+          text: [issue.title, issue.body, note].filter(Boolean).join("\n\n"),
+        }
+      : undefined,
+  );
   const send = useAction(() => {
     if (kind !== "claude" && kind !== "codex") throw new Error("aucun outil");
     return start(server, project, number, {
       kind,
       account_id: chosen?.account ?? null,
       note: note.trim() || null,
+      model: pick.model ?? null,
+      effort: resolve(options?.effort, pick.effort).sent ?? null,
     });
   });
   const submit = () => {
@@ -92,7 +112,14 @@ export function StartDialog({
         <p className={css.quiet}>{text.strangers}</p>
         {!chosen && <p className={css.caution}>{text.none}</p>}
         {kinds.length > 0 && (
-          <Select label={text.tool} value={kind ?? ""} onChange={setTool}>
+          <Select
+            label={text.tool}
+            value={kind ?? ""}
+            onChange={(one) => {
+              setPick({});
+              setTool(one);
+            }}
+          >
             {kinds.map((one) => (
               <option key={one} value={one}>
                 {t.shell.session.kinds[one]}
@@ -126,6 +153,17 @@ export function StartDialog({
             }}
           />
         </div>
+        {chosen && (
+          <Effort
+            key={chosen.kind}
+            options={options}
+            usual={usual}
+            tool={t.shell.session.kinds[chosen.kind]}
+            picked={pick}
+            onChange={setPick}
+            withModel
+          />
+        )}
         {send.error && <FailureNotice failure={send.error} />}
       </div>
     </Dialog>

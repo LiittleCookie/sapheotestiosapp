@@ -17,6 +17,7 @@ use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use merja_protocol::chat::{ChatContent, ToolState};
+use merja_protocol::launch::{ChosenFrom, LaunchRequest};
 use merja_protocol::queue::AddToQueue;
 use merja_protocol::sessions::{CreateSession, NewCopy, Session, SessionKind, SessionState};
 use serde::{Deserialize, Serialize};
@@ -25,6 +26,7 @@ use serde_json::{Value, json};
 use crate::app::{App, VERSION};
 use crate::auth::clean_name;
 use crate::chat::{Position, hook};
+use crate::effort;
 use crate::error::ApiError;
 use crate::git;
 use crate::paths::Paths;
@@ -185,6 +187,10 @@ fn tools() -> Value {
                     "type": "string",
                     "enum": ["claude", "codex"],
                     "description": "Outil à lancer. Par défaut, le même que toi"
+                },
+                "effort": {
+                    "type": "string",
+                    "description": "Effort de raisonnement : low, medium, high… Facultatif"
                 },
             }),
             json!(["name", "task"])
@@ -349,11 +355,17 @@ impl<'a> Team<'a> {
         if members.iter().any(|one| same(&one.name, &name)) {
             return Err(refuse(format!("Un agent « {name} » existe déjà dans l'équipe.")));
         }
+        let account_id = self.lead.account_id.clone().filter(|_| kind == self.lead.kind);
+        let effort = match arguments["effort"].as_str() {
+            Some(effort) => Some(effort.to_owned()),
+            None => self.advised(kind, account_id.clone(), &task).await,
+        };
         let request = CreateSession {
+            effort,
             copy: Some(NewCopy { name: Some(name.clone()), ..NewCopy::default() }),
             name: Some(name.clone()),
             cwd: Some(self.lead.cwd.clone()),
-            account_id: self.lead.account_id.clone().filter(|_| kind == self.lead.kind),
+            account_id,
             cols: Some(self.lead.cols),
             rows: Some(self.lead.rows),
             ..CreateSession::new(kind)
@@ -380,6 +392,26 @@ impl<'a> Team<'a> {
             );
         }
         Ok(text)
+    }
+
+    /// Niveau conseillé pour la tâche, seulement si l'utilisateur n'en a enregistré aucun : sinon
+    /// l'outil applique le sien.
+    async fn advised(
+        &self,
+        kind: SessionKind,
+        account_id: Option<String>,
+        task: &str,
+    ) -> Option<String> {
+        let request = LaunchRequest {
+            kind,
+            assistant: None,
+            account_id,
+            cwd: Some(self.lead.cwd.clone()),
+            model: None,
+            text: Some(task.to_owned()),
+        };
+        let chosen = effort::launch_options(self.app, request).await.ok()?.effort?.chosen;
+        chosen.level.filter(|_| chosen.from == ChosenFrom::Advice)
     }
 
     /// Met un message dans la file de l'agent, et note que sa réponse est attendue.

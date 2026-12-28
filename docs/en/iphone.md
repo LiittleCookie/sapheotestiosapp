@@ -99,6 +99,10 @@ also appears for an agent started by hand or by another program: [the same rules
 reason. The same list is used to change account during a conversation: [how Merja recommends](app.md#several-accounts).
 *Réglages → Comptes* (settings, accounts) adds an account found on the server, renames it or forgets it.
 
+**Choose the AI's reasoning.** Under the first request, Merja advises how much the AI should think, with the reason. Your setting saved in
+the tool stays selected if there is one. The same choice serves scheduled tasks and handed-over issues; in a conversation, it is in the
+**Plus** (more) menu. [What each tool allows](tools.md#the-ais-reasoning).
+
 **Dictate.** Tap the microphone in the field, speak, then tap the check mark. The text joins your draft and is never sent on
 its own. By default the iPhone transcribes by itself, sending nothing to Apple. To recognise technical words better, choose
 a service in **Réglages** (settings), **Dictée** (dictation): [the same as on the Mac](app.md#dictate-a-message), with a

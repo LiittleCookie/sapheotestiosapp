@@ -90,6 +90,12 @@ pub struct RoutineSettings {
     /// Travailler dans une copie du projet, toujours la même, plutôt que dans le dossier.
     #[serde(default)]
     pub copy: bool,
+    /// Modèle et effort demandés à chaque passage, dans les mots de l'outil. Capacité
+    /// `sessions.advice`.
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub effort: Option<String>,
     pub rhythm: Rhythm,
     /// Fuseau de l'appareil qui l'a réglée, `Europe/Paris`.
     pub timezone: String,

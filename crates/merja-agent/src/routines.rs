@@ -26,6 +26,7 @@ use crate::chat::{Position, pasteable};
 use crate::error::{ApiError, ApiResult};
 use crate::events::Events;
 use crate::git;
+use crate::options;
 use crate::paths::Paths;
 use crate::util::{create_private_dir, now_ms, random_hex, read_json, write_json};
 
@@ -545,6 +546,9 @@ fn checked(app: &App, mut settings: RoutineSettings, now: i64) -> ApiResult<Rout
     }
     settings.cwd = folder.to_string_lossy().into_owned();
     app.session_account(settings.kind, settings.account_id.as_deref())?;
+    // Refusés maintenant plutôt qu'au passage de la nuit.
+    settings.model = options::word(settings.model.as_deref(), "model")?;
+    settings.effort = options::word(settings.effort.as_deref(), "effort")?;
     if TimeZone::get(&settings.timezone).is_err() {
         return Err(ApiError::invalid("invalid_timezone", "unknown time zone"));
     }
@@ -626,6 +630,8 @@ async fn start(app: &App, id: &str, run: &str) {
         name: Some(settings.name.clone()),
         cwd: Some(settings.cwd.clone()),
         account_id: settings.account_id,
+        model: settings.model,
+        effort: settings.effort,
         ..CreateSession::new(settings.kind)
     };
     if settings.copy {

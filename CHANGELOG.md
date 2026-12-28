@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Ajouté / Added
+
+- Nouvelle session, tâches programmées, tickets confiés et équipes : choix du modèle et de la réflexion de l'IA. Merja conseille un niveau
+  d'après votre demande, avec la raison en une ligne. Un réglage déjà enregistré dans l'outil reste choisi, et le conseil s'affiche à côté.
+  Claude Code, Codex et Mistral Vibe ; Gemini CLI n'a que le choix du modèle.
+  / New session, scheduled tasks, handed-over issues and teams: choose the model and the AI's reasoning. Merja advises a level from your
+  request, with the reason in one line. A setting already saved in the tool stays selected, with the advice beside it. Claude Code, Codex
+  and Mistral Vibe; Gemini CLI only has the choice of model.
+- Conversation : le niveau en cours s'affiche et se change, sans toucher à vos réglages avec Claude Code et Codex. Mistral Vibe
+  l'enregistre aussi pour la suite : l'app demande avant.
+  / Conversation: the current level is shown and can be changed, without touching your settings with Claude Code and Codex. Mistral Vibe
+  also saves it for later: the app asks first.
+- Mac : une nouvelle session accepte une première demande.
+  / Mac: a new session accepts a first request.
+
 ## 0.8.0, 28/12/2026
 
 ### Ajouté / Added

@@ -46,6 +46,25 @@ L'essentiel est codé et testé sous Linux. Ce qui manque presque partout est l'
 | 34. Agents lancés hors de Merja | codé, essayé avec les vrais Claude Code, Codex et Mistral Vibe | une session Gemini connectée se lit et se pilote en mode chat |
 | 35. Piloter l'agent depuis un autre programme | codé, essayé par la socket locale | un autre outil ouvre, suit et ferme ses sessions pendant une semaine sans passer par tmux |
 | 36. Limites et choix du compte | codé, relevé essayé sur de vrais comptes, équipe comprise | sur un vrai choix, le compte conseillé est celui dont le reste allait être perdu |
+| 37. Effort conseillé | codé sur le Mac et l'iPhone ; lecture et changement essayés avec les vrais outils | un débutant ouvre une session avec un effort adapté sans connaître le mot « effort » |
+| 38. Attendre sans boucle, sorties courtes | non commencée | un agent de chaque outil attend une CI sans boucle et reprend seul |
+| 39. Passation et changement de sujet | non commencée | une session neuve reprend le travail sans rien réexpliquer, y compris de Claude vers Codex |
+| 40. PDF en texte | non commencée | la même question sur le même PDF reçoit une réponse aussi juste avec nettement moins de tokens, avec les quatre outils |
+| 41. Preuve de fin | non commencée | aucun faux vert sur des journaux d'essai de chaque outil |
+| 42. Poids de départ | non commencée | le poids affiché est proche du contexte réel de la première réponse, et une coupure le fait baisser |
+| 43. Captures allégées | non commencée | moins de tokens par contrôle visuel, et les défauts d'un écran d'essai sont toujours repérés |
+
+### Étapes 37 à 43 : de meilleurs résultats, avec moins de tokens
+
+Ces étapes valent pour tous les outils. Chaque fonction est cherchée d'abord dans Merja, avant ou autour de l'outil ; sinon en
+outil que l'IA appelle, par le serveur MCP « merja » et par une commande courte pour ceux qui n'ont pas de MCP ; un réglage ou un
+hook propre à un outil n'est qu'un complément. Un outil qui ne sait pas faire quelque chose n'en montre pas l'option.
+
+- Une branche et une pull request par étape, dans l'ordre. Le gain est mesuré avant et après sur un cas réel : une fonction sans
+  gain n'est pas gardée.
+- Merja agit seul quand le résultat ne change pas, et demande avant de toucher à une conversation ou à un réglage.
+- Aucun outil MCP ne lance de commande : elle passerait à côté des autorisations de l'IA.
+- Les descriptions des outils ajoutés tiennent ensemble dans environ 600 tokens.
 
 ## Comment c'est testé
 
@@ -68,6 +87,7 @@ L'essentiel est codé et testé sous Linux. Ce qui manque presque partout est l'
 
 ## Pas encore testé
 
+- Effort changé depuis l'app dans une vraie session Codex, et sur un vrai Mac ou un vrai iPhone.
 - Gemini connecté à un vrai compte. Une limite atteinte suivie d'un nouveau relevé.
 - Tâches programmées, retour en arrière et tickets avec de vrais agents et un vrai dépôt GitHub.
 - Panneau de la barre de menus utilisé à la main sur un Mac.

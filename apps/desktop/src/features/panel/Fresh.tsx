@@ -2,6 +2,8 @@ import { useQueries } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { useChoices } from "@/app/NewSession";
 import { prepare } from "@/features/chat/Composer";
+import { Effort } from "@/features/effort/Effort";
+import { resolve, useLaunchOptions, type Picked } from "@/features/effort/choice";
 import { useAccounts } from "@/features/tools/signIn";
 import { useTools } from "@/features/tools/ToolList";
 import type { Project, Server, Session } from "@/lib/api";
@@ -44,6 +46,16 @@ export function Fresh({
   const [picked, setPicked] = useState(() => localStorage.getItem(TOOL));
   const chosen = choices.find(({ key }) => key === picked) ?? choices[0];
   const offline = useLink(server?.id ?? "").state !== "online";
+  const [pick, setPick] = useState<Picked>({});
+  const { options } = useLaunchOptions(
+    server?.id ?? "",
+    chosen && {
+      kind: chosen.kind,
+      account: chosen.account,
+      cwd: cwd || undefined,
+      text: value,
+    },
+  );
   // Tant que les outils et les comptes se lisent, on ne sait pas encore sous lequel envoyer.
   const tools = useTools(server?.id ?? "");
   const accounts = useAccounts(server?.id ?? "");
@@ -54,6 +66,7 @@ export function Fresh({
   const start = useAction(async () => {
     setWanted(false);
     if (!server || !chosen) return;
+    const effort = resolve(options?.effort, pick.effort).sent;
     const session = await api<Session>(server.id, "POST", "/v1/sessions", {
       kind: chosen.kind,
       assistant: null,
@@ -61,6 +74,7 @@ export function Fresh({
       copy: null,
       team: false,
       account_id: chosen.account ?? null,
+      ...(effort && { effort }),
     });
     localStorage.setItem(TOOL, chosen.key);
     client.setQueryData<Session[]>([server.id, "sessions", "/v1/sessions"], (known = []) => [
@@ -115,7 +129,14 @@ export function Fresh({
         })}
       </Select>
       {choices.length > 0 && (
-        <Select label={text.tool} value={chosen?.key ?? ""} onChange={setPicked}>
+        <Select
+          label={text.tool}
+          value={chosen?.key ?? ""}
+          onChange={(key) => {
+            setPick({});
+            setPicked(key);
+          }}
+        >
           {choices.map((choice) => (
             <option key={choice.key} value={choice.key}>
               {choice.name}
@@ -138,6 +159,14 @@ export function Fresh({
           send();
         }}
       />
+      {chosen && (
+        <Effort
+          options={options}
+          tool={t.shell.session.kinds[chosen.kind]}
+          picked={pick}
+          onChange={setPick}
+        />
+      )}
       {offline ? (
         <Notice tone="warn" title={t.panel.offline} />
       ) : (

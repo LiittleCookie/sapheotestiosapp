@@ -828,6 +828,30 @@
   color: var(--ink-2);
 }
 
+.prompt {
+  display: grid;
+  gap: 5px;
+}
+
+.prompt label {
+  font-weight: 500;
+}
+
+.prompt textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-field);
+  background: var(--field);
+  line-height: 1.5;
+  resize: vertical;
+  user-select: text;
+}
+
+.prompt textarea::placeholder {
+  color: var(--ink-3);
+}
+
 .choices {
   position: relative;
   isolation: isolate;

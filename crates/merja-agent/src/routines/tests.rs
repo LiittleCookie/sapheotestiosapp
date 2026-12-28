@@ -90,6 +90,8 @@ fn task(rhythm: Rhythm, next: &str) -> Task {
             cwd: "/".to_owned(),
             account_id: None,
             copy: false,
+            model: None,
+            effort: None,
             rhythm,
             timezone: "Europe/Paris".to_owned(),
             enabled: true,

@@ -13,6 +13,8 @@ struct NewSessionView: View {
   @State private var picked: String?
   @State private var wished = Place.here
   @State private var copy = ""
+  /// Modèle et réflexion de l'IA.
+  @State private var pick = LaunchPick()
   @State private var isStarting = false
   @State private var failure: Failure?
   @FocusState private var isWriting: Bool
@@ -55,6 +57,7 @@ struct NewSessionView: View {
           .pickerStyle(.navigationLink)
         }
           .listRowBackground(Ink.card)
+        if kind != .shell { EffortPicker(pick: $pick, tool: choices.first { $0.id == tool }?.name ?? "l’outil") }
         if talks, let owner = ToolId(rawValue: tool), accounts(owner).count > 1 { choice(owner) }
         if places.count > 1 {
           Section {
@@ -89,6 +92,8 @@ struct NewSessionView: View {
       }
     }
     .interactiveDismissDisabled(isStarting)
+    .readsLaunch(launch, into: $pick, store: store)
+    .onChange(of: tool) { pick = LaunchPick() }
     .task {
       async let projects: Void = store.read(.projects)
       async let assistants: Void = store.read(.assistants)
@@ -100,6 +105,12 @@ struct NewSessionView: View {
     }
     .task(id: store.can("usage.limits")) { await store.askLimits() }
     .onAppear { isWriting = talks && message.isEmpty }
+  }
+
+  private var launch: LaunchRequest? {
+    guard kind != .shell else { return nil }
+    let owner = talks ? ToolId(rawValue: tool) : nil
+    return pick.request(kind: kind, assistant: kind == .assistant ? tool : nil, account: owner.flatMap { account($0) }, folder: folder, text: talks ? message : "")
   }
 
   private func words(of place: Place) -> String {
@@ -170,7 +181,7 @@ struct NewSessionView: View {
       do {
         let owner = talks ? ToolId(rawValue: tool) : nil
         let apart = place == .copy ? NewCopy(base: base, fresh: base == nil && store.can("projects.copies.base"), name: copy) : nil
-        let request = CreateSession(accountId: owner.flatMap { account($0) }, assistant: kind == .assistant ? tool : nil, copy: apart, cwd: folder, kind: kind, team: place == .team)
+        let request = CreateSession(accountId: owner.flatMap { account($0) }, assistant: kind == .assistant ? tool : nil, copy: apart, cwd: folder, effort: launch.flatMap { pick.effort(for: $0) }, kind: kind, model: launch?.model, team: place == .team)
         let session = try await store.create(request, message: talks ? message.trimmingCharacters(in: .whitespacesAndNewlines) : "")
         Haptics.drop()
         dismiss()

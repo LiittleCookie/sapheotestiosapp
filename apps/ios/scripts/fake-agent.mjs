@@ -20,6 +20,8 @@ let code = randomBytes(8).toString("hex").toUpperCase();
 const token = randomBytes(32).toString("hex");
 const read = (name) => JSON.parse(readFileSync(join(demo, `${name}.json`), "utf8"));
 const refuse = (status, name) => ({ status, body: { error: { code: name, message: name } } });
+const levels = [["low", "light"], ["medium", "medium"], ["high", "strong"]].map(([id, step]) => ({ id, step }));
+const launch = { models: [{ id: "opus", name: "Opus 5.6", older: false }], model: "opus", effort: { levels, current: "medium", saved: null, advice: null, chosen: { level: "medium", from: "model" } } };
 
 function answer(method, path, body, query, size) {
   if (method === "POST" && path === "/v1/pairing/claim") {
@@ -30,6 +32,8 @@ function answer(method, path, body, query, size) {
   // Les dépôts rendent un identifiant ; les limites sont seulement demandées.
   if (method === "POST" && /^\/v1\/sessions\/[\w-]+\/files$/.test(path)) return { status: 201, body: { id: randomBytes(16).toString("hex"), name: query.get("name") ?? "fichier", size } };
   if (method === "POST" && path === "/v1/usage/limits") return { status: 202 };
+  if (method === "POST" && path === "/v1/launch-options") return { status: 200, body: launch };
+  if (method === "GET" && /^\/v1\/sessions\/[\w-]+\/effort$/.test(path)) return { status: 200, body: { levels, current: "medium", cache: "kept", scope: "session" } };
   if (method !== "GET") return { status: 204 };
   const names = { "/v1/health": "health", "/v1/sessions": "sessions", "/v1/live": "live", "/v1/projects": "projects", "/v1/usage": "usage", "/v1/accounts": "accounts", "/v1/pulls": "pulls", "/v1/tools": "tools", "/v1/assistants": "assistants", "/v1/devices": "devices", "/v1/push": "push", "/v1/ports": "ports", "/v1/routines": "routines", "/v1/prompts": "prompts", "/v1/digest": "digest", "/v1/issues": "issues", "/v1/search": "search" };
   const chat = path.match(/^\/v1\/sessions\/([\w-]+)\/chat$/);
@@ -38,6 +42,7 @@ function answer(method, path, body, query, size) {
   const points = path.match(/^\/v1\/sessions\/demo-4\/points(\/[\w-]+)?$/);
   const issue = path.match(/^\/v1\/projects\/projet-[\w-]+\/issues\/(\d+)$/);
   const name = chat ? `chat-${chat[1]}` : project ? `project-${project[1]}` : worktrees ? `worktrees-${worktrees[1]}` : points ? (points[1] ? "point" : "points") : issue ? `issue-${issue[1]}` : names[path];
+  if (name === "sessions") return { status: 200, body: read(name).map((one) => (one.kind === "claude" ? { ...one, effort: "medium" } : one)) };
   return name ? { status: 200, body: read(name) } : refuse(404, "not_found");
 }
 
