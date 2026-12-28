@@ -8,7 +8,7 @@
 use std::collections::VecDeque;
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, OpenOptions};
-use std::io::{Read, Write};
+use std::io::{IsTerminal, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
@@ -40,10 +40,14 @@ const KEPT: Duration = Duration::from_secs(7 * 24 * 3600);
 const IDLE: Duration = Duration::from_millis(300);
 const DRAIN: Duration = Duration::from_secs(2);
 const ANSWER_LIMIT: Duration = Duration::from_secs(60);
+/// Demande d'un nouveau sujet : octets lus, puis caractères gardés.
+const TOPIC_READ: u64 = 32 * 1024;
+const TOPIC_REQUEST: usize = 8_000;
 
 const HELP: &str = "\
 merja wait checks 12 | port 3000 | session nom  [--minutes N]
 merja cancel ID
+merja topic <<'FIN'               demande sans rapport : une ligne de titre, puis la demande
 via-merja commande args…          sortie abrégée, code conservé
 via-merja --later commande args…  Merja écrit à la fin";
 
@@ -184,6 +188,22 @@ pub fn main(arguments: &[OsString]) -> ExitCode {
                 return usage();
             };
             answered(Order::Wait { event, target: target.to_owned(), minutes })
+        }
+        // Tout sur l'entrée standard : écrite dans la commande, la demande passerait par le shell, qui
+        // exécuterait ce qu'elle cite entre accents graves.
+        (Some("topic"), []) => {
+            let mut request = Vec::new();
+            let input = std::io::stdin();
+            if input.is_terminal() || input.take(TOPIC_READ).read_to_end(&mut request).is_err() {
+                return usage();
+            }
+            let said = String::from_utf8_lossy(&request);
+            let Some((title, request)) = said.trim_start().split_once('\n') else {
+                return usage();
+            };
+            // Bornée ici aussi : un dépôt refuse un fichier trop gros.
+            let request: String = request.trim().chars().take(TOPIC_REQUEST).collect();
+            answered(Order::Topic { title: title.trim().to_owned(), request })
         }
         (Some("cancel"), [id]) => match id.to_str() {
             Some(id) => answered(Order::Cancel { id: id.to_owned() }),

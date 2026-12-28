@@ -284,6 +284,14 @@ fn random() -> ApiResult<String> {
 }
 
 impl Routines {
+    /// La session a-t-elle été ouverte par une tâche programmée ?
+    #[must_use]
+    pub fn opened(&self, session: &str) -> bool {
+        let book = lock(&self.book);
+        let mut runs = book.tasks.iter().flat_map(|task| &task.runs);
+        runs.any(|run| run.session_id.as_deref() == Some(session))
+    }
+
     pub fn load(paths: &Paths, events: Events) -> std::io::Result<Self> {
         let mut tasks: Vec<Task> = read_json(&file(paths))?.unwrap_or_default();
         let now = now_ms();

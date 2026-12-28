@@ -15,6 +15,7 @@ import {
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { PromptDialog } from "@/features/prompts/PromptDialog";
 import { PromptPicker } from "@/features/prompts/PromptPicker";
@@ -91,6 +92,8 @@ export function Composer({
   line,
   waits,
   limit,
+  above,
+  onContinue,
   onSend,
   onInterrupt,
   onTerminal,
@@ -109,6 +112,9 @@ export function Composer({
   waits: Watching;
   /** Limite du compte atteinte, et l'heure de son retour si elle est connue. */
   limit: { until: number | null } | undefined;
+  /** Ce que la conversation demande de voir avant d'écrire. */
+  above?: ReactNode;
+  onContinue?: (() => void) | undefined;
   /** `later` : à la suite, plutôt que tout de suite. */
   onSend: (message: { text: string; images: Attachment[]; later: boolean }) => Promise<void>;
   onInterrupt: () => Promise<unknown>;
@@ -338,6 +344,7 @@ export function Composer({
           onClose={back}
         />
       )}
+      {above}
       <Waits waits={waits} />
       <Waiting
         line={line}
@@ -351,7 +358,7 @@ export function Composer({
           })
         }
       />
-      {limit && <Comeback line={line} until={limit.until} />}
+      {limit && <Comeback line={line} until={limit.until} onContinue={onContinue} />}
       {failure && <FailureNotice failure={failure} />}
       {speech.step === "failed" && (
         <FailureNotice

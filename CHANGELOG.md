@@ -4,6 +4,10 @@
 
 ### Ajouté / Added
 
+- Serveur : continuer une conversation dans une nouvelle session à partir d'une reprise, écrite par l'outil ou par Merja, et changement
+  de sujet proposé à part quand la conversation est devenue lourde.
+  / Server: carry a conversation on in a new session from a recap written by the tool or by Merja, and a change of subject offered apart
+  once the conversation has grown heavy.
 - Nouvelle session, tâches programmées, tickets confiés et équipes : choix du modèle et de la réflexion de l'IA. Merja conseille un niveau
   d'après votre demande, avec la raison en une ligne. Un réglage déjà enregistré dans l'outil reste choisi, et le conseil s'affiche à côté.
   Claude Code, Codex et Mistral Vibe ; Gemini CLI n'a que le choix du modèle.

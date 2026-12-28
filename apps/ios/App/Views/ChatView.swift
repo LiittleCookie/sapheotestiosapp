@@ -21,6 +21,18 @@ struct ChatView: View {
       .task(id: Awaited(count: session.waits, can: store.can("sessions.waits"))) {
         await conversation.readWaits(capable: store.can("sessions.waits"), count: session.waits)
       }
+      .task(id: Flagged(session: session.id, isOn: session.recap, can: store.can("sessions.recap"))) {
+        await conversation.readRecap(capable: store.can("sessions.recap"), flagged: session.recap)
+        while conversation.recap?.state == .writing, !Task.isCancelled {
+          try? await Task.sleep(for: .seconds(3))
+          await conversation.readRecap(capable: true, flagged: true)
+        }
+      }
+      .task(id: Flagged(session: session.id, isOn: session.topic, can: store.can("sessions.topic"))) {
+        await conversation.readTopic(capable: store.can("sessions.topic"), flagged: session.topic)
+      }
+      // Un tour fini : la conversation a peut-être beaucoup grossi.
+      .task(id: conversation.chat?.busy) { await store.read(.usage) }
       // Une demande de plus : l'agent vient de garder un état.
       .task(id: Kept(asked: conversation.chat?.lastUserOrder, can: keepsPoints)) {
         if keepsPoints { await conversation.readPoints() }
@@ -38,6 +50,13 @@ struct ChatView: View {
 
   private struct Awaited: Hashable {
     var count: Int
+    var can: Bool
+  }
+
+  /// La reprise ou la carte d'une session, à relire quand l'une change.
+  private struct Flagged: Hashable {
+    var session: String
+    var isOn: Bool
     var can: Bool
   }
 
@@ -59,6 +78,11 @@ struct ChatView: View {
           .transition(.scale(scale: 0.95, anchor: .bottom).combined(with: .opacity))
       }
       if chat.requests.count > 1 { Text("Puis \(Format.plural(chat.requests.count - 1, "autre demande", "autres demandes"))").font(.footnote).foregroundStyle(Ink.soft) }
+      // À la place d'une question : une demande d'autorisation passe devant.
+      if session.topic, chat.requests.isEmpty, let topic = conversation.topic {
+        TopicCard(conversation: conversation, topic: topic).id(topic.createdAtMs)
+          .transition(.scale(scale: 0.95, anchor: .bottom).combined(with: .opacity))
+      }
       if let notice = notice(chat) {
         VStack(alignment: .leading, spacing: 10) {
           Text(notice.0).font(.headline)
@@ -111,6 +135,7 @@ struct ChatThread: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 18) {
         if let chat = conversation.chat {
+          CarryLinks(session: session)
           if chat.hasEarlier {
             Button { earlier() } label: { if isLoading { ProgressView() } else { Text("Afficher la suite plus ancienne") } }
               .font(.subheadline).buttonStyle(.bordered).frame(maxWidth: .infinity)

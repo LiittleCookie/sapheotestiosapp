@@ -14,6 +14,8 @@ public actor DemoServer: Wire {
   var since: [String: Int] = [:]
   private var queues: [String: Queue] = [:]
   var waits: [String: [Wait]] = [:]
+  var recaps: [String: Recap] = [:]
+  var topics: [String: SessionTopic] = [:]
   private var typed: [String: String] = [:]
   private var merged: Set<Int> = []
   /// Copies de travail ouvertes pendant la visite, et celles qui ont été retirées.
@@ -172,7 +174,7 @@ public actor DemoServer: Wire {
 
   // MARK: Fabrique
 
-  private func item(_ order: Int, _ content: ChatContent, ago: Int = 0) -> ChatItem {
+  func item(_ order: Int, _ content: ChatContent, ago: Int = 0) -> ChatItem {
     ChatItem(atMs: now - ago, content: content, id: "demo-item-\(order)-\(count)", order: order)
   }
 
@@ -194,7 +196,7 @@ public actor DemoServer: Wire {
     }
   }
 
-  private func change(_ id: String, _ body: (inout Chat) -> Void) {
+  func change(_ id: String, _ body: (inout Chat) -> Void) {
     guard var chat = chats[id] else { return }
     body(&chat)
     chat.revision += 1
@@ -269,7 +271,7 @@ public actor DemoServer: Wire {
 
   // MARK: Réactions
 
-  private func said(_ id: String, _ message: SendMessage) {
+  func said(_ id: String, _ message: SendMessage) {
     count += 1
     since[id] = now
     // Comme l'agent : les chemins des fichiers suivent le texte.
@@ -381,7 +383,7 @@ public actor DemoServer: Wire {
     func body<T: Decodable>(_ type: T.Type) throws -> T { try MerjaAPI.decode(type, from: request.body ?? Data()) }
     let path = request.path.split(separator: "/").dropFirst().map { String($0).removingPercentEncoding ?? String($0) }
     let id = path.count > 1 ? path[1] : ""
-    if let data = try effortAnswer(request, path) ?? waitsAnswer(request, path) ?? features(request, path) ?? agentAnswer(request, path) ?? deskAnswer(request, path) { return data }
+    if let data = try effortAnswer(request, path) ?? waitsAnswer(request, path) ?? carryAnswer(request, path) ?? features(request, path) ?? agentAnswer(request, path) ?? deskAnswer(request, path) { return data }
 
     switch (request.method, path.first ?? "", path.count) {
     case ("GET", "sessions", 1): return try answer(sessions)
@@ -566,7 +568,12 @@ public actor DemoServer: Wire {
       dropped[file] = name
       return try answer(SavedFile(id: file, name: name, size: request.body?.count ?? 0))
     case ("POST", "chat", 2):
-      if rest[1] == "messages" { said(id, try body(SendMessage.self)) } else {
+      if rest[1] == "messages" {
+        let message = try body(SendMessage.self)
+        // Écrire autre chose ferme la carte, comme chez l'agent.
+        settleTopic(id)
+        if message.text.lowercased().contains("sujet") { propose(id, message.text) } else { said(id, message) }
+      } else {
         change(id) { chat in
           Self.settle(&chat, .stopped)
           chat.busy = false
@@ -606,7 +613,9 @@ public actor DemoServer: Wire {
       chats[session.id] = Chat(agents: [], busy: false, epoch: "demo-\(count)", full: true, hasEarlier: false, items: [], removed: [], requests: [], revision: 1, state: .ready)
       since[session.id] = now
     }
+    if let origin = request.continues { continued(&session, from: origin) }
     announce(.sessions, session.id)
+    if let prompt = request.prompt, request.kind.talks { said(session.id, SendMessage(files: [], images: [], text: prompt)) }
     return session
   }
 
@@ -702,6 +711,11 @@ public actor DemoServer: Wire {
 
   private func usage() throws -> Usage {
     var usage = try load("usage", Usage.self)
+    // Une conversation longue, pour voir ce que Merja en propose.
+    for index in usage.sessions.indices where usage.sessions[index].sessionId == Self.long {
+      usage.sessions[index].contextTokens = 182_000
+      usage.sessions[index].cacheExpiresAtMs = now + 3_600_000
+    }
     if var second = usage.accounts.first(where: { $0.tool == .claude }) {
       second.accountId = "claude-atelier"
       second.daily = second.daily.enumerated().filter { $0.offset % 3 == 0 }.map(\.element)

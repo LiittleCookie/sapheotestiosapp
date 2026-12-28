@@ -22,7 +22,8 @@ extension Session {
   /// Ce que la session fait, en un mot, pour la liste et les marques.
   public var mood: LiveMood {
     if state == .interrupted { return .unknown }
-    if waiting { return .asking }
+    // Un changement de sujet attend une décision, comme une question.
+    if waiting || topic { return .asking }
     if working == true || agents.contains(where: { $0.state == .running }) { return .working }
     // Entre deux demandes à la suite, rien n'est fini.
     if queued > 0, queueHold == nil { return .working }
@@ -34,7 +35,7 @@ extension Session {
 
   /// Au repos, mais une attente la réveillera. Une question, une limite ou une suite retenue passent devant.
   public var resumesAlone: Bool {
-    waits > 0 && state == .running && !waiting && !limited && queueHold == nil && queued == 0
+    waits > 0 && state == .running && !waiting && !topic && !limited && queueHold == nil && queued == 0
       && working != true && !agents.contains { $0.state == .running }
   }
 

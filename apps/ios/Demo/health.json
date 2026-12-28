@@ -54,7 +54,9 @@
   "projects.labels",
   "sessions.advice",
   "sessions.effort",
-  "sessions.waits"
+  "sessions.waits",
+  "sessions.recap",
+  "sessions.topic"
  ],
  "started_at_ms": 1798156062219,
  "uptime_s": 860000,

@@ -33,6 +33,9 @@ pub struct QueuedMessage {
     /// Reprend le travail arrêté par la limite du compte. Il n'y en a qu'une, en tête.
     #[serde(default)]
     pub resume: bool,
+    /// Demande de reprise écrite par Merja : la retirer annule la reprise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub recap: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

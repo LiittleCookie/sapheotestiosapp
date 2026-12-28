@@ -79,6 +79,9 @@ fn mood(session: &Session) -> Option<LiveMood> {
         Some(LiveMood::Asking)
     } else if works(session) {
         Some(LiveMood::Working)
+    } else if session.topic {
+        // La carte du changement de sujet attend un choix, sans demande à répondre.
+        Some(LiveMood::Asking)
     } else if session.limited {
         Some(LiveMood::Limited)
     } else {
@@ -379,6 +382,9 @@ mod tests {
             queued: 0,
             queue_hold: None,
             waits: 0,
+            recap: false,
+            topic: false,
+            continues: None,
             cols: 80,
             rows: 24,
             viewers: 0,
@@ -491,6 +497,19 @@ mod tests {
         read(&[session("a", true, true)], &mut memos, 20_000);
         let live = read(&[session("a", true, false)], &mut memos, 30_000);
         assert_eq!(live.lines[0].since_ms, 10_000);
+    }
+
+    /// La carte d'un changement de sujet fait attendre l'utilisateur une fois l'outil au repos,
+    /// sans rien à quoi répondre hors de l'app.
+    #[test]
+    fn a_topic_card_waits_once_the_tool_rests_and_asks_nothing() {
+        let carded = |working| Session { topic: true, ..session("a", working, false) };
+        let mut memos = HashMap::new();
+        let live = read(&[carded(true)], &mut memos, 1_000);
+        assert_eq!(live.lines[0].mood, LiveMood::Working);
+        let live = read(&[carded(false)], &mut memos, 2_000);
+        assert_eq!((live.lines[0].mood, live.waiting), (LiveMood::Asking, 1));
+        assert!(live.ask.is_none());
     }
 
     #[test]

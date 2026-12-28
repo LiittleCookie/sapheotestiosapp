@@ -38,6 +38,8 @@ field it does not know.
 | `projects.worktrees` | every worktree of a project |
 | `projects.labels` | name and note of a worktree, color of a project |
 | `sessions.waits` | waits, the `merja` command and its tools |
+| `sessions.recap` | recap of a conversation and `continues` |
+| `sessions.topic` | change of subject reported by the tool |
 | `usage.limits` | Claude limits read without an open session |
 | `accounts.rename` | name of an account |
 | `push.relay` | `relay` when an iPhone registers: a server without an Apple key goes through the relay |
@@ -212,6 +214,38 @@ lasting permission is ever offered for a command that goes through `via-merja`.
 Claude Code and Codex also get the `merja` MCP server (`notify_when`, `cancel_notice`). Gemini and Mistral Vibe get a short note at
 the end of the first message, removed from the thread. Codex's sandbox refuses the socket: the command then drops its request in a
 folder of the session under `/tmp`, and `via-merja --later` stays in the foreground.
+
+## Carry on in a new session
+
+Capability `sessions.recap`.
+
+```bash
+merja http://merja/v1/sessions/$ID/recap -d '{"source": null}'
+merja http://merja/v1/sessions/$ID/recap
+merja -X DELETE http://merja/v1/sessions/$ID/recap
+```
+
+`state` is `none`, `writing`, `ready` or `failed`. With `source` set to `agent`, Merja puts a short request in the queue
+(marked `recap`; removing it cancels the recap) and reads the answer once the tool is at rest. With `merja`, it writes
+the recap without AI: requests, last answer, changed files, folder, branch. `null` lets it choose. If the tool cannot
+answer, or has returned nothing 3 minutes after the request was sent, Merja's own recap replaces it and `source` says so.
+
+`continues` when creating a session names the one it carries on: the origin's recap is then dropped.
+
+## Change of subject
+
+Capability `sessions.topic`. Claude and Codex have the `new_topic` tool, the others the command `merja topic <<'FIN'`: a
+title line, then the request, which the shell does not interpret. Merja alone decides whether to show the card: a
+context of at least 60,000 tokens and twice that of the first answer (unknown context: at least 6 requests), no title already refused nor two
+refusals, no team nor scheduled task.
+
+```bash
+merja http://merja/v1/sessions/$ID/topic
+merja http://merja/v1/sessions/$ID/topic -d '{"action": "open"}'
+```
+
+`open` starts a new session (same tool, folder, account and mode) with the request, `stay` has the request handled here,
+`close` removes the card. Writing something else in the session removes it too. `Session.waiting` is left alone.
 
 ## Copies and worktrees
 

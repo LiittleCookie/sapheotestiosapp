@@ -81,6 +81,7 @@ pub(super) fn apply(data: &mut FileData, line: &Value, tz: &TimeZone) {
     if main && first {
         let habits = data.habits.entry(day.clone()).or_default();
         habits::note(habits, &mut data.last, message, &tokens, at);
+        data.first_context = data.first_context.or(data.last.as_ref().map(|last| last.context));
     }
     data.count(&folder, day, at, &tokens);
 }

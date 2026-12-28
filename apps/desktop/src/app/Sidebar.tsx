@@ -38,6 +38,7 @@ import {
   isActive,
   isVisitor,
   labelOf,
+  asksYou,
   resumesAlone,
   shelve,
 } from "./layout";
@@ -65,6 +66,7 @@ export function Sidebar({
   onInstall,
   onReopen,
   onSwitch,
+  onContinue,
   onAddProject,
   others: opened,
   onOthers,
@@ -88,6 +90,7 @@ export function Sidebar({
   onInstall: () => void;
   onReopen: (session: Session) => void;
   onSwitch: (session: Session) => void;
+  onContinue: (session: Session) => void;
   onAddProject: () => void;
   /** Autres projets dépliés, si cela a été choisi. */
   others: boolean | undefined;
@@ -138,6 +141,7 @@ export function Sidebar({
       // Le compte d'une équipe se lit une fois, sur celle qui la dirige.
       quotas={lead && lead.account_id === session.account_id ? undefined : quotas}
       onSwitch={() => onSwitch(session)}
+      onContinue={() => onContinue(session)}
       onUsage={() => onShow({ kind: "usage" })}
     >
       {team.length > 0 && (
@@ -326,6 +330,7 @@ function SessionRow({
   onReopen,
   quotas,
   onSwitch,
+  onContinue,
   onUsage,
   children,
 }: {
@@ -342,6 +347,7 @@ function SessionRow({
   onReopen: () => void;
   quotas: Quotas | undefined;
   onSwitch: () => void;
+  onContinue: () => void;
   onUsage: () => void;
   /** Son équipe. */
   children: ReactNode;
@@ -361,7 +367,7 @@ function SessionRow({
   const agent = isVisitor(session) ? session.agent?.name : undefined;
   const meta = interrupted
     ? text.session.interrupted
-    : session.waiting
+    : asksYou(session)
       ? text.session.waiting
       : queued > 0
         ? `${held === "" ? activity : held} +${queued}`.trim()
@@ -386,7 +392,7 @@ function SessionRow({
           <span
             className={css.meta}
             title={
-              session.waiting
+              asksYou(session)
                 ? session.waiting_kind
                   ? text.session.waitingFor[session.waiting_kind]
                   : text.session.waitingHint
@@ -397,7 +403,7 @@ function SessionRow({
             data-tone={
               interrupted
                 ? "warn"
-                : session.waiting
+                : asksYou(session)
                   ? "waiting"
                   : live && known && !held && !resumes
                     ? "live"
@@ -413,6 +419,7 @@ function SessionRow({
             session={session}
             onReopen={onReopen}
             onSwitch={onSwitch}
+            onContinue={onContinue}
             trigger={
               <Button
                 variant="plain"

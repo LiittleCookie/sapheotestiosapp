@@ -237,12 +237,16 @@ export function isActive(session: Session, now = Date.now()): boolean {
   );
 }
 
+/** Une question, une autorisation ou un changement de sujet attend l'utilisateur. */
+export const asksYou = (session: Session): boolean =>
+  session.waiting === true || session.topic === true;
+
 /**
  * Au repos avec une attente : Merja lui écrira, elle n'a pas fini. Une réponse ou une limite à
  * régler passe avant. Sans nouvelle de l'outil (`working` absent), une sortie récente vaut travail.
  */
 export function resumesAlone(session: Session, now = Date.now()): boolean {
   if (session.state !== "running" || !session.waits) return false;
-  if (session.waiting || session.limited) return false;
+  if (asksYou(session) || session.limited) return false;
   return !(session.working ?? isActive(session, now));
 }

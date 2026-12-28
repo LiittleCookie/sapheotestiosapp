@@ -50,7 +50,7 @@ fn free_port() -> u16 {
 }
 
 /// Dossier de dépôt de la session, tel que l'agent l'a noté.
-fn drop_folder(stage: &Stage, session: &str) -> PathBuf {
+pub(super) fn drop_folder(stage: &Stage, session: &str) -> PathBuf {
     fn find(value: &Value, session: &str) -> Option<String> {
         match value {
             Value::Object(map) if map.get("id").is_some_and(|id| id == session) => {
@@ -108,7 +108,7 @@ async fn a_port_is_waited_for_and_told_once() {
         .iter()
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["notify_when", "cancel_notice"]);
+    assert_eq!(names, ["notify_when", "cancel_notice", "new_topic"]);
     assert!(tools.call("start_agent", json!({ "name": "x", "task": "y" })).is_err());
     let text = tools.call("notify_when", json!({ "event": "port", "target": port, "minutes": 9 }));
     assert!(text.unwrap().contains("Finis ton tour"));

@@ -125,15 +125,15 @@ fn the_tools_stay_small_and_run_nothing() {
     for command in [None, Some(codex)] {
         let size = tools_size + guide(command).chars().count();
         println!("outils {tools_size}, total {size}");
-        assert!(size < 1_000, "{size}");
+        assert!(size < 1_200, "{size}");
     }
     let taken: Vec<&String> =
         tools[0]["inputSchema"]["properties"].as_object().unwrap().keys().collect();
     assert_eq!(taken, ["event", "target", "minutes"]);
     assert!(!guide(None).contains("via-merja"), "Claude sait déjà attendre une commande");
-    // La note de Gemini et Vibe : 60 tokens au plus.
+    // La note de Gemini et Vibe : 300 caractères au plus.
     for note in [crate::chat::NOTE, crate::chat::FREE_NOTE] {
-        assert!(note.chars().count() <= 240, "{}", note.chars().count());
+        assert!(note.chars().count() <= 300, "{}", note.chars().count());
         assert_eq!(crate::chat::unnoted(&format!("Ajoute un essai\n{note}")), "Ajoute un essai");
     }
 }

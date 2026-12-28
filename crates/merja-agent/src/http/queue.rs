@@ -39,5 +39,8 @@ pub async fn remove(
     State(app): Shared,
     Path((id, item)): Path<(String, String)>,
 ) -> ApiResult<axum::Json<Queue>> {
-    Ok(axum::Json(app.queue.remove(&app.sessions, &id, &item)?))
+    let queue = app.queue.remove(&app.sessions, &id, &item)?;
+    // Sans sa demande, la reprise ne viendra jamais.
+    app.recaps.withdrawn(&app, &id, &item);
+    Ok(axum::Json(queue))
 }

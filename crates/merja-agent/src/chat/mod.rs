@@ -66,15 +66,21 @@ const FOLDERS_EVERY: Duration = Duration::from_millis(500);
 /// Entre le collage et Entrée : l'outil doit avoir pris le texte.
 const PASTE_PAUSE: Duration = Duration::from_millis(150);
 /// Jointe une fois au premier message de Gemini et Vibe ; retirée du fil montré par les apps.
-pub(crate) const NOTE: &str = "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera.]";
+pub(crate) const NOTE: &str = "[Merja : pour attendre, pas de boucle : `merja wait port 3000` (ou `checks 12`, `session nom`), puis finis ton tour. Demande sans rapport avec la conversation : avant de la traiter, `merja topic <<'FIN'` (titre, puis demande) et suis la réponse.]";
 /// La même, pour une session qui lance ses commandes sans demander. Ailleurs, `via-merja` ferait
 /// redemander des autorisations déjà données : il n'est pas proposé.
-pub(crate) const FREE_NOTE: &str = "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera. Tests, build : lance-les par `via-merja commande`, sortie abrégée.]";
+pub(crate) const FREE_NOTE: &str = "[Merja : pour attendre, pas de boucle : `merja wait port 3000` (ou `checks 12`, `session nom`), puis finis ton tour. Demande sans rapport avec la conversation : avant de la traiter, `merja topic <<'FIN'` (titre, puis demande) et suis la réponse. Tests, build : `via-merja commande`.]";
+/// Notes des versions précédentes, encore présentes dans les journaux.
+const PAST_NOTES: [&str; 2] = [
+    "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera.]",
+    "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera. Tests, build : lance-les par `via-merja commande`, sortie abrégée.]",
+];
 
 /// Le message sans la note que Merja y a jointe.
 pub(crate) fn unnoted(text: &str) -> &str {
     let text = text.trim_end();
-    let note = [NOTE, FREE_NOTE].into_iter().find_map(|note| text.strip_suffix(note));
+    let notes = [NOTE, FREE_NOTE].into_iter().chain(PAST_NOTES);
+    let note = notes.into_iter().find_map(|note| text.strip_suffix(note));
     note.map_or(text, str::trim_end)
 }
 

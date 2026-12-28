@@ -15,6 +15,7 @@ struct WaitingList: View {
   var body: some View {
     // Juste au-dessus de la suite.
     WaitsList(conversation: conversation)
+    CarryLine(conversation: conversation, session: session)
     if let queue, !queue.items.isEmpty {
       VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 8) {
@@ -76,6 +77,7 @@ struct WaitingList: View {
   }
 
   private func label(_ item: QueuedMessage) -> String {
+    if item.recap { return Carryover.queued }
     if item.resume { return "Reprendre le travail arrêté" }
     if !item.text.isEmpty { return item.text }
     let joined = [(item.images.count, "image", "images"), (item.files.count, "fichier", "fichiers")]
@@ -84,8 +86,8 @@ struct WaitingList: View {
 
   @ViewBuilder private func choices(_ item: QueuedMessage) -> some View {
     if isOpen {
-      if !item.resume { Button("Modifier", systemImage: "pencil") { run { try await conversation.edit(item) } } }
-      Button("Envoyer maintenant", systemImage: "arrow.up") { run { try await conversation.sendNow(item) } }
+      if item.isRewritable { Button("Modifier", systemImage: "pencil") { run { try await conversation.edit(item) } } }
+      if item.isSendable { Button("Envoyer maintenant", systemImage: "arrow.up") { run { try await conversation.sendNow(item) } } }
     }
     Button("Retirer de la suite", systemImage: "trash", role: .destructive) { run { try await conversation.unqueue(item) } }
   }

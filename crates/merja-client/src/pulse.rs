@@ -75,6 +75,12 @@ fn works(session: &Session) -> bool {
             || session.agents.iter().any(|agent| agent.state == ToolState::Running))
 }
 
+/// Une question, une autorisation, ou au repos une carte de changement de sujet.
+fn asks(session: &Session) -> bool {
+    session.state == SessionState::Running
+        && (session.waiting || (session.topic && !works(session)))
+}
+
 /// Le compte ou l'envoi a été refusé : l'agent s'est arrêté sans avoir fini.
 fn refused(session: &Session) -> bool {
     session.limited || session.queue_hold == Some(QueueHold::Failed)
@@ -83,8 +89,8 @@ fn refused(session: &Session) -> bool {
 impl Before {
     fn of(session: &Session) -> Self {
         Self {
-            busy: works(session) || session.waiting,
-            waiting: session.waiting && session.state == SessionState::Running,
+            busy: works(session) || session.waiting || asks(session),
+            waiting: asks(session),
             waiting_since_ms: session.waiting_since_ms,
             troubled: refused(session),
         }
@@ -123,7 +129,11 @@ impl Watcher {
             let key = (server.to_owned(), session.id.clone());
             let known = before.get(&session.id);
             news.moment = news.moment.max(known.and_then(|before| before.moment(session)));
-            if works(session) || session.waiting || session.state != SessionState::Running {
+            if works(session)
+                || session.waiting
+                || asks(session)
+                || session.state != SessionState::Running
+            {
                 self.finished.remove(&key);
             } else if known.is_some_and(|before| before.busy) {
                 news.ended |= self.finished.insert(key);
@@ -158,7 +168,7 @@ impl Watcher {
         for (server, sessions) in &self.servers {
             for session in sessions {
                 let key = (server.clone(), session.id.clone());
-                let mood = if session.waiting && session.state == SessionState::Running {
+                let mood = if asks(session) {
                     Mood::Asking
                 } else if works(session) {
                     Mood::Working
@@ -255,6 +265,23 @@ mod tests {
         interrupted.state = SessionState::Interrupted;
         assert!(!watcher.read("b", vec![interrupted]).ended);
         assert_eq!(watcher.pulse(), Pulse::default());
+    }
+
+    /// La carte d'un changement de sujet attend l'utilisateur, une fois l'outil au repos.
+    #[test]
+    fn a_topic_card_waits_for_the_user_once_the_tool_rests() {
+        let carded = |working| {
+            let mut one = session("un", working, false);
+            one.topic = true;
+            vec![one]
+        };
+        let mut watcher = Watcher::default();
+        heard(&mut watcher, vec![session("un", true, false)]);
+        assert_eq!(heard(&mut watcher, carded(true)), None);
+        assert_eq!(watcher.pulse().mood, Mood::Working);
+        let news = watcher.read("a", carded(false));
+        assert_eq!((news.moment, news.ended), (Some(Moment::Asks), false));
+        assert_eq!(watcher.pulse().mood, Mood::Asking);
     }
 
     #[test]

@@ -17,7 +17,6 @@ use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use merja_protocol::chat::{ChatContent, ToolState};
-use merja_protocol::launch::{ChosenFrom, LaunchRequest};
 use merja_protocol::queue::AddToQueue;
 use merja_protocol::sessions::{CreateSession, NewCopy, Session, SessionKind, SessionState};
 use serde::{Deserialize, Serialize};
@@ -31,7 +30,7 @@ use crate::error::ApiError;
 use crate::git;
 use crate::paths::Paths;
 use crate::util::now_ms;
-use crate::{shortcmd, waits};
+use crate::{shortcmd, topic, waits};
 
 /// Sous-commande de `merja-agent`.
 pub const COMMAND: &str = "team";
@@ -244,6 +243,7 @@ pub async fn answer(app: Arc<App>, call: TeamCall) -> Value {
         "ping" => json!({}),
         "tools/list" => {
             let mut list = waits::tools();
+            list.push(topic::tool());
             if Team::of(&app, &session).is_ok() {
                 list.extend(tools().as_array().cloned().unwrap_or_default());
             }
@@ -377,7 +377,10 @@ impl<'a> Team<'a> {
         let account_id = self.lead.account_id.clone().filter(|_| kind == self.lead.kind);
         let effort = match arguments["effort"].as_str() {
             Some(effort) => Some(effort.to_owned()),
-            None => self.advised(kind, account_id.clone(), &task).await,
+            None => {
+                let cwd = &self.lead.cwd;
+                effort::advised_for(self.app, kind, account_id.clone(), cwd, &task).await
+            }
         };
         let request = CreateSession {
             effort,
@@ -411,26 +414,6 @@ impl<'a> Team<'a> {
             );
         }
         Ok(text)
-    }
-
-    /// Niveau conseillé pour la tâche, seulement si l'utilisateur n'en a enregistré aucun : sinon
-    /// l'outil applique le sien.
-    async fn advised(
-        &self,
-        kind: SessionKind,
-        account_id: Option<String>,
-        task: &str,
-    ) -> Option<String> {
-        let request = LaunchRequest {
-            kind,
-            assistant: None,
-            account_id,
-            cwd: Some(self.lead.cwd.clone()),
-            model: None,
-            text: Some(task.to_owned()),
-        };
-        let chosen = effort::launch_options(self.app, request).await.ok()?.effort?.chosen;
-        chosen.level.filter(|_| chosen.from == ChosenFrom::Advice)
     }
 
     /// Met un message dans la file de l'agent, et note que sa réponse est attendue.

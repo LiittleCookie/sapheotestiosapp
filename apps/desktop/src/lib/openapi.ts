@@ -1590,6 +1590,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/recap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reprise d'une session. Capacité `sessions.recap`. */
+        get: operations["get_sessions_id_recap"];
+        put?: never;
+        /** Demande une reprise. Déjà en cours d'écriture, son état revient sans second envoi. */
+        post: operations["post_sessions_id_recap"];
+        /** Oublie la reprise, et retire sa demande de la file si elle n'est pas partie. */
+        delete: operations["delete_sessions_id_recap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/reopen": {
         parameters: {
             query?: never;
@@ -1652,6 +1671,24 @@ export interface paths {
         get: operations["get_sessions_id_stream"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/topic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Changement de sujet en attente. Capacité `sessions.topic`. */
+        get: operations["get_sessions_id_topic"];
+        put?: never;
+        /** Ce que l'utilisateur décide de la carte. */
+        post: operations["post_sessions_id_topic"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1936,6 +1973,9 @@ export interface components {
             id: string;
             /** @description Ce qui sera retenu, pour `allow_session` et `allow_always` : dossier, commande. */
             scope?: string | null;
+        };
+        AskRecap: {
+            source?: components["schemas"]["RecapSource"] | null;
         };
         /**
          * @description Outil IA d'un autre éditeur que ceux de [`crate::tools`], ouvert tel quel dans un terminal : ni
@@ -2237,6 +2277,8 @@ export interface components {
             assistant?: string | null;
             /** Format: int32 */
             cols?: number | null;
+            /** @description Session que celle-ci continue : sa reprise est alors oubliée. Capacité `sessions.recap`. */
+            continues?: string | null;
             copy?: components["schemas"]["NewCopy"] | null;
             /** @description Dossier de départ. Par défaut, le home. */
             cwd?: string | null;
@@ -2278,6 +2320,9 @@ export interface components {
             date: string;
             habits?: components["schemas"]["Habits"] | null;
             tokens: components["schemas"]["TokenUsage"];
+        };
+        DecideTopic: {
+            action: components["schemas"]["TopicAction"];
         };
         DetectedAccount: {
             config_dir: string;
@@ -3467,6 +3512,8 @@ export interface components {
             id: string;
             /** @description Images déposées par `POST /v1/sessions/{id}/images`, dans l'ordre. */
             images?: string[];
+            /** @description Demande de reprise écrite par Merja : la retirer annule la reprise. */
+            recap?: boolean;
             /** @description Reprend le travail arrêté par la limite du compte. Il n'y en a qu'une, en tête. */
             resume?: boolean;
             text: string;
@@ -3499,6 +3546,17 @@ export interface components {
             path: string;
             stamp: string;
         };
+        Recap: {
+            /** Format: int64 */
+            created_at_ms?: number | null;
+            source?: components["schemas"]["RecapSource"] | null;
+            state: components["schemas"]["RecapState"];
+            text?: string | null;
+        };
+        /** @enum {string} */
+        RecapSource: "agent" | "merja";
+        /** @enum {string} */
+        RecapState: "none" | "writing" | "ready" | "failed";
         /** @description Copie de travail retirée : `DELETE /v1/projects/{id}/copies`. */
         RemovedCopy: {
             /** @description Branche gardée : ses commits ne sont pas tous ailleurs, ou Merja ne l'a pas créée. */
@@ -3797,6 +3855,8 @@ export interface components {
             assistant?: string | null;
             /** Format: int32 */
             cols: number;
+            /** @description Session dont celle-ci continue le travail. */
+            continues?: string | null;
             /** @description Identifiant de la conversation, quand il est connu avec certitude. */
             conversation_id?: string | null;
             /** Format: int64 */
@@ -3826,6 +3886,8 @@ export interface components {
              * @description Demandes à la suite, celle qui part comprise.
              */
             queued?: number;
+            /** @description Une reprise s'écrit ou attend d'être relue. Capacité `sessions.recap`. */
+            recap?: boolean;
             /** Format: int32 */
             rows: number;
             state: components["schemas"]["SessionState"];
@@ -3841,6 +3903,8 @@ export interface components {
              *     session `shell`.
              */
             tool_left?: boolean;
+            /** @description Un changement de sujet attend une décision. Capacité `sessions.topic`. */
+            topic?: boolean;
             /**
              * Format: int32
              * @description Clients reliés en ce moment au terminal.
@@ -3887,6 +3951,15 @@ export interface components {
         SessionKind: "shell" | "claude" | "codex" | "assistant";
         /** @enum {string} */
         SessionState: "running" | "interrupted";
+        /** @description Sujet proposé à part. Texte écrit par une IA : à montrer tel quel, sans l'interpréter. */
+        SessionTopic: {
+            /** Format: int64 */
+            created_at_ms: number;
+            /** @description La demande à traiter, 8 000 caractères au plus. */
+            request: string;
+            /** @description 80 caractères au plus, sur une ligne. */
+            title: string;
+        };
         SessionUsage: {
             /**
              * Format: int64
@@ -4075,6 +4148,14 @@ export interface components {
          * @enum {string}
          */
         Topic: "sessions" | "projects" | "tools" | "accounts" | "usage" | "chat" | "devices" | "update" | "mcp" | "routines" | "prompts";
+        /** @enum {string} */
+        TopicAction: "open" | "stay" | "close";
+        TopicOutcome: {
+            session?: components["schemas"]["Session"] | null;
+        };
+        TopicState: {
+            topic?: components["schemas"]["SessionTopic"] | null;
+        };
         Transcript: {
             /** @description Vide si rien n'a été dit. */
             text: string;
@@ -6676,6 +6757,71 @@ export interface operations {
             };
         };
     };
+    get_sessions_id_recap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recap"];
+                };
+            };
+        };
+    };
+    post_sessions_id_recap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRecap"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recap"];
+                };
+            };
+        };
+    };
+    delete_sessions_id_recap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     post_sessions_id_reopen: {
         parameters: {
             query?: never;
@@ -6772,6 +6918,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_sessions_id_topic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicState"];
+                };
+            };
+        };
+    };
+    post_sessions_id_topic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideTopic"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicOutcome"];
+                };
             };
         };
     };
