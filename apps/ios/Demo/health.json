@@ -57,7 +57,8 @@
   "sessions.waits",
   "sessions.recap",
   "sessions.topic",
-  "sessions.proofs"
+  "sessions.proofs",
+  "projects.weight"
  ],
  "started_at_ms": 1798156062219,
  "uptime_s": 860000,

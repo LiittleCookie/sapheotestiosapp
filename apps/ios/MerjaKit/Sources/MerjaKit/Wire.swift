@@ -215,6 +215,17 @@ public struct MerjaAPI: Sendable {
     return try Self.decode(from: await wire.send(request))
   }
   public func branches(_ id: String) async throws -> [Branch] { try await get("/v1/projects/\(Self.segment(id))/branches") }
+  /// Capacité `projects.weight`, comme les deux suivantes.
+  public func weight(_ project: String, _ of: Weighed) async throws -> Weight {
+    try await get("/v1/projects/\(Self.segment(project))/weight", of.query)
+  }
+  /// Lance la mesure. Elle se lit ensuite, tant que l'état est `measuring`.
+  public func measure(_ project: String, _ of: Weighed) async throws -> Weight {
+    try Self.decode(from: await wire.send(WireRequest("POST", "/v1/projects/\(Self.segment(project))/weight", query: of.query)))
+  }
+  public func cut(_ project: String, _ cuts: SetCuts) async throws -> Weight {
+    try Self.decode(from: await call("PUT", "/v1/projects/\(Self.segment(project))/cuts", cuts))
+  }
   public func graph(_ id: String, limit: Int = 60) async throws -> Graph {
     try await get("/v1/projects/\(Self.segment(id))/graph", ["limit": String(limit)])
   }

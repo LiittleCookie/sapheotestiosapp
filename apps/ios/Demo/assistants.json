@@ -9,7 +9,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "gemini",
@@ -21,7 +22,8 @@
   "version": null,
   "path": null,
   "install_command": "npm install -g @google/gemini-cli@latest",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "vibe",
@@ -33,7 +35,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -LsSf https://mistral.ai/vibe/install.sh | bash",
-  "update_command": null
+  "update_command": null,
+  "weighs": true
  },
  {
   "id": "kimi",
@@ -45,7 +48,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "minimax",
@@ -57,7 +61,8 @@
   "version": null,
   "path": null,
   "install_command": "npm install -g @minimax-ai/code@latest",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "qwen",
@@ -69,7 +74,8 @@
   "version": null,
   "path": null,
   "install_command": "npm install -g @qwen-code/qwen-code@latest",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "grok",
@@ -81,7 +87,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -fsSL https://x.ai/cli/unified/install.sh | bash",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "copilot",
@@ -93,7 +100,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -fsSL https://gh.io/copilot-install | bash",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "kiro",
@@ -105,7 +113,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -fsSL https://cli.kiro.dev/install | bash",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "junie",
@@ -117,7 +126,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -fsSL https://junie.jetbrains.com/install.sh | bash",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "devin",
@@ -129,7 +139,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -fsSL https://cli.devin.ai/install.sh | bash || test -x ~/.local/bin/devin",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "amp",
@@ -141,7 +152,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -fsSL https://ampcode.com/install.sh | bash",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "droid",
@@ -153,7 +165,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -fsSL https://app.factory.ai/cli | sh",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "auggie",
@@ -165,7 +178,8 @@
   "version": null,
   "path": null,
   "install_command": "npm install -g @augmentcode/auggie@latest",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "opencode",
@@ -177,7 +191,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -fsSL https://opencode.ai/v2/install | bash",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "goose",
@@ -189,7 +204,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -fsSL https://github.com/aaif-goose/goose/releases/download/stable/download_cli.sh | CONFIGURE=false bash",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "cline",
@@ -201,7 +217,8 @@
   "version": null,
   "path": null,
   "install_command": "npm install -g cline@latest",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "kilo",
@@ -213,7 +230,8 @@
   "version": null,
   "path": null,
   "install_command": "curl -fsSL https://kilo.ai/cli/install | bash",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "crush",
@@ -225,7 +243,8 @@
   "version": null,
   "path": null,
   "install_command": "npm install -g @charmland/crush@latest",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  },
  {
   "id": "pi",
@@ -237,6 +256,7 @@
   "version": null,
   "path": null,
   "install_command": "npm install -g @earendil-works/pi-coding-agent@latest",
-  "update_command": null
+  "update_command": null,
+  "weighs": false
  }
 ]

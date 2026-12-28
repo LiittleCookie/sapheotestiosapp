@@ -232,9 +232,9 @@ function Items({
   return (
     <ul className={css.items}>
       {listed.map((item) => {
-        const note = noteOf(item, sessions);
+        const note = noteOf(item, sessions, part.kind);
         return (
-          <li key={item.name} data-off={item.off || undefined}>
+          <li key={item.path ?? item.name} data-off={item.off || undefined}>
             <span title={item.path ?? undefined}>
               {item.name}
               {note && <small>{note}</small>}

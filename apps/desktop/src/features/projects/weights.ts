@@ -98,8 +98,16 @@ export function cutsWith(weight: Weight, kind: Part["kind"], name: string, off: 
   return { mcp: cut("mcp"), skills: cut("skills") };
 }
 
-/** Ce qu'on sait d'un élément, sous son nom. */
-export function noteOf(item: Item, sessions: number | null | undefined): string | undefined {
+/**
+ * Ce qu'on sait d'un élément, sous son nom. Deux consignes portent souvent le même : leur chemin les
+ * distingue.
+ */
+export function noteOf(
+  item: Item,
+  sessions: number | null | undefined,
+  kind: Part["kind"] = "mcp",
+): string | null | undefined {
+  if (kind === "instructions") return item.path;
   if (item.off) return text.off;
   if (item.advice === "duplicate") return text.duplicate;
   // Ce qui ne se coupe pas ne se juge pas.
