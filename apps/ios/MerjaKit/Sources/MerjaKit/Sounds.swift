@@ -147,6 +147,8 @@ public struct SoundWatch: Sendable {
         && (session.working == true
           // Entre deux demandes à la suite, rien n'est fini.
           || (session.queued > 0 && session.queueHold == nil)
+          // Qui attend reprendra : son travail n'est pas fini.
+          || session.waits > 0
           || session.agents.contains { $0.state == .running })
       busy = works || session.waiting
       waiting = session.waiting && session.state == .running

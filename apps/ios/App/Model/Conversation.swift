@@ -22,6 +22,8 @@ import SwiftUI
   private(set) var commands: [ChatCommand]?
   /// Demandes à la suite. Absentes si l'agent est trop ancien pour les garder.
   private(set) var queue: Queue?
+  /// Ce que la session attend avant de reprendre seule.
+  private(set) var waits: [Wait] = []
   /// États gardés avant chaque demande, pour proposer le retour sur la demande elle-même.
   private(set) var points: [RestorePoint] = []
   /// Images jointes au prochain message.
@@ -77,7 +79,12 @@ import SwiftUI
       }
     } while again
     if queue?.items.isEmpty == false { await readQueue() }
+    if !waits.isEmpty { await readWaits(capable: true, count: waits.count) }
   }
+
+  func readWaits(capable: Bool, count: Int) async { waits = await api.waiting(session, capable: capable, count: count, known: waits) }
+
+  func stopWaiting(_ wait: Wait) async throws { waits = try await api.stopWaiting(session, wait.id).items }
 
   /// Un agent plus ancien n'en garde pas : la liste reste vide.
   func readPoints() async { if let found = try? await api.points(session) { points = found.items } }

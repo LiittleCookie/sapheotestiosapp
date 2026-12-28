@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Request } from "@/features/chat/Request";
 import { useConversation } from "@/features/chat/data";
 import { useCan } from "@/app/data";
-import { labelOf, talkerName, talkOf } from "@/app/layout";
+import { labelOf, resumesAlone, talkerName, talkOf } from "@/app/layout";
 import { useNames } from "@/features/projects/trees";
 import type { Server } from "@/lib/api";
 import { ago } from "@/lib/format";
@@ -115,7 +115,13 @@ function Row({
   // Deux sessions du même dossier portent souvent le même nom.
   const last = group === "done" || group === "recent" ? session.last_activity_ms : null;
   const state =
-    group === "recent" ? (session.state === "interrupted" ? text.state.interrupted : null) : null;
+    group !== "recent"
+      ? null
+      : session.state === "interrupted"
+        ? text.state.interrupted
+        : resumesAlone(session)
+          ? t.shell.session.resumes
+          : null;
   return (
     <button
       type="button"

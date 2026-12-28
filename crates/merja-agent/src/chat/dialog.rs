@@ -3,6 +3,7 @@
 //! Sert quand rien d'autre ne permet de répondre : l'outil n'a pas été lancé par Merja, ou n'a pas de
 //! protocole pour cela. Une touche ne part que si l'écran montre toujours le choix attendu.
 
+use crate::shortcmd;
 use merja_protocol::chat::{ApprovalChoice, ChatQuestion, ChoiceEffect, QuestionOption};
 
 use crate::util::sha256_hex;
@@ -142,6 +143,24 @@ fn find(screen: &str, below: usize) -> Option<Dialog> {
     Some(Dialog { heading, whole: frame.is_some_and(|at| at + 1 == start), choices })
 }
 
+/// Ce texte nomme-t-il `via-merja`, seul, avec son chemin ou entre guillemets ? Une autorisation
+/// durable ouvrirait alors toutes les commandes : elle n'est jamais proposée.
+#[must_use]
+pub fn through_merja(text: &str) -> bool {
+    let apart = |c: char| !(c.is_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    text.split(apart).any(|word| word == shortcmd::LAUNCHER)
+}
+
+/// Retire les choix durables d'une autorisation qui ouvrirait toutes les commandes par `via-merja`.
+pub fn once_for_merja(command: &str, choices: &mut Vec<ApprovalChoice>) {
+    let launches = through_merja(command);
+    choices.retain(|choice| {
+        let lasting =
+            matches!(choice.effect, ChoiceEffect::AllowSession | ChoiceEffect::AllowAlways);
+        !lasting || !(launches || choice.scope.as_deref().is_some_and(through_merja))
+    });
+}
+
 /// Ce qu'un choix accorde, et sur quoi. `None` : une option que l'app ne sait pas nommer.
 #[must_use]
 pub fn meaning(label: &str) -> Option<(ChoiceEffect, Option<String>)> {
@@ -197,12 +216,24 @@ fn id(effect: ChoiceEffect) -> &'static str {
 }
 
 impl Dialog {
+    /// La demande porte-t-elle sur `via-merja`, d'après le texte ou les choix montrés ?
+    fn launches_through_merja(&self) -> bool {
+        let choices = self.choices.iter().map(|choice| choice.label.as_str());
+        let mut shown = self.heading.iter().map(String::as_str).chain(choices);
+        shown.any(through_merja)
+    }
+
     /// Choix d'une autorisation, un par effet. Vide si l'écran n'en montre pas une.
     #[must_use]
     pub fn approvals(&self) -> Vec<ApprovalChoice> {
         let mut found: Vec<ApprovalChoice> = Vec::new();
         for choice in &self.choices {
             let Some((effect, scope)) = meaning(&choice.label) else { continue };
+            let lasting = matches!(effect, ChoiceEffect::AllowSession | ChoiceEffect::AllowAlways);
+            let merja = scope.as_deref().is_some_and(through_merja);
+            if lasting && (merja || self.launches_through_merja()) {
+                continue;
+            }
             if !found.iter().any(|one| one.effect == effect) {
                 found.push(ApprovalChoice { id: id(effect).to_owned(), effect, scope });
             }
@@ -393,6 +424,45 @@ mod tests {
    4. No
 
  Esc to cancel · Tab to amend";
+
+    #[test]
+    fn a_launch_through_merja_is_never_allowed_for_good() {
+        for command in [
+            "via-merja npm test",
+            "/home/x/.local/state/merja/bin/via-merja --later ls",
+            "cd a && FOO=1 'via-merja' ls",
+            "/bin/bash -lc 'via-merja ls'",
+        ] {
+            assert!(through_merja(command), "{command}");
+        }
+        for command in ["merja wait port 3000", "npm run build", "cat merja.md", "merja cancel 1"] {
+            assert!(!through_merja(command), "{command}");
+        }
+        let offered = |command: &str| {
+            let mut choices: Vec<ApprovalChoice> = [
+                (ChoiceEffect::AllowOnce, None),
+                (ChoiceEffect::AllowSession, None),
+                (ChoiceEffect::AllowAlways, Some("Bash(via-merja:*)")),
+                (ChoiceEffect::Deny, None),
+            ]
+            .map(|(effect, scope)| ApprovalChoice {
+                id: id(effect).to_owned(),
+                effect,
+                scope: scope.map(str::to_owned),
+            })
+            .into();
+            once_for_merja(command, &mut choices);
+            choices.iter().map(|choice| choice.effect).collect::<Vec<_>>()
+        };
+        use ChoiceEffect::{AllowOnce, AllowSession, Deny};
+        assert_eq!(offered("via-merja ls"), [AllowOnce, Deny]);
+        // Une règle qui l'ouvrirait part aussi, quelle que soit la commande.
+        assert_eq!(offered("ls"), [AllowOnce, AllowSession, Deny]);
+        let screen = "────\n Bash command\n\n   via-merja npm test\n\n Do you want to proceed?\n \
+                      ❯ 1. Yes\n   2. Yes, and don't ask again for npm test\n   3. No\n";
+        let shown = read(screen).unwrap().approvals();
+        assert_eq!(shown.iter().map(|one| one.effect).collect::<Vec<_>>(), [AllowOnce, Deny]);
+    }
 
     #[test]
     fn approvals_are_named_by_what_they_grant() {

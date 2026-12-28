@@ -10,7 +10,7 @@ use merja_agent::paths::Paths;
 use merja_agent::service::Service;
 use merja_agent::update::{self, SelfCheck};
 use merja_agent::util::create_private_dir;
-use merja_agent::{http, install, launch, legacy, pair, serve, team, tls, usage};
+use merja_agent::{http, install, launch, legacy, pair, serve, shortcmd, team, tls, usage};
 use merja_protocol::system::{ServiceMode, UpdatePhase};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio_rustls::TlsAcceptor;
@@ -100,6 +100,16 @@ enum Command {
 }
 
 fn main() -> ExitCode {
+    // Le même binaire sous un autre nom : les commandes courtes des sessions.
+    let mut arguments = std::env::args_os();
+    let name = arguments.next().map(PathBuf::from);
+    let name = name.as_deref().and_then(std::path::Path::file_name);
+    if name.is_some_and(|name| name == shortcmd::WAITER) {
+        return shortcmd::main(&arguments.collect::<Vec<_>>());
+    }
+    if name.is_some_and(|name| name == shortcmd::LAUNCHER) {
+        return shortcmd::launch(&arguments.collect::<Vec<_>>());
+    }
     let command = Cli::parse().command;
     // Appelé à chaque message affiché : ni journal ni moteur asynchrone.
     if matches!(command, Command::Hook) {

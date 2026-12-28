@@ -2,6 +2,7 @@
 //!
 //! Chacun a son format ; tout ce qui n'est pas reconnu est ignoré.
 
+use super::unnoted;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -278,7 +279,7 @@ impl Vibe {
                 }
                 match entry["role"].as_str() {
                     Some("user") => ChatContent::User {
-                        text,
+                        text: unnoted(&text).to_owned(),
                         images: u32::try_from(images).unwrap_or(u32::MAX),
                     },
                     Some("assistant") => ChatContent::Assistant {
@@ -398,6 +399,7 @@ impl Gemini {
                 let images = u32::try_from(images).unwrap_or(u32::MAX);
                 // Contexte que l'outil ajoute de lui-même.
                 let own = text.starts_with("<session_context>");
+                let text = unnoted(&text).to_owned();
                 if !own && (!text.is_empty() || images > 0) {
                     items.push((id.to_owned(), ChatContent::User { text, images }));
                 }

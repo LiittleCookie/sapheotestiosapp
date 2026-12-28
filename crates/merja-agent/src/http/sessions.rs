@@ -12,6 +12,7 @@ use crate::effort;
 use crate::error::{ApiError, ApiResult};
 use crate::team::{self, TeamCall};
 use crate::upkeep;
+use crate::waits::{self, WaitCall};
 
 /// Terminaux connus, y compris ceux que le redémarrage du VPS a interrompus.
 #[utoipa::path(get, path = "/v1/sessions", responses((status = 200, body = Vec<Session>)), security(("token" = [])))]
@@ -96,6 +97,7 @@ pub async fn close(State(app): Shared, Path(id): Path<String>) -> ApiResult<Stat
     let awaited = team::farewell(&app, &id);
     app.sessions.close(&id).await?;
     app.queue.forget(&id);
+    app.waits.forget(&app, &id);
     app.chats.points().forget(&id).await;
     if let Some(member) = awaited {
         team::closed(&app, &member);
@@ -166,6 +168,14 @@ pub async fn team(
     axum::Json(call): axum::Json<TeamCall>,
 ) -> axum::Json<serde_json::Value> {
     axum::Json(team::answer(app, call).await)
+}
+
+/// Ce que demande la commande `merja`. Socket locale seulement.
+pub async fn command(
+    State(app): Shared,
+    axum::Json(call): axum::Json<WaitCall>,
+) -> axum::Json<waits::Reply> {
+    axum::Json(waits::order(&app, &call.session, call.order).await)
 }
 
 /// Approbation automatique des dossiers.

@@ -142,11 +142,7 @@ fn pull(node: &Value, asked: &HashSet<&str>) -> Option<Pull> {
         number: number(&node["number"])?,
         title: text(&node["title"])?,
         url: link(&node["url"])?,
-        state: match node["state"].as_str()? {
-            "MERGED" => PullState::Merged,
-            "CLOSED" => PullState::Closed,
-            _ => PullState::Open,
-        },
+        state: pull_state(node["state"].as_str()?),
         author: login(node),
         mine,
         asked: node["id"].as_str().is_some_and(|id| asked.contains(id)),
@@ -200,6 +196,47 @@ fn check(node: &Value) -> Option<PullCheck> {
         _ => CheckState::Running,
     };
     Some(PullCheck { name: text(&node["name"])?, state, required, url: link(&node["detailsUrl"]) })
+}
+
+/// Contrôles d'une pull request, sans le reste.
+#[derive(Debug)]
+pub(crate) struct PullChecks {
+    pub repository: String,
+    pub number: u32,
+    pub state: PullState,
+    pub list: Vec<PullCheck>,
+    pub overall: Option<CheckState>,
+    /// Un workflow n'a pas fini. Une étape qui dépend d'une autre n'entre dans la liste qu'à son
+    /// tour : la liste seule ferait croire que tout est terminé.
+    pub unfinished: bool,
+}
+
+pub(super) fn checks(data: &Value, slug: &Slug) -> Option<PullChecks> {
+    let node = &data["repository"]["pullRequest"];
+    let commit = &node["commits"]["nodes"][0]["commit"];
+    let rollup = &commit["statusCheckRollup"];
+    let unfinished = |suite: &Value| {
+        // Une application installée laisse un groupe vide « en file » pour toujours.
+        let used = suite["workflowRun"].is_object()
+            || number(&suite["checkRuns"]["totalCount"]).is_some_and(|total| total > 0);
+        used && suite["status"].as_str() != Some("COMPLETED")
+    };
+    Some(PullChecks {
+        repository: slug.to_string(),
+        number: number(&node["number"])?,
+        state: pull_state(node["state"].as_str()?),
+        list: nodes(&rollup["contexts"]).filter_map(check).collect(),
+        overall: status(rollup["state"].as_str()),
+        unfinished: nodes(&commit["checkSuites"]).any(unfinished),
+    })
+}
+
+fn pull_state(state: &str) -> PullState {
+    match state {
+        "MERGED" => PullState::Merged,
+        "CLOSED" => PullState::Closed,
+        _ => PullState::Open,
+    }
 }
 
 fn review(node: &Value, head: &str) -> Option<PullReview> {

@@ -50,6 +50,7 @@ export const shell = {
     kinds: { shell: "Terminal", claude: "Claude Code", codex: "Codex", assistant: "Terminal" },
     otherTool: "Un autre outil",
     active: "actif",
+    resumes: "Reprendra seul",
     waiting: "à répondre",
     waitingHint: "Attend votre réponse",
     waitingFor: {

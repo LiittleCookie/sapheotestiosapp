@@ -14,6 +14,7 @@ export const today = {
     waiting: "attend votre réponse",
     limited: "limite atteinte",
     done: "terminé",
+    resumes: "reprendra seul",
   },
   asked: "Demande",
   answered: "Réponse",

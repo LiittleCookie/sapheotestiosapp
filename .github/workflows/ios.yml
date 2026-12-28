@@ -126,7 +126,7 @@ jobs:
             case $name in
               test2Mains*|test2Annoter|test9[A-Z]*|test90*|test95*) at=voix ;;
               test[12][A-Z]*) at=conversations ;;
-              test96*) at=travail ;;
+              test96*|test97*) at=travail ;;
               *) at=systeme ;;
             esac
             [ "$at" = "$PART" ] || continue

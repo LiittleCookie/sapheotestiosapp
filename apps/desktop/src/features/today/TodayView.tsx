@@ -1,7 +1,7 @@
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useCan } from "@/app/data";
-import type { View } from "@/app/layout";
+import { resumesAlone, type View } from "@/app/layout";
 import { Page, Section } from "@/app/Page";
 import { useUnready } from "@/app/Unready";
 import { deviceZone, hourOf, isoDay, outcomeText, toneOf } from "@/features/routines/rhythm";
@@ -100,7 +100,7 @@ export function TodayView({
       {data?.projects.map((project) => (
         <Section key={project.path} title={project.name}>
           {project.conversations.length > 0 && (
-            <Conversations list={project.conversations} onChoose={choose} />
+            <Conversations list={project.conversations} sessions={sessions} onChoose={choose} />
           )}
           {project.commits.length > 0 && (
             <ul className={css.commits} aria-label={text.commits}>
@@ -120,7 +120,7 @@ export function TodayView({
       ))}
       {data && data.elsewhere.length > 0 && (
         <Section title={text.elsewhere}>
-          <Conversations list={data.elsewhere} onChoose={choose} />
+          <Conversations list={data.elsewhere} sessions={sessions} onChoose={choose} />
         </Section>
       )}
       {data && data.routines.length > 0 && (
@@ -161,9 +161,11 @@ export function TodayView({
 
 function Conversations({
   list,
+  sessions,
   onChoose,
 }: {
   list: Conversation[];
+  sessions: Session[];
   onChoose: (conversation: Conversation) => void;
 }) {
   return (
@@ -175,7 +177,12 @@ function Conversations({
             <span className={css.body}>
               <span className={css.head}>
                 <strong>{one.name ?? text.unnamed}</strong>
-                <small data-state={one.state}>{text.states[one.state]}</small>
+                <small data-state={one.state}>
+                  {one.state === "done" &&
+                  sessions.some((alive) => alive.id === one.session_id && resumesAlone(alive))
+                    ? text.states.resumes
+                    : text.states[one.state]}
+                </small>
               </span>
               {one.asked && one.asked !== one.name && (
                 <span className={css.said}>

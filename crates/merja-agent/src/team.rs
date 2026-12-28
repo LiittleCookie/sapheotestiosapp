@@ -31,6 +31,7 @@ use crate::error::ApiError;
 use crate::git;
 use crate::paths::Paths;
 use crate::util::now_ms;
+use crate::{shortcmd, waits};
 
 /// Sous-commande de `merja-agent`.
 pub const COMMAND: &str = "team";
@@ -44,7 +45,7 @@ const MAX_AGENTS: usize = 6;
 const MAX_ANSWER: usize = 12_000;
 const TICK: Duration = Duration::from_secs(1);
 /// Repos à observer avant de dire qu'un agent a fini : l'outil enchaîne parfois de lui-même.
-const REST_MS: i64 = 5_000;
+pub(crate) const REST_MS: i64 = 5_000;
 /// Un sous-agent disparu sans un mot paraît travailler pour toujours.
 const HELPED_MS: i64 = 30 * 60_000;
 /// Temps laissé à l'agent pour revenir d'un redémarrage.
@@ -238,15 +239,24 @@ pub async fn answer(app: Arc<App>, call: TeamCall) -> Value {
             "protocolVersion": params["protocolVersion"].as_str().unwrap_or(PROTOCOL),
             "capabilities": { "tools": {} },
             "serverInfo": { "name": SERVER, "title": "Merja", "version": VERSION },
-            "instructions": GUIDE,
+            "instructions": guide(&app, &session),
         }),
         "ping" => json!({}),
-        "tools/list" => json!({ "tools": tools() }),
+        "tools/list" => {
+            let mut list = waits::tools();
+            if Team::of(&app, &session).is_ok() {
+                list.extend(tools().as_array().cloned().unwrap_or_default());
+            }
+            json!({ "tools": list })
+        }
         "tools/call" => {
             let name = params["name"].as_str().unwrap_or_default().to_owned();
             let arguments = params["arguments"].clone();
             // Lancer un agent va jusqu'au bout, même si l'outil abandonne sa demande.
             let working = tokio::spawn(async move {
+                if let Some(done) = waits::call(&app, &session, &name, &arguments).await {
+                    return done.map_err(Refusal);
+                }
                 let team = Team::of(&app, &session)?;
                 team.call(&name, &arguments).await
             });
@@ -260,6 +270,15 @@ pub async fn answer(app: Arc<App>, call: TeamCall) -> Value {
         _ => return failure(&id, -32_601, "unknown method"),
     };
     json!({ "jsonrpc": "2.0", "id": id, "result": result })
+}
+
+/// Consignes du serveur : toutes les sessions peuvent attendre, seules certaines dirigent.
+fn guide(app: &App, session: &str) -> String {
+    let Ok(session) = app.sessions.get(session) else { return String::new() };
+    let codex = session.kind == SessionKind::Codex;
+    let waiting =
+        waits::guide(codex.then(|| app.paths.tools_bin().join(shortcmd::LAUNCHER)).as_deref());
+    if session.team { format!("{GUIDE}\n{waiting}") } else { waiting }
 }
 
 /// Pourquoi une demande n'a pas été faite, en clair pour l'outil.
@@ -480,6 +499,7 @@ impl<'a> Team<'a> {
     async fn close(&self, member: &Session) -> Result<String, Refusal> {
         self.app.sessions.close(&member.id).await?;
         self.app.queue.forget(&member.id);
+        self.app.waits.forget(self.app, &member.id);
         let name = &member.name;
         let copy = git::top(Path::new(&member.cwd)).map(Path::to_path_buf);
         let Some(copy) = copy else { return Ok(format!("« {name} » est fermé.")) };
@@ -525,7 +545,7 @@ fn argument(arguments: &Value, name: &str) -> Result<String, Refusal> {
     text.map(str::to_owned).ok_or_else(|| refuse(format!("Il manque « {name} ».")))
 }
 
-fn same(left: &str, right: &str) -> bool {
+pub(crate) fn same(left: &str, right: &str) -> bool {
     left.to_lowercase() == right.to_lowercase()
 }
 
@@ -537,7 +557,7 @@ fn state(session: &Session) -> &'static str {
         "attend une réponse de l'utilisateur, dans Merja"
     } else if session.limited {
         "arrêté par la limite de son compte, il reprendra de lui-même"
-    } else if session.working == Some(true) || helped || session.queued > 0 {
+    } else if session.working == Some(true) || helped || session.queued > 0 || session.waits > 0 {
         "au travail"
     } else if session.working == Some(false) {
         "a rendu la main"
@@ -547,11 +567,11 @@ fn state(session: &Session) -> &'static str {
 }
 
 /// Repos à observer avant de dire que l'agent a fini. `None` : il a encore à faire.
-fn rest(session: &Session, quit: bool) -> Option<i64> {
+pub(crate) fn rest(session: &Session, quit: bool) -> Option<i64> {
     if session.state != SessionState::Running {
         return None;
     }
-    let held = session.queued > 0 || session.waiting || session.limited;
+    let held = session.queued > 0 || session.waits > 0 || session.waiting || session.limited;
     if quit {
         return Some(REST_MS);
     }
@@ -658,6 +678,7 @@ mod tests {
             json!({ "working": true }),
             // Sa consigne n'est pas encore partie, ou une autorisation l'arrête.
             json!({ "queued": 1 }),
+            json!({ "waits": 1 }),
             json!({ "waiting": true }),
             json!({ "limited": true }),
             json!({ "working": null }),

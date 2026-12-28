@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt, StreamExt};
 use rustix::process::{Pid, Signal, kill_process};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::process::{Child, Command};
 use tokio::signal::unix::{SignalKind, signal};
@@ -97,13 +97,54 @@ struct Watcher {
     asked: HashSet<String>,
 }
 
+/// Cette demande ouvre-t-elle une conversation ?
+fn opens(message: &Value) -> bool {
+    matches!(str_of(message, "method"), Some("thread/start" | "thread/resume" | "thread/fork"))
+}
+
+/// Réglages de Merja parmi les `-c clé=valeur` du lancement. Codex ne les transmet pas tous à son
+/// service, qui est commun à tous les terminaux : ils sont joints à l'ouverture de la conversation.
+fn settings(args: &[String]) -> Map<String, Value> {
+    let ours = |key: &str| {
+        key.starts_with("mcp_servers.merja.")
+            || key.starts_with("shell_environment_policy.set.MERJA_")
+    };
+    let pairs = args.windows(2).filter(|pair| pair[0] == "-c");
+    pairs
+        .filter_map(|pair| {
+            let (key, value) = pair[1].split_once('=').filter(|(key, _)| ours(key))?;
+            let read: toml::Table = toml::from_str(&format!("v = {value}")).ok()?;
+            Some((key.to_owned(), serde_json::to_value(read.get("v")?).ok()?))
+        })
+        .collect()
+}
+
+/// Joint ces réglages à une demande d'ouverture, sans toucher à ceux qui y sont déjà.
+fn equip(message: &mut Value, settings: &Map<String, Value>) -> bool {
+    if settings.is_empty() || !opens(message) {
+        return false;
+    }
+    let Some(params) = message.get_mut("params").and_then(Value::as_object_mut) else {
+        return false;
+    };
+    // Une conversation éphémère écrit un titre, ou répond à part : elle n'a rien à attendre.
+    if params.get("ephemeral").and_then(Value::as_bool) == Some(true) {
+        return false;
+    }
+    let config = params.entry("config").or_insert(Value::Null);
+    if config.is_null() {
+        *config = Value::Object(Map::new());
+    }
+    let Some(config) = config.as_object_mut() else { return false };
+    for (key, value) in settings {
+        config.entry(key).or_insert_with(|| value.clone());
+    }
+    true
+}
+
 impl Watcher {
     fn sent(&mut self, message: &Value) {
-        let opens = matches!(
-            str_of(message, "method"),
-            Some("thread/start" | "thread/resume" | "thread/fork")
-        );
-        if let Some(id) = message.get("id").filter(|_| opens) {
+        if let Some(id) = message.get("id").filter(|_| opens(message)) {
             self.asked.insert(id.to_string());
         }
     }
@@ -125,6 +166,7 @@ struct Bridge {
     program: PathBuf,
     daemon: PathBuf,
     link: PathBuf,
+    settings: Map<String, Value>,
     current: Mutex<Option<String>>,
     /// Le service a répondu au terminal à travers le relais.
     served: AtomicBool,
@@ -154,7 +196,7 @@ impl Bridge {
         matches!(timeout(DAEMON_TIMEOUT, command.status()).await, Ok(Ok(status)) if status.success())
     }
 
-    /// Relaie une connexion du terminal, sans rien changer aux messages.
+    /// Relaie une connexion du terminal. Seule l'ouverture d'une conversation est complétée.
     async fn carry(self: Arc<Self>, terminal: UnixStream) {
         let service = match UnixStream::connect(&self.daemon).await {
             Ok(service) => service,
@@ -182,11 +224,14 @@ impl Bridge {
         let watcher = Mutex::new(Watcher::default());
         let watcher = || watcher.lock().unwrap_or_else(PoisonError::into_inner);
         let up = async {
-            while let Some(Ok(message)) = from_terminal.next().await {
+            while let Some(Ok(mut message)) = from_terminal.next().await {
                 if let Message::Text(text) = &message
-                    && let Ok(value) = serde_json::from_str(text)
+                    && let Ok(mut value) = serde_json::from_str(text)
                 {
                     watcher().sent(&value);
+                    if equip(&mut value, &self.settings) {
+                        message = Message::text(value.to_string());
+                    }
                 }
                 // Chaque côté répond lui-même à ses `ping`.
                 if (message.is_text() || message.is_binary())
@@ -289,6 +334,7 @@ async fn bridge(
         program: program.to_path_buf(),
         daemon: codex_home.join(SOCKET),
         link: file(state_dir, session, "link"),
+        settings: settings(args),
         current: Mutex::default(),
         served: AtomicBool::new(false),
     });
@@ -385,6 +431,34 @@ mod tests {
     }
 
     #[test]
+    fn a_conversation_opens_with_the_settings_of_merja() {
+        let args = [
+            "-c",
+            "mcp_servers.merja.args=[\"team\", \"--session\"]",
+            "-c",
+            "shell_environment_policy.set.MERJA_DROP=\"/tmp/a\"",
+            "-c",
+            "model_reasoning_effort=\"low\"",
+        ];
+        let settings = settings(&args.map(str::to_owned));
+        let expected = json!({ "mcp_servers.merja.args": ["team", "--session"],
+            "shell_environment_policy.set.MERJA_DROP": "/tmp/a" });
+        assert_eq!(Value::Object(settings.clone()), expected);
+
+        let opening = |params: Value| {
+            let mut message = json!({ "id": 1, "method": "thread/start", "params": params });
+            (equip(&mut message, &settings), message["params"]["config"].clone())
+        };
+        assert_eq!(opening(json!({ "config": null })), (true, expected));
+        // Ce que Codex a déjà mis reste.
+        let (done, config) = opening(json!({ "config": { "web_search": "live" } }));
+        assert!(done && config["web_search"] == "live" && config.as_object().unwrap().len() == 3);
+        assert!(!opening(json!({ "ephemeral": true, "config": {} })).0);
+        let mut turn = json!({ "id": 2, "method": "turn/start", "params": {} });
+        assert!(!equip(&mut turn, &settings));
+    }
+
+    #[test]
     fn links_are_read_back() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join(DIR)).unwrap();
@@ -415,6 +489,7 @@ mod tests {
             program: program.into(),
             daemon: dir.join("service.sock"),
             link: dir.join("link"),
+            settings: Map::new(),
             current: Mutex::default(),
             served: AtomicBool::new(false),
         })

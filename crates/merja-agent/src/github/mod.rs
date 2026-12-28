@@ -4,6 +4,8 @@
 pub mod issues;
 mod read;
 
+pub(crate) use self::read::PullChecks;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -47,6 +49,7 @@ const SIGNED_OUT: &str = "github_signed_out";
 
 const LIST: &str = include_str!("list.graphql");
 const DETAIL: &str = include_str!("detail.graphql");
+const CHECKS: &str = include_str!("checks.graphql");
 const INSTALL: &str = include_str!("install.sh");
 
 /// Dépôt sur GitHub. Ses deux parties ne contiennent que des caractères sans effet dans une requête.
@@ -276,6 +279,20 @@ pub async fn detail(home: &Path, project: &Path, number: u32) -> ApiResult<PullD
     let files: Value = serde_json::from_slice(&output.stdout)
         .map_err(|error| ApiError::internal("GitHub's answer could not be read", error))?;
     read::detail(&data, &files, &slug).ok_or_else(|| {
+        ApiError::not_found("pull_not_found", "GitHub does not show this pull request")
+    })
+}
+
+/// Les contrôles d'une pull request, et rien d'autre : lus souvent par une attente.
+pub(crate) async fn checks(home: &Path, project: &Path, number: u32) -> ApiResult<PullChecks> {
+    let (gh, slug) = open(home, project).await?;
+    let variables = [
+        format!("--raw-field=owner={}", slug.owner),
+        format!("--raw-field=name={}", slug.name),
+        format!("--field=number={number}"),
+    ];
+    let data = graphql(&gh, home, CHECKS, &variables).await?;
+    read::checks(&data, &slug).ok_or_else(|| {
         ApiError::not_found("pull_not_found", "GitHub does not show this pull request")
     })
 }

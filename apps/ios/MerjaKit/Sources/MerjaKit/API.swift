@@ -145,6 +145,22 @@ public struct AddToQueue: Codable, Hashable, Sendable {
   }
 }
 
+public struct AddWait: Codable, Hashable, Sendable {
+  public var event: WaitEvent
+  /// 60 par défaut, 720 au plus.
+  public var minutes: Int?
+  /// 100 caractères au plus, rappelés dans l'avis.
+  public var note: String?
+  public var target: String
+
+  public init(event: WaitEvent, minutes: Int? = nil, note: String? = nil, target: String) {
+    self.event = event
+    self.minutes = minutes
+    self.note = note
+    self.target = target
+  }
+}
+
 public struct Advice: Codable, Hashable, Sendable {
   public var findings: [Finding]
 
@@ -4719,11 +4735,13 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
   public var waitingKind: WaitingKind?
   /// Depuis quand.
   public var waitingSinceMs: Int?
+  /// Attentes en cours : la session n'a pas fini.
+  public var waits: Int
   /// L'outil travaille ou non, d'après lui-même. Absent quand il ne le dit pas : terminal, outil du
   /// catalogue, session que l'agent vient de retrouver.
   public var working: Bool?
 
-  public init(accountId: String? = nil, agent: LiveAgent? = nil, agents: [SessionAgent] = [], assistant: String? = nil, cols: Int, conversationId: String? = nil, createdAtMs: Int, cwd: String, effort: String? = nil, foreground: String? = nil, id: String, kind: SessionKind, lastActivityMs: Int? = nil, lead: String? = nil, limited: Bool = false, model: String? = nil, name: String, permissionMode: PermissionMode? = nil, projectPath: String? = nil, queueHold: QueueHold? = nil, queued: Int = 0, rows: Int, state: SessionState, team: Bool = false, title: String? = nil, toolLeft: Bool = false, viewers: Int, waiting: Bool = false, waitingKind: WaitingKind? = nil, waitingSinceMs: Int? = nil, working: Bool? = nil) {
+  public init(accountId: String? = nil, agent: LiveAgent? = nil, agents: [SessionAgent] = [], assistant: String? = nil, cols: Int, conversationId: String? = nil, createdAtMs: Int, cwd: String, effort: String? = nil, foreground: String? = nil, id: String, kind: SessionKind, lastActivityMs: Int? = nil, lead: String? = nil, limited: Bool = false, model: String? = nil, name: String, permissionMode: PermissionMode? = nil, projectPath: String? = nil, queueHold: QueueHold? = nil, queued: Int = 0, rows: Int, state: SessionState, team: Bool = false, title: String? = nil, toolLeft: Bool = false, viewers: Int, waiting: Bool = false, waitingKind: WaitingKind? = nil, waitingSinceMs: Int? = nil, waits: Int = 0, working: Bool? = nil) {
     self.accountId = accountId
     self.agent = agent
     self.agents = agents
@@ -4754,6 +4772,7 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
     self.waiting = waiting
     self.waitingKind = waitingKind
     self.waitingSinceMs = waitingSinceMs
+    self.waits = waits
     self.working = working
   }
 
@@ -4788,6 +4807,7 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
     case waiting
     case waitingKind = "waiting_kind"
     case waitingSinceMs = "waiting_since_ms"
+    case waits
     case working
   }
 
@@ -4823,6 +4843,7 @@ public struct Session: Codable, Hashable, Sendable, Identifiable {
     waiting = try box.decodeIfPresent(Bool.self, forKey: .waiting) ?? false
     waitingKind = try box.decodeIfPresent(WaitingKind.self, forKey: .waitingKind)
     waitingSinceMs = try box.decodeIfPresent(Int.self, forKey: .waitingSinceMs)
+    waits = try box.decodeIfPresent(Int.self, forKey: .waits) ?? 0
     working = try box.decodeIfPresent(Bool.self, forKey: .working)
   }
 }
@@ -5578,6 +5599,59 @@ public struct VoiceStatus: Codable, Hashable, Sendable {
   }
 }
 
+public struct Wait: Codable, Hashable, Sendable, Identifiable {
+  public var createdAtMs: Int
+  public var event: WaitEvent
+  public var id: String
+  public var note: String?
+  /// À montrer : numéro de la PR, port, nom de la session ou commande.
+  public var target: String
+  /// Échéance.
+  public var untilMs: Int
+
+  public init(createdAtMs: Int, event: WaitEvent, id: String, note: String? = nil, target: String, untilMs: Int) {
+    self.createdAtMs = createdAtMs
+    self.event = event
+    self.id = id
+    self.note = note
+    self.target = target
+    self.untilMs = untilMs
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case createdAtMs = "created_at_ms"
+    case event
+    case id
+    case note
+    case target
+    case untilMs = "until_ms"
+  }
+}
+
+/// Une attente enregistrée, ou son résultat si c'était déjà fait.
+public struct WaitAnswer: Codable, Hashable, Sendable {
+  public var result: String?
+  public var wait: Wait?
+
+  public init(result: String? = nil, wait: Wait? = nil) {
+    self.result = result
+    self.wait = wait
+  }
+}
+
+public enum WaitEvent: String, Codable, Hashable, Sendable, CaseIterable {
+  case checks
+  case port
+  case session
+  case command
+  /// Valeur d'un agent plus récent.
+  case unknown
+
+  public init(from decoder: any Decoder) throws {
+    self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
 /// Ce que l'outil attend de l'utilisateur.
 public enum WaitingKind: String, Codable, Hashable, Sendable, CaseIterable {
   case question
@@ -5588,6 +5662,15 @@ public enum WaitingKind: String, Codable, Hashable, Sendable, CaseIterable {
 
   public init(from decoder: any Decoder) throws {
     self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+  }
+}
+
+public struct Waits: Codable, Hashable, Sendable {
+  /// De la plus ancienne à la plus récente.
+  public var items: [Wait]
+
+  public init(items: [Wait]) {
+    self.items = items
   }
 }
 

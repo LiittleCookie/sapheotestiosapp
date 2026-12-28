@@ -47,10 +47,13 @@ use crate::upkeep::{self, Busy};
 use crate::usage::{self, UsageIndex};
 use crate::util::{now_ms, path_id, sha256_hex};
 use crate::voice::Dictation;
-use crate::{aiconfig, git, github, handover, history, legacy, library, needs, process, team};
+use crate::waits::{self, Waits};
+use crate::{
+    aiconfig, dropbox, git, github, handover, history, legacy, library, needs, process, team,
+};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CAPABILITIES: [&str; 67] = [
+const CAPABILITIES: [&str; 68] = [
     "sessions",
     "sessions.reopen",
     "sessions.account",
@@ -61,6 +64,7 @@ const CAPABILITIES: [&str; 67] = [
     "sessions.images",
     "sessions.files",
     "sessions.queue",
+    "sessions.waits",
     "sessions.trust",
     "sessions.prompt",
     "sessions.permission_mode",
@@ -130,6 +134,8 @@ pub struct App {
     pub chats: Chats,
     /// Demandes à la suite, par session.
     pub queue: Lines,
+    /// Ce que des sessions attendent.
+    pub waits: Waits,
     /// Tâches programmées.
     pub routines: Routines,
     /// Demandes enregistrées.
@@ -223,6 +229,7 @@ impl App {
             pulls: github::Store::default(),
             issues: github::issues::Store::default(),
             queue: Lines::load(&paths, events.clone())?,
+            waits: Waits::load(&paths, events.clone())?,
             routines: Routines::load(&paths, events.clone())?,
             prompts: Prompts::load(&paths, events.clone())?,
             build_id: build_id()?,
@@ -243,6 +250,11 @@ impl App {
         tokio::spawn(Self::watch_projects(Arc::downgrade(&app)));
         tokio::spawn(upkeep::watch(Arc::downgrade(&app)));
         tokio::spawn(queue::watch(Arc::downgrade(&app)));
+        app.waits.announce_all(&app.sessions);
+        if let Err(error) = dropbox::link(&app.paths) {
+            tracing::warn!(%error, "the merja command could not be linked");
+        }
+        tokio::spawn(waits::watch(Arc::downgrade(&app)));
         tokio::spawn(points::watch(Arc::downgrade(&app)));
         tokio::spawn(images::watch(app.paths.clone(), images::SWEEP));
         tokio::spawn(team::watch(Arc::downgrade(&app)));

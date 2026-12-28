@@ -31,7 +31,16 @@ import { Shore } from "@/ui/Water";
 import { AccountLine } from "./AccountLine";
 import { Agents } from "./Agents";
 import { useCan } from "./data";
-import { type View, families, homeOf, isActive, isVisitor, labelOf, shelve } from "./layout";
+import {
+  type View,
+  families,
+  homeOf,
+  isActive,
+  isVisitor,
+  labelOf,
+  resumesAlone,
+  shelve,
+} from "./layout";
 import { NewSessionItems, type Launch } from "./NewSession";
 import { ServerSwitch } from "./Servers";
 import { SessionMenu } from "./SessionMenu";
@@ -341,11 +350,14 @@ function SessionRow({
   const live = isActive(session);
   const { queued = 0, queue_hold } = session;
   const held = queued > 0 && queue_hold ? text.session.held[queue_hold] : "";
-  const activity = live
-    ? text.session.active
-    : session.last_activity_ms != null
-      ? ago(session.last_activity_ms)
-      : "";
+  const resumes = resumesAlone(session);
+  const activity = resumes
+    ? text.session.resumes
+    : live
+      ? text.session.active
+      : session.last_activity_ms != null
+        ? ago(session.last_activity_ms)
+        : "";
   const agent = isVisitor(session) ? session.agent?.name : undefined;
   const meta = interrupted
     ? text.session.interrupted
@@ -387,7 +399,7 @@ function SessionRow({
                 ? "warn"
                 : session.waiting
                   ? "waiting"
-                  : live && known && !held
+                  : live && known && !held && !resumes
                     ? "live"
                     : undefined
             }

@@ -9,7 +9,7 @@ use merja_protocol::chat::{
 };
 use serde_json::{Value, json};
 
-use super::super::dialog::Dialog;
+use super::super::dialog::{Dialog, once_for_merja};
 use super::super::outside::{self, Shown};
 use super::tools;
 use crate::error::{ApiError, ApiResult};
@@ -54,6 +54,10 @@ impl Asked {
         clue.is_some_and(|clue| dialog.cites(clue))
     }
 
+    fn command(&self) -> &str {
+        self.input["command"].as_str().unwrap_or_default()
+    }
+
     /// Demande à montrer avec les seuls choix que l'écran propose.
     pub fn shown(&self, id: String, at_ms: i64, cwd: &Path, dialog: Option<Dialog>) -> Shown {
         let choices = dialog.as_ref().map(Dialog::approvals).unwrap_or_default();
@@ -66,6 +70,7 @@ impl Asked {
             | RequestContent::Plan { choices: offered, .. }
             | RequestContent::Folder { choices: offered, .. } => {
                 *offered = choices;
+                once_for_merja(self.command(), offered);
                 offered.is_empty()
             }
         };
@@ -94,6 +99,7 @@ impl Asked {
                 let mut choices = vec![choice("allow", ChoiceEffect::AllowOnce, None)];
                 choices.extend(self.suggestions.iter().enumerate().filter_map(suggested));
                 choices.push(choice("deny", ChoiceEffect::Deny, None));
+                once_for_merja(self.command(), &mut choices);
                 RequestContent::Approval { tool: Box::new(tool), reason: None, choices }
             }
         }
@@ -283,5 +289,23 @@ mod tests {
         assert_eq!(input["answers"], json!({ "Couleur ?": "Vert", "Pages ?": "A, B" }));
         assert_eq!(input["questions"], hook["tool_input"]["questions"]);
         assert!(asked.decide(&content, answers(&["Vert", "Bleu"])).is_err());
+    }
+
+    #[test]
+    fn a_launch_through_merja_is_only_allowed_once() {
+        let hook = json!({ "tool_name": "Bash",
+            "tool_input": { "command": "via-merja npm test" },
+            "permission_suggestions": [
+                { "type": "addRules", "behavior": "allow", "destination": "localSettings",
+                  "rules": [{ "toolName": "Bash", "ruleContent": "npm test:*" }] }
+            ] });
+        let asked = Asked::read(&hook).unwrap();
+        let content = asked.content(Path::new("/x"));
+        let RequestContent::Approval { choices, .. } = &content else { panic!("{content:?}") };
+        let ids: Vec<&str> = choices.iter().map(|choice| choice.id.as_str()).collect();
+        assert_eq!(ids, ["allow", "deny"]);
+        // Demandé quand même, le choix retiré est refusé : rien n'entre dans une liste.
+        let reply = ChatReply::Choice { id: "s0".into(), message: None };
+        assert!(asked.decide(&content, reply).is_err());
     }
 }

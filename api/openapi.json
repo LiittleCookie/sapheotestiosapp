@@ -3792,6 +3792,118 @@
         ]
       }
     },
+    "/v1/sessions/{id}/waits": {
+      "get": {
+        "summary": "Attentes d'une session. Capacité `sessions.waits`.",
+        "operationId": "get_sessions_id_waits",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Waits"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Demande à être prévenu. Déjà fait, le résultat revient aussitôt et rien n'est enregistré.",
+        "operationId": "post_sessions_id_waits",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWait"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitAnswer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{id}/waits/{wait}": {
+      "delete": {
+        "summary": "Ne plus attendre.",
+        "operationId": "delete_sessions_id_waits_wait",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "wait",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Waits"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/tools": {
       "get": {
         "summary": "CLI d'agents IA : présence, version, mise à jour disponible.",
@@ -4297,6 +4409,37 @@
           "text": {
             "type": "string",
             "description": "Peut être vide si une image ou un fichier est joint."
+          }
+        }
+      },
+      "AddWait": {
+        "type": "object",
+        "required": [
+          "event",
+          "target"
+        ],
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/WaitEvent"
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "60 par défaut, 720 au plus.",
+            "minimum": 0
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "100 caractères au plus, rappelés dans l'avis."
+          },
+          "target": {
+            "type": "string"
           }
         }
       },
@@ -10672,6 +10815,12 @@
             "format": "int64",
             "description": "Depuis quand."
           },
+          "waits": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Attentes en cours : la session n'a pas fini.",
+            "minimum": 0
+          },
           "working": {
             "type": [
               "boolean",
@@ -11576,6 +11725,74 @@
           }
         }
       },
+      "Wait": {
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "target",
+          "created_at_ms",
+          "until_ms"
+        ],
+        "properties": {
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "event": {
+            "$ref": "#/components/schemas/WaitEvent"
+          },
+          "id": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "À montrer : numéro de la PR, port, nom de la session ou commande."
+          },
+          "until_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Échéance."
+          }
+        }
+      },
+      "WaitAnswer": {
+        "type": "object",
+        "description": "Une attente enregistrée, ou son résultat si c'était déjà fait.",
+        "properties": {
+          "result": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wait": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Wait"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "WaitEvent": {
+        "type": "string",
+        "enum": [
+          "checks",
+          "port",
+          "session",
+          "command"
+        ]
+      },
       "WaitingKind": {
         "type": "string",
         "description": "Ce que l'outil attend de l'utilisateur.",
@@ -11584,6 +11801,21 @@
           "permission",
           "startup"
         ]
+      },
+      "Waits": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wait"
+            },
+            "description": "De la plus ancienne à la plus récente."
+          }
+        }
       },
       "Weekday": {
         "type": "string",

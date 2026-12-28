@@ -71,6 +71,7 @@ fn works(session: &Session) -> bool {
         && (session.working == Some(true)
             // Entre deux demandes à la suite, rien n'est fini.
             || (session.queued > 0 && session.queue_hold.is_none())
+            || session.waits > 0
             || session.agents.iter().any(|agent| agent.state == ToolState::Running))
 }
 

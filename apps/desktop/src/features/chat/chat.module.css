@@ -871,6 +871,35 @@ button.step {
   color: var(--ink-2);
 }
 
+/* Ce que Merja surveille : sans rang, et la phrase passe à la ligne plutôt que perdre l'heure. */
+.waits ul {
+  max-height: 150px;
+  overflow: auto;
+}
+
+.waits li::before {
+  content: none;
+}
+
+.waits li > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.queue.waits li > span {
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.waits li > span > span {
+  display: inline-block;
+  max-width: min(100%, 36ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
 @media (hover: hover) {
   .queue li:hover {
     background: var(--hover);

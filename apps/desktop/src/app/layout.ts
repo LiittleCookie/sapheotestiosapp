@@ -236,3 +236,13 @@ export function isActive(session: Session, now = Date.now()): boolean {
     now - session.last_activity_ms < 12_000
   );
 }
+
+/**
+ * Au repos avec une attente : Merja lui écrira, elle n'a pas fini. Une réponse ou une limite à
+ * régler passe avant. Sans nouvelle de l'outil (`working` absent), une sortie récente vaut travail.
+ */
+export function resumesAlone(session: Session, now = Date.now()): boolean {
+  if (session.state !== "running" || !session.waits) return false;
+  if (session.waiting || session.limited) return false;
+  return !(session.working ?? isActive(session, now));
+}

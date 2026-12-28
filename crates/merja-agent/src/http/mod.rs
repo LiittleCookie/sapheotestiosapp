@@ -19,6 +19,7 @@ mod system;
 mod tools;
 mod tunnel;
 mod voice;
+mod waits;
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -124,6 +125,8 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(chat::commands))
         .routes(routes!(queue::read, queue::add, queue::set))
         .routes(routes!(queue::remove))
+        .routes(routes!(waits::list, waits::add))
+        .routes(routes!(waits::cancel))
         .routes(routes!(stream::stream))
         .routes(routes!(projects::roots, projects::set_roots))
         .routes(routes!(projects::list, projects::create))
@@ -246,6 +249,7 @@ pub fn admin(app: Arc<App>) -> Router {
     all.route("/admin/state", get(system::admin_state))
         .route(hook::ROUTE, post(chat::hook).layer(DefaultBodyLimit::max(2 * hook::MAX_INPUT)))
         .route(team::ROUTE, post(sessions::team))
+        .route(crate::waits::ROUTE, post(sessions::command))
         .layer(middleware::from_fn(|mut request: Request, next: Next| async {
             request.extensions_mut().insert(Caller(None));
             next.run(request).await

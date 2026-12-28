@@ -33,6 +33,7 @@ import css from "./chat.module.css";
 import { useCommands } from "./data";
 import { dropped, useTray, type Attachment } from "./images";
 import { Comeback, Waiting, type Line, type Queued } from "./Queue";
+import { Waits, type Watching } from "./Waits";
 
 const text = t.chat.composer;
 const TALLEST = 200;
@@ -88,6 +89,7 @@ export function Composer({
   active,
   busy,
   line,
+  waits,
   limit,
   onSend,
   onInterrupt,
@@ -103,6 +105,8 @@ export function Composer({
   busy: boolean;
   /** Demandes à la suite. */
   line: Line;
+  /** Ce que Merja surveille. */
+  waits: Watching;
   /** Limite du compte atteinte, et l'heure de son retour si elle est connue. */
   limit: { until: number | null } | undefined;
   /** `later` : à la suite, plutôt que tout de suite. */
@@ -334,6 +338,7 @@ export function Composer({
           onClose={back}
         />
       )}
+      <Waits waits={waits} />
       <Waiting
         line={line}
         tool={tool}

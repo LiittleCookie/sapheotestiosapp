@@ -27,6 +27,7 @@ import { dropped, idsOf, useTray } from "./images";
 import { useQueue, Waiting } from "./Queue";
 import { Request } from "./Request";
 import { Thread } from "./Thread";
+import { Waits, useWaits } from "./Waits";
 import { Weight } from "./Weight";
 import { Lane, nameOfAgent, useAgentFacts } from "./Work";
 
@@ -153,6 +154,7 @@ export function ChatView({
   const { tray } = useTray(server, session.id);
   const anyFile = useCan(server)("sessions.files");
   const line = useQueue(server, session);
+  const waits = useWaits(server, session);
   const tunes = useCan(server)("sessions.effort") && !isVisitor(session);
   // Vibe ne reçoit pas de niveau à la reprise : autant le dire avant de rouvrir.
   const resumed = tunes && session.assistant === "vibe" ? ` ${t.effort.reopen}` : "";
@@ -231,6 +233,7 @@ export function ChatView({
     if (chat?.state === "interrupted" || session.state === "interrupted") {
       return (
         <>
+          <Waits waits={waits} />
           <Waiting line={line} tool={tool} />
           <Notice
             tone="warn"
@@ -249,6 +252,7 @@ export function ChatView({
     if (chat?.state === "closed") {
       return (
         <>
+          <Waits waits={waits} />
           <Waiting line={line} tool={tool} />
           <Notice
             title={text.status.closedTitle(tool)}
@@ -313,6 +317,7 @@ export function ChatView({
           active={active}
           busy={busy}
           line={line}
+          waits={waits}
           limit={limit}
           onSend={async ({ text: message, images, later }) => {
             if (later) {

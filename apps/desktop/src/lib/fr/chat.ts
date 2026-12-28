@@ -107,6 +107,17 @@ export const chat = {
     removeFile: (name: string) => `Retirer ${name}`,
   },
 
+  /** Ce que Merja surveille. Chaque phrase encadre sa cible, seule à pouvoir être coupée. */
+  waits: {
+    title: "En attente",
+    cancel: "Ne plus attendre",
+    checks: ["Attend la fin des contrôles de la PR ", ""] as const,
+    port: ["Attend que le port ", " réponde"] as const,
+    session: ["Attend que « ", " » ait fini"] as const,
+    command: ["Attend la fin de « ", " »"] as const,
+    unknown: "Attend un signal",
+    until: (when: string) => (when.startsWith("à ") ? `, jusqu’${when}` : `, jusqu’à ${when}`),
+  },
   queue: {
     title: "À la suite",
     add: "Mettre à la suite",

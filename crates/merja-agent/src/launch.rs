@@ -34,7 +34,7 @@ pub fn shell(shell: &Path) -> Vec<String> {
 /// programme n'a pas rendu la main.
 const LEAVE: &str = r#"exec "$0" -l"#;
 const RUN: &str = r#""$@"; exec "$0" -l"#;
-const RUN_TOOL: &str = r#"__merja="$1"; shift; "$@"; [ -x "$__merja" ] && exec "$__merja" to-shell "$0"; exec "$0" -l"#;
+const RUN_TOOL: &str = r#"__merja="$1"; __bin="$2"; shift 2; PATH="$__bin:$PATH" "$@"; [ -x "$__merja" ] && exec "$__merja" to-shell "$0"; exec "$0" -l"#;
 
 /// Lance `program` avec l'environnement de connexion de l'utilisateur, puis rend la main à son
 /// shell. Le texte interprété par le shell est constant ; programme et arguments sont transmis à
@@ -45,10 +45,17 @@ pub fn program(shell: &Path, program: &Path, args: &[String]) -> Vec<String> {
 }
 
 /// Comme [`program`], pour un outil auquel le chat écrit : `agent` jette ce qui a été saisi pour
-/// l'outil avant d'ouvrir le shell, qui l'exécuterait.
+/// l'outil avant d'ouvrir le shell, qui l'exécuterait. L'outil seul a `bin` en tête de son PATH,
+/// une fois le profil passé.
 #[must_use]
-pub fn tool(shell: &Path, agent: &Path, program: &Path, args: &[String]) -> Vec<String> {
-    launcher(shell, RUN_TOOL, &[agent, program], args)
+pub fn tool(
+    shell: &Path,
+    agent: &Path,
+    bin: &Path,
+    program: &Path,
+    args: &[String],
+) -> Vec<String> {
+    launcher(shell, RUN_TOOL, &[agent, bin, program], args)
 }
 
 fn launcher(shell: &Path, run: &str, programs: &[&Path], args: &[String]) -> Vec<String> {
@@ -112,6 +119,25 @@ mod tests {
     }
 
     #[test]
+    fn only_the_tool_finds_merja_first() {
+        let dir = tempfile::tempdir().unwrap();
+        for shell in ["/bin/sh", "/bin/bash", "/usr/bin/fish"] {
+            let args = ["-c".into(), "printf '[%s]' \"$PATH\"".into()];
+            let bin = Path::new("/essai/bin");
+            let sh = Path::new("/bin/sh");
+            let command = tool(Path::new(shell), Path::new("/absent"), bin, sh, &args);
+            let output = std::process::Command::new(&command[0])
+                .args(&command[1..])
+                .env("HOME", dir.path())
+                .stdin(std::process::Stdio::null())
+                .output()
+                .unwrap();
+            let shown = String::from_utf8_lossy(&output.stdout).into_owned();
+            assert!(shown.contains("[/essai/bin:"), "{shell}: {shown:?}");
+        }
+    }
+
+    #[test]
     fn arguments_are_never_interpreted() {
         let dir = tempfile::tempdir().unwrap();
         let hostile = "a b; touch INJECTE; $(touch INJECTE) `touch INJECTE` '\"";
@@ -121,7 +147,7 @@ mod tests {
             let absent = Path::new("/absent; touch INJECTE");
             for command in [
                 program(Path::new(shell), printf, &args),
-                tool(Path::new(shell), absent, printf, &args),
+                tool(Path::new(shell), absent, absent, printf, &args),
             ] {
                 assert!(command.iter().any(|word| is_launcher(word.as_bytes())));
                 // Sans rien à lire, le shell final se termine aussitôt.

@@ -14,10 +14,13 @@ struct ChatView: View {
     ChatThread(conversation: conversation, session: session, tail: AnyView(tail(conversation)), rewind: rewind)
       .safeAreaBar(edge: .bottom, spacing: 0) {
         if conversation.chat?.state == .ready || conversation.chat == nil { Composer(conversation: conversation, session: session, talk: talk) } else {
-          WaitingList(conversation: conversation, session: session, isOpen: false).padding(.horizontal, 12).padding(.vertical, 8)
+          VStack(spacing: 8) { WaitingList(conversation: conversation, session: session, isOpen: false) }.padding(.horizontal, 12).padding(.vertical, 8)
         }
       }
       .task(id: Waiting(count: session.queued, hold: session.queueHold)) { await conversation.readQueue() }
+      .task(id: Awaited(count: session.waits, can: store.can("sessions.waits"))) {
+        await conversation.readWaits(capable: store.can("sessions.waits"), count: session.waits)
+      }
       // Une demande de plus : l'agent vient de garder un état.
       .task(id: Kept(asked: conversation.chat?.lastUserOrder, can: keepsPoints)) {
         if keepsPoints { await conversation.readPoints() }
@@ -32,6 +35,11 @@ struct ChatView: View {
 
   /// Ni un agent reconnu dans un terminal ni un autre outil n'ont de points de retour.
   private var keepsPoints: Bool { store.can("sessions.points") && (session.kind == .claude || session.kind == .codex) }
+
+  private struct Awaited: Hashable {
+    var count: Int
+    var can: Bool
+  }
 
   private struct Kept: Hashable {
     var asked: Int?

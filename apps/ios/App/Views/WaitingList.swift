@@ -13,6 +13,8 @@ struct WaitingList: View {
   private var isPaused: Bool { queue?.hold == .paused || queue?.hold == .failed }
 
   var body: some View {
+    // Juste au-dessus de la suite.
+    WaitsList(conversation: conversation)
     if let queue, !queue.items.isEmpty {
       VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 8) {

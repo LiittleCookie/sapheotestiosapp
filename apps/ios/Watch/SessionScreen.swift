@@ -15,9 +15,9 @@ struct SessionScreen: View {
             Text(session.name).font(.headline)
           }
           .accessibilityElement(children: .combine)
-          .accessibilityValue(session.mood?.words ?? "au repos")
+          .accessibilityValue(session.words)
           // Sous une demande, la goutte ambre suffit : la place va aux réponses.
-          if session.ask == nil { Text(session.mood?.words ?? "au repos").font(.footnote).foregroundStyle(session.mood?.tint ?? Ink.soft) }
+          if session.ask == nil { Text(session.words).font(.footnote).foregroundStyle(session.mood?.tint ?? Ink.soft) }
           if let ask = session.ask { Demand(ask: ask, session: session) }
           if !session.reply.isEmpty, session.ask == nil || session.reply != session.ask?.title {
             Text(session.reply).font(.body)

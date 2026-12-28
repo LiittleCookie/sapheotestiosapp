@@ -26,8 +26,11 @@ public struct WristSession: Codable, Hashable, Sendable, Identifiable {
   /// La dernière réponse, à lire à la couronne.
   public var reply: String
   public var ask: WristAsk?
+  /// Au repos, une attente la réveillera. Absent sinon.
+  public var resumes: Bool?
 
-  public init(id: String, name: String, folder: String? = nil, mood: LiveMood? = nil, excerpt: String = "", reply: String = "", ask: WristAsk? = nil) {
+  public init(id: String, name: String, folder: String? = nil, mood: LiveMood? = nil, excerpt: String = "", reply: String = "", ask: WristAsk? = nil, resumes: Bool? = nil) {
+    self.resumes = resumes
     (self.id, self.name, self.folder, self.mood) = (id, name, folder, mood)
     (self.excerpt, self.reply, self.ask) = (excerpt, reply, ask)
   }

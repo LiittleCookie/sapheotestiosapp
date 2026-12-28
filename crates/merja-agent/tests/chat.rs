@@ -24,6 +24,8 @@ mod files;
 mod routines;
 #[path = "chat/visitors.rs"]
 mod visitors;
+#[path = "chat/waits.rs"]
+mod waits;
 
 const BINARY: &str = env!("CARGO_BIN_EXE_merja-agent");
 const FAKE_CLAUDE: &str = include_str!("../../merja-client/dev/claude.js");
@@ -495,8 +497,10 @@ async fn codex_starts_as_before_when_its_conversation_cannot_be_linked() {
         let mut capture = stage.tmux();
         capture.args(["capture-pane", "-p", "-t", &target]).stdout(Stdio::piped());
         let screen = String::from_utf8_lossy(&capture.output().unwrap().stdout).into_owned();
-        // Ni `--remote` ni autre argument ajouté.
-        if screen.contains("codex lance []") {
+        // Le serveur et l'environnement de Merja, ni `--remote` ni autre argument.
+        let shown = screen.replace('\n', "");
+        if shown.contains("codex lance [-c mcp_servers.merja.") && shown.contains("MERJA_DROP=") {
+            assert!(!shown.contains("--remote") && !shown.contains("resume"), "{screen}");
             break;
         }
         assert!(start.elapsed() < Duration::from_secs(20), "{screen}");
@@ -933,7 +937,8 @@ async fn a_team_works_in_copies_and_its_lead_is_told() {
     assert!(hello["result"]["instructions"].as_str().unwrap().contains("start_agent"));
     assert_eq!(tools.request("server/discover", &json!({}))["error"]["code"], -32601);
     let listed = tools.request("tools/list", &json!({}));
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 5);
+    // Les deux outils d'attente, puis les cinq de l'équipe.
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 7);
 
     let task = json!({ "name": "Tarifs", "task": "Écris la page des tarifs" });
     let started = tools.call("start_agent", task.clone()).unwrap();
@@ -1122,5 +1127,5 @@ async fn claude_may_read_what_was_joined_to_its_own_session() {
     };
     let own = stage.paths.state().join("files").join(session["id"].as_str().unwrap());
     let expected = format!("Read(/{}/**)", own.display());
-    assert_eq!(settings["permissions"]["allow"], json!([expected]));
+    assert_eq!(settings["permissions"]["allow"], json!([expected, "mcp__merja"]));
 }

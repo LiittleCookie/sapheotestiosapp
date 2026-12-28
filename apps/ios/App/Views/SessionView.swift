@@ -70,6 +70,7 @@ struct SessionView: View {
 
   private func subtitle(_ session: Session) -> String {
     let line = store.line(id)
+    if session.resumesAlone { return Session.resuming }
     return switch session.mood {
     case .working: line?.step?.sentence ?? "Au travail"
     case .asking: "Vous attend"
