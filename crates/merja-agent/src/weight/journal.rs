@@ -18,12 +18,16 @@ use crate::util::{now_ms, to_ms};
 const DAYS_MS: i64 = 30 * 24 * 3_600_000;
 /// Les plus récentes suffisent à juger.
 const MAX_SESSIONS: usize = 100;
+/// Au-delà, les consignes ont pu changer.
+const RECENT: usize = 5;
 /// Lignes lues pour connaître le dossier d'une session.
 const HEAD: usize = 40;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Past {
     pub first: Option<FirstReply>,
+    /// Le plus petit départ des dernières sessions : un long premier message n'est pas du départ.
+    pub least: Option<u64>,
     pub sessions: u32,
     /// Sessions qui ont appelé ce serveur, sous le nom que porte l'outil appelé.
     pub servers: BTreeMap<String, u32>,
@@ -131,9 +135,10 @@ fn codex(one: &mut One, text: &str) {
     }
 }
 
-/// Les sessions de ce compte dans ce projet, sur 30 jours. Synchrone et long : à part.
+/// Les sessions de ce compte dans ce projet, sur 30 jours. `since_ms` : avant, leur départ n'était
+/// pas le même. Synchrone et long : à part.
 #[must_use]
-pub fn past(account: &AccountRef, project: &Path) -> Past {
+pub fn past(account: &AccountRef, project: &Path, since_ms: i64) -> Past {
     let projects = [project.to_path_buf()];
     let known = known(&projects);
     let oldest = now_ms() - DAYS_MS;
@@ -151,6 +156,7 @@ pub fn past(account: &AccountRef, project: &Path) -> Past {
         .filter(|(_, path)| folder(path).is_some_and(|cwd| locate(&known, &cwd).is_some()))
         .take(MAX_SESSIONS);
     let mut past = Past::default();
+    let mut starts: Vec<FirstReply> = Vec::new();
     for (_, path) in own {
         let mut one = One::default();
         lines(&path, |text| {
@@ -162,9 +168,7 @@ pub fn past(account: &AccountRef, project: &Path) -> Past {
         });
         let Some(first) = one.first else { continue };
         past.sessions += 1;
-        if past.first.is_none_or(|known| known.at_ms < first.at_ms) {
-            past.first = Some(first);
-        }
+        starts.push(first);
         for name in one.servers {
             *past.servers.entry(name).or_default() += 1;
         }
@@ -172,5 +176,9 @@ pub fn past(account: &AccountRef, project: &Path) -> Past {
             *past.skills.entry(name).or_default() += 1;
         }
     }
+    starts.sort_by_key(|start| std::cmp::Reverse(start.at_ms));
+    past.first = starts.first().copied();
+    let same = starts.iter().take(RECENT).filter(|start| start.at_ms > since_ms);
+    past.least = same.map(|start| start.tokens).min();
     past
 }

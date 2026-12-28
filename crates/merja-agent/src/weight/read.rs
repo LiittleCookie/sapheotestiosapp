@@ -1,6 +1,6 @@
 //! Ce que chaque outil dit de son départ, rangé par parties.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use merja_protocol::weight::{
@@ -8,13 +8,15 @@ use merja_protocol::weight::{
 };
 use serde_json::Value;
 
-use super::cuts::bare;
+use super::journal::called;
 use crate::team;
 use crate::usage::{known, locate};
 use crate::util::to_ms;
 
 /// Octets par token, faute de mieux. **Mesuré** sur le départ de Codex.
 const BYTES_PER_TOKEN: usize = 4;
+/// **Mesuré** avec Vibe 3.2.9.
+const VIBE_CHARS_PER_10_TOKENS: u64 = 42;
 const MAX_BYTES: u64 = 16 << 20;
 /// Sessions de Vibe examinées pour trouver la dernière du projet.
 const MAX_SESSIONS: usize = 300;
@@ -25,13 +27,15 @@ pub struct Reading {
     pub parts: Vec<WeightPart>,
     /// Seulement pour un outil dont le départ se lit dans une session passée.
     pub first: Option<FirstReply>,
+    /// Date de cette session.
+    pub at_ms: Option<i64>,
 }
 
-fn measured(tokens: u64) -> WeightAmount {
+pub(super) fn measured(tokens: u64) -> WeightAmount {
     WeightAmount { tokens, source: WeightSource::Measured }
 }
 
-fn estimated(tokens: u64) -> WeightAmount {
+pub(super) fn estimated(tokens: u64) -> WeightAmount {
     WeightAmount { tokens, source: WeightSource::Estimated }
 }
 
@@ -62,11 +66,19 @@ fn part(kind: WeightKind, amount: Option<WeightAmount>, items: Vec<WeightItem>) 
     WeightPart { kind, amount, items }
 }
 
-/// `usage` : réponse de Claude Code à `get_context_usage`. `pending` : serveurs pas encore connectés.
-pub fn claude(usage: &Value, pending: &[String]) -> Option<Reading> {
+/// `usage` : réponse de Claude Code à `get_context_usage`. `listed` : ses serveurs, et s'ils sont
+/// encore à connecter.
+pub fn claude(usage: &Value, listed: &[(String, bool)]) -> Option<Reading> {
     let total = usage["totalTokens"].as_u64()?;
     let text = |value: &Value| value.as_str().map(str::to_owned);
     let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    // Un connecteur paraît tantôt sous son nom, tantôt sous celui que portent ses outils. Seul le
+    // premier permet de le couper.
+    let named = |value: &Value| {
+        let name = value["serverName"].as_str()?;
+        let own = listed.iter().find(|(own, _)| own == name || called(own) == called(name));
+        Some(own.map_or(name, |(own, _)| own).to_owned())
+    };
     let of = |ids: &[&str]| -> u64 {
         let all = usage["categories"].as_array().into_iter().flatten();
         let own = all.filter(|one| one["kind"] == "used");
@@ -77,7 +89,7 @@ pub fn claude(usage: &Value, pending: &[String]) -> Option<Reading> {
     // Un outil différé ne pèse que son nom, compté par Claude Code avec les messages.
     let mut servers: BTreeMap<String, (u64, usize)> = BTreeMap::new();
     for tool in list(&usage["mcpTools"]) {
-        let Some(server) = text(&tool["serverName"]) else { continue };
+        let Some(server) = named(&tool) else { continue };
         let entry = servers.entry(server).or_default();
         if tool["isLoaded"] == true {
             entry.0 += tool["tokens"].as_u64().unwrap_or(0);
@@ -86,7 +98,7 @@ pub fn claude(usage: &Value, pending: &[String]) -> Option<Reading> {
         }
     }
     for one in list(&usage["mcpInstructions"]) {
-        let Some(server) = text(&one["serverName"]) else { continue };
+        let Some(server) = named(&one) else { continue };
         servers.entry(server).or_default().0 += one["tokens"].as_u64().unwrap_or(0);
     }
     let names: usize = servers.values().map(|(_, names)| names).sum();
@@ -101,7 +113,8 @@ pub fn claude(usage: &Value, pending: &[String]) -> Option<Reading> {
             WeightItem { can_cut, ..item(&name, Some(amount)) }
         })
         .collect();
-    let late = pending.iter().filter(|name| mcp.iter().all(|one| one.name != **name));
+    let late = listed.iter().filter(|(_, pending)| *pending).map(|(name, _)| name);
+    let late = late.filter(|name| mcp.iter().all(|one| one.name != **name));
     let late: Vec<WeightItem> =
         late.map(|name| WeightItem { can_cut: true, ..item(name, None) }).collect();
     mcp.extend(late);
@@ -114,8 +127,11 @@ pub fn claude(usage: &Value, pending: &[String]) -> Option<Reading> {
     });
     let files: Vec<WeightItem> = files.collect();
     let skills = list(&usage["skills"]["skillFrontmatter"]).into_iter().filter_map(|skill| {
-        // Les skills d'un plugin suivent leur plugin, celles de l'outil lui appartiennent.
-        let own = matches!(skill["source"].as_str(), Some("userSettings" | "projectSettings"));
+        // Les skills d'un plugin suivent leur plugin.
+        let own = matches!(
+            skill["source"].as_str(),
+            Some("userSettings" | "projectSettings" | "built-in" | "syncedSkills")
+        );
         let amount = skill["tokens"].as_u64().map(measured);
         let path = text(&skill["path"]).filter(|path| !path.is_empty());
         Some(WeightItem { path, can_cut: own, ..item(skill["name"].as_str()?, amount) })
@@ -133,7 +149,7 @@ pub fn claude(usage: &Value, pending: &[String]) -> Option<Reading> {
         part(WeightKind::Mcp, sum(&mcp), mcp),
         part(WeightKind::Other, Some(measured(rest)), Vec::new()),
     ];
-    Some(Reading { total: Some(measured(total)), parts, first: None })
+    Some(Reading { total: Some(measured(total)), parts, ..Reading::default() })
 }
 
 /// `- nom: suite`
@@ -171,8 +187,8 @@ fn codex_skills(text: &str) -> Vec<WeightItem> {
     found
 }
 
-/// Texte de départ rendu par `codex debug prompt-input`.
-pub fn codex(prompt: &Value) -> Option<Reading> {
+/// Texte de départ rendu par `codex debug prompt-input`. `declared` : serveurs qui peuvent être coupés.
+pub fn codex(prompt: &Value, declared: &BTreeSet<String>) -> Option<Reading> {
     let messages = prompt.as_array()?;
     let (mut system, mut other, mut skills_length, mut instructions) = (0, 0, 0, 0);
     let (mut tools, mut skills) = (Vec::new(), Vec::new());
@@ -213,8 +229,7 @@ pub fn codex(prompt: &Value) -> Option<Reading> {
     let mcp: Vec<WeightItem> = servers
         .into_iter()
         .map(|(name, length)| {
-            // `codex_apps` vient du compte et non des réglages.
-            let can_cut = bare(&name) && name != team::SERVER && name != "codex_apps";
+            let can_cut = declared.contains(&name);
             WeightItem { can_cut, ..item(&name, Some(by_length(length))) }
         })
         .collect();
@@ -227,7 +242,7 @@ pub fn codex(prompt: &Value) -> Option<Reading> {
         part(WeightKind::Other, Some(by_length(other)), Vec::new()),
     ];
     let total = parts.iter().filter_map(|part| part.amount).map(|amount| amount.tokens).sum();
-    Some(Reading { total: Some(estimated(total)), parts, first: None })
+    Some(Reading { total: Some(estimated(total)), parts, ..Reading::default() })
 }
 
 fn small_json(path: &Path) -> Option<Value> {
@@ -255,8 +270,9 @@ pub fn vibe(home: &Path, project: &Path) -> Option<Reading> {
         let of = |key: &str| lengths[key].as_u64().unwrap_or(0);
         let (system, tools) = (of("system"), of("tools"));
         let all = system + tools + of("skills") + of("conversation");
-        // Le contexte compté par Vibe donne la valeur d'un caractère.
-        let context = meta["context_tokens"].as_u64().filter(|tokens| *tokens > 0)?;
+        // Le contexte compté par Vibe donne la valeur d'un caractère. Il ne l'écrit qu'après coup.
+        let counted = meta["context_tokens"].as_u64().filter(|tokens| *tokens > 0);
+        let context = counted.unwrap_or(all * 10 / VIBE_CHARS_PER_10_TOKENS);
         if all == 0 || system == 0 {
             return None;
         }
@@ -279,7 +295,7 @@ pub fn vibe(home: &Path, project: &Path) -> Option<Reading> {
         let once = meta["token_usage"]["input_tokens"].as_u64();
         let once = once.filter(|input| *input > 0 && *input <= context);
         let first = once.map(|tokens| FirstReply { tokens, at_ms: to_ms(at) });
-        Some(Reading { total: Some(estimated(total)), parts, first })
+        Some(Reading { total: Some(estimated(total)), parts, first, at_ms: Some(to_ms(at)) })
     })
 }
 

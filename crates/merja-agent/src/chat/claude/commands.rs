@@ -91,33 +91,34 @@ fn start(
 }
 
 /// La répartition du contexte au départ, donnée par l'outil sans appeler le modèle, une fois ses
-/// serveurs MCP connectés ; et ceux qui ne l'étaient toujours pas.
+/// serveurs MCP connectés ; et ces serveurs, chacun avec « pas encore connecté ».
 pub(crate) async fn context(
     program: &Path,
     cwd: &Path,
     environment: Option<(String, String)>,
     own: &[&str],
-) -> Option<(Value, Vec<String>)> {
+) -> Option<(Value, Vec<(String, bool)>)> {
     let mut talk = start(program, cwd, environment, own)?;
     let exchange = async {
         ask(&mut talk, "initialize", 0).await?;
         let begun = Instant::now();
         let mut turn = 0;
-        let pending = loop {
+        let servers = loop {
             turn += 1;
             let status = ask(&mut talk, "mcp_status", turn).await?;
             let servers = status["mcpServers"].as_array().cloned().unwrap_or_default();
-            let waiting = servers.iter().filter(|server| server["status"] == "pending");
-            let names = waiting.filter_map(|one| one["name"].as_str().map(str::to_owned));
-            let names: Vec<String> = names.collect();
+            let read = servers.iter().filter_map(|server| {
+                Some((server["name"].as_str()?.to_owned(), server["status"] == "pending"))
+            });
+            let servers: Vec<(String, bool)> = read.collect();
             // Juste après le départ, la liste n'est pas encore complète.
-            let settled = names.is_empty() && begun.elapsed() >= SETTLE;
-            if settled || begun.elapsed() >= CONNECT {
-                break names;
+            let connected = servers.iter().all(|(_, pending)| !pending);
+            if (connected && begun.elapsed() >= SETTLE) || begun.elapsed() >= CONNECT {
+                break servers;
             }
             tokio::time::sleep(Duration::from_millis(400)).await;
         };
-        Some((ask(&mut talk, "get_context_usage", 0).await?, pending))
+        Some((ask(&mut talk, "get_context_usage", 0).await?, servers))
     };
     tokio::time::timeout(CONNECT + LIMIT, exchange).await.ok()?
 }

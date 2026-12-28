@@ -21,6 +21,8 @@ pub struct Cut {
     pub mcp: BTreeSet<String>,
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub skills: BTreeSet<String>,
+    /// Dernier changement : les sessions d'avant n'ont pas le même départ.
+    pub changed_at_ms: i64,
 }
 
 /// Par projet, puis par outil.
@@ -53,19 +55,13 @@ pub fn of_folder(paths: &Paths, folder: &Path, tool: &str) -> Cut {
 /// Appelée une à la fois : voir `Weights::cutting`.
 pub fn set(paths: &Paths, project: &Path, tool: &str, cut: Cut) -> io::Result<()> {
     let mut kept: Kept = read_json(&file(paths))?.unwrap_or_default();
-    let tools = kept.entry(project.to_path_buf()).or_default();
-    if cut == Cut::default() {
-        tools.remove(tool);
-    } else {
-        tools.insert(tool.to_owned(), cut);
-    }
-    kept.retain(|_, tools| !tools.is_empty());
+    kept.entry(project.to_path_buf()).or_default().insert(tool.to_owned(), cut);
     create_private_dir(&paths.config())?;
     write_json(&file(paths), &kept)
 }
 
 /// Un nom qui s'écrit tel quel dans une clé de réglage de Codex.
-pub fn bare(name: &str) -> bool {
+fn bare(name: &str) -> bool {
     !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
 }
 
@@ -83,9 +79,10 @@ impl Cut {
     }
 
     /// Réglages `-c` de Codex. `skills.config` remplace la liste de l'utilisateur : elle y est remise.
+    /// Un serveur retiré des réglages depuis n'est plus nommé : **constaté**, Codex ne démarrerait plus.
     pub fn codex(&self, home: &Path) -> Vec<String> {
-        let off = |name: &&String| bare(name) && name.as_str() != crate::team::SERVER;
-        let servers = self.mcp.iter().filter(off);
+        let declared = codex_servers(home);
+        let servers = self.mcp.iter().filter(|name| declared.contains(*name));
         let mut set: Vec<String> =
             servers.map(|name| format!("mcp_servers.{name}.enabled=false")).collect();
         if !self.skills.is_empty() {
@@ -118,6 +115,15 @@ fn table(path: &Path) -> toml::Table {
     std::fs::read_to_string(path).ok().and_then(|text| text.parse().ok()).unwrap_or_default()
 }
 
+/// Les serveurs que Merja peut couper : ceux des réglages de l'utilisateur. Ceux d'un projet ne sont
+/// lus par Codex qu'après les options.
+pub fn codex_servers(home: &Path) -> BTreeSet<String> {
+    let config = table(&home.join("config.toml"));
+    let servers = config.get("mcp_servers").and_then(toml::Value::as_table);
+    let names = servers.into_iter().flat_map(toml::Table::keys);
+    names.filter(|name| bare(name) && *name != crate::team::SERVER).cloned().collect()
+}
+
 fn configured_skills(home: &Path) -> Vec<toml::Value> {
     let config = table(&home.join("config.toml"));
     let listed = config.get("skills").and_then(|skills| skills.get("config"));
@@ -130,7 +136,7 @@ mod tests {
 
     fn cut(mcp: &[&str], skills: &[&str]) -> Cut {
         let set = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
-        Cut { mcp: set(mcp), skills: set(skills) }
+        Cut { mcp: set(mcp), skills: set(skills), changed_at_ms: 7 }
     }
 
     #[test]
@@ -144,8 +150,10 @@ mod tests {
         assert_eq!(of_folder(&paths, &project.join("src"), "claude"), one);
         assert_eq!(of_folder(&paths, &project, "codex"), Cut::default());
         assert_eq!(of_folder(&paths, home.path(), "claude"), Cut::default());
-        set(&paths, &project, "claude", Cut::default()).unwrap();
-        assert_eq!(read(&paths), Kept::new());
+        set(&paths, &project, "claude", cut(&[], &[])).unwrap();
+        let mut settings = json!({});
+        of_folder(&paths, &project, "claude").claude(&mut settings);
+        assert_eq!(settings, json!({}));
     }
 
     #[test]
@@ -165,10 +173,10 @@ mod tests {
     #[test]
     fn codex_and_vibe_keep_the_skills_the_user_already_turned_off() {
         let home = tempfile::tempdir().unwrap();
-        let config =
-            "disabled_skills = [\"vieux\"]\n[[skills.config]]\npath = \"/a\"\nenabled = false\n";
+        let config = "disabled_skills = [\"vieux\"]\n[[skills.config]]\npath = \"/a\"\nenabled = false\n\
+            [mcp_servers.figma]\ncommand = \"x\"\n[mcp_servers.\"nom.piégé=1\"]\ncommand = \"x\"\n";
         std::fs::write(home.path().join("config.toml"), config).unwrap();
-        let one = cut(&["figma", "nom.piégé=1", crate::team::SERVER], &["animate"]);
+        let one = cut(&["figma", "nom.piégé=1", "retiré", crate::team::SERVER], &["animate"]);
         let args = one.codex(home.path());
         assert_eq!(args[..3], ["-c", "mcp_servers.figma.enabled=false", "-c"]);
         assert_eq!(args.len(), 4);

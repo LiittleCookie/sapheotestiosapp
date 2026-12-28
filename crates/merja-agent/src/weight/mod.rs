@@ -18,6 +18,7 @@ use merja_protocol::tools::ToolId;
 use merja_protocol::weight::{
     SetCuts, Weight, WeightAdvice, WeightItem, WeightKind, WeightPart, WeightState,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use self::cuts::Cut;
@@ -43,10 +44,18 @@ const MAX_NAME: usize = 200;
 /// Les mesures gardées, par projet, outil et compte.
 #[derive(Debug, Default)]
 pub struct Weights {
-    kept: Mutex<BTreeMap<String, Weight>>,
+    kept: Mutex<BTreeMap<String, Kept>>,
     busy: Mutex<HashSet<String>>,
     /// Une coupure à la fois : chacune réécrit le même fichier.
     cutting: tokio::sync::Mutex<()>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Kept {
+    weight: Weight,
+    /// Ce que les vraies sessions ont en plus de la mesure : lancé sans terminal, un outil ne charge
+    /// pas tout ce qu'il charge dedans. **Constaté** : un quart du départ de Claude Code.
+    gap: Option<u64>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -72,9 +81,9 @@ impl Weights {
         Self { kept: Mutex::new(kept), ..Self::default() }
     }
 
-    fn keep(&self, paths: &Paths, key: String, weight: Weight) {
+    fn keep(&self, paths: &Paths, key: String, one: Kept) {
         let mut kept = lock(&self.kept);
-        kept.insert(key, weight);
+        kept.insert(key, one);
         let saved = create_private_dir(&paths.state());
         if let Err(error) = saved.and_then(|()| write_json(&file(paths), &*kept)) {
             tracing::warn!(%error, "the starting weights could not be saved");
@@ -122,7 +131,7 @@ impl Asked {
             return self.empty(WeightState::Unavailable);
         }
         let key = self.key();
-        let kept = lock(&app.weights.kept).get(&key).cloned();
+        let kept = lock(&app.weights.kept).get(&key).map(|kept| kept.weight.clone());
         let mut weight = kept.unwrap_or_else(|| self.empty(WeightState::Missing));
         apply(&mut weight, &cuts::of_project(&app.paths, &self.project, &self.tool), None);
         if lock(&app.weights.busy).contains(&key) {
@@ -132,8 +141,7 @@ impl Asked {
     }
 
     /// Lance l'outil sans lui écrire, avec ce que Merja lui passe à l'ouverture d'une session.
-    async fn reading(&self, app: &App) -> Option<Reading> {
-        let cut = cuts::of_project(&app.paths, &self.project, &self.tool);
+    async fn reading(&self, app: &App, cut: &Cut) -> Option<Reading> {
         let environment = self.account.as_ref().and_then(AccountRef::environment);
         match self.tool.as_str() {
             "claude" => {
@@ -143,16 +151,17 @@ impl Asked {
                 cut.claude(&mut settings);
                 let team = crate::team::server(&app.paths, "").for_claude();
                 let args = ["--settings", &settings.to_string(), "--mcp-config", &team];
-                let (usage, pending) =
+                let (usage, servers) =
                     commands::context(&program, &self.project, environment, &args).await?;
-                read::claude(&usage, &pending)
+                read::claude(&usage, &servers)
             }
             "codex" => {
                 upkeep::ready(app, SessionKind::Codex, None).ok()?;
                 let program = tools::find(ToolId::Codex, &app.paths.home)?.path;
                 let mut args = vec!["debug".to_owned(), "prompt-input".to_owned()];
                 args.extend(crate::team::server(&app.paths, "").for_codex());
-                args.extend(cut.codex(&self.config_dir(&app.paths)));
+                let home = self.config_dir(&app.paths);
+                args.extend(cut.codex(&home));
                 let line = launch::program(&launch::login_shell(), &program, &args);
                 let (first, rest) = line.split_first()?;
                 let mut command = run::command(first);
@@ -162,7 +171,7 @@ impl Asked {
                 // Le shell de connexion a pu écrire avant.
                 let start = output.stdout.iter().position(|byte| *byte == b'[')?;
                 let prompt: Value = serde_json::from_slice(&output.stdout[start..]).ok()?;
-                read::codex(&prompt)
+                read::codex(&prompt, &cuts::codex_servers(&home))
             }
             VIBE => {
                 let (home, project) =
@@ -178,13 +187,14 @@ impl Asked {
         own.unwrap_or_else(|| default_dir(ToolId::Codex, &paths.home))
     }
 
-    async fn past(&self) -> Option<Past> {
+    async fn past(&self, since_ms: i64) -> Option<Past> {
         let (account, project) = (self.account.clone()?, self.project.clone());
-        tokio::task::spawn_blocking(move || journal::past(&account, &project)).await.ok()
+        tokio::task::spawn_blocking(move || journal::past(&account, &project, since_ms)).await.ok()
     }
 
     async fn measure(&self, app: &App) {
-        let (reading, past) = tokio::join!(self.reading(app), self.past());
+        let cut = cuts::of_project(&app.paths, &self.project, &self.tool);
+        let (reading, past) = tokio::join!(self.reading(app, &cut), self.past(cut.changed_at_ms));
         let key = self.key();
         let Some(reading) = reading else {
             // Ce qui était connu reste, sauf si rien ne l'était.
@@ -193,11 +203,24 @@ impl Asked {
             let known = lock(&app.weights.kept).contains_key(&key);
             if !known {
                 let first = past.as_ref().and_then(|past| past.first);
-                app.weights.keep(&app.paths, key, Weight { first, ..self.empty(missing) });
+                let weight = Weight { first, ..self.empty(missing) };
+                app.weights.keep(&app.paths, key, Kept { weight, gap: None });
             }
             return;
         };
-        let before = lock(&app.weights.kept).get(&key).cloned();
+        let (before, usual) = {
+            let kept = lock(&app.weights.kept);
+            let before = kept.get(&key).cloned();
+            // À défaut d'une session dans ce projet, l'écart constaté dans un autre.
+            let end = key.rsplit_once('|').map_or("", |(start, _)| start);
+            let end = &key[end.rfind('|').unwrap_or(0)..];
+            let other =
+                kept.iter().filter(|(one, _)| one.ends_with(end)).find_map(|(_, one)| one.gap);
+            (before.clone().map(|one| one.weight), before.and_then(|one| one.gap).or(other))
+        };
+        let mut reading = reading;
+        let least = past.as_ref().and_then(|past| past.least);
+        let gap = settle(&mut reading, least, usual, &cut);
         let mut weight = Weight {
             total: reading.total,
             first: past.as_ref().and_then(|past| past.first).or(reading.first),
@@ -209,10 +232,42 @@ impl Asked {
         if let Some(past) = &past {
             judge(&mut weight.parts, past);
         }
-        let cut = cuts::of_project(&app.paths, &self.project, &self.tool);
         apply(&mut weight, &cut, before.as_ref());
-        app.weights.keep(&app.paths, key, weight);
+        app.weights.keep(&app.paths, key, Kept { weight, gap });
     }
+}
+
+/// Cale la mesure sur le départ des vraies sessions. `least` : leur première réponse, sans autre
+/// coupure depuis ; `usual` : l'écart déjà constaté. Rend l'écart à retenir.
+fn settle(reading: &mut Reading, least: Option<u64>, usual: Option<u64>, cut: &Cut) -> Option<u64> {
+    let read = reading.total?.tokens;
+    if let Some(at) = reading.at_ms {
+        // Lu dans une session passée : ce qui a été coupé depuis y pesait encore.
+        if at < cut.changed_at_ms {
+            let skills = reading.parts.iter().filter(|part| part.kind == WeightKind::Skills);
+            let off =
+                skills.flat_map(|part| &part.items).filter(|one| cut.skills.contains(&one.name));
+            let tokens = off.filter_map(|one| one.amount).map(|amount| amount.tokens).sum();
+            reading.total = Some(read::estimated(read.saturating_sub(tokens)));
+            for part in reading.parts.iter_mut().filter(|part| part.kind == WeightKind::Skills) {
+                let left = part.amount.map(|amount| amount.tokens.saturating_sub(tokens));
+                part.amount = left.map(read::estimated);
+            }
+        }
+        return None;
+    }
+    let seen = least.and_then(|least| least.checked_sub(read));
+    let gap = seen.or(usual);
+    let more = gap.unwrap_or(0);
+    let amount = if seen.is_some() { read::measured } else { read::estimated };
+    reading.total = Some(amount(read + more));
+    if more > 0 {
+        for part in reading.parts.iter_mut().filter(|part| part.kind == WeightKind::Other) {
+            let tokens = part.amount.map_or(0, |amount| amount.tokens);
+            part.amount = Some(read::estimated(tokens + more));
+        }
+    }
+    gap
 }
 
 /// Combien de sessions s'en sont servies, et le conseil qui en découle.
@@ -309,12 +364,16 @@ fn names(names: &[String]) -> ApiResult<BTreeSet<String>> {
 /// Coupe, ou rétablit, puis mesure de nouveau.
 pub async fn cut(app: &Arc<App>, id: &str, wanted: SetCuts) -> ApiResult<Weight> {
     let asked = Asked::new(app, id, &wanted.tool, wanted.account_id.as_deref()).await?;
-    let cut = Cut { mcp: names(&wanted.mcp)?, skills: names(&wanted.skills)? };
+    let (mut mcp, skills) = (names(&wanted.mcp)?, names(&wanted.skills)?);
+    if asked.tool == "codex" {
+        let declared = cuts::codex_servers(&asked.config_dir(&app.paths));
+        mcp.retain(|name| declared.contains(name));
+    }
+    let cut = Cut { mcp, skills, changed_at_ms: now_ms() };
     let refused = !asked.known()
         || cut.mcp.contains(crate::team::SERVER)
         // Chez Vibe un serveur ne pèse que son nom : le couper ne ferait que priver l'outil.
-        || (asked.tool == VIBE && !cut.mcp.is_empty())
-        || (asked.tool == "codex" && !cut.mcp.iter().all(|name| cuts::bare(name)));
+        || (asked.tool == VIBE && !cut.mcp.is_empty());
     if refused {
         return Err(ApiError::invalid("cannot_cut", "this cannot be turned off for this tool"));
     }
