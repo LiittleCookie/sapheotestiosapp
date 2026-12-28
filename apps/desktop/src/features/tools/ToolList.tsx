@@ -77,6 +77,13 @@ export function ToolList({ server, full = false }: { server: string; full?: bool
             label={t.shell.settings.trust}
             body={t.shell.settings.trustBody}
           />
+          <ServerToggle
+            server={server}
+            topic="tools"
+            path="/v1/tools/captures"
+            label={t.shell.settings.captures}
+            body={t.shell.settings.capturesBody}
+          />
         </>
       )}
     </div>

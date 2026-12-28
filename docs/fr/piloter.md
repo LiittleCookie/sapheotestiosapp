@@ -43,6 +43,7 @@ ancien ignore un champ qu'il ne connaît pas, sans le dire.
 | `sessions.topic` | changement de sujet signalé par l'outil |
 | `sessions.proofs` | preuve de fin : ce qui a tourné depuis la dernière modification |
 | `projects.weight` | poids de départ d'une session dans un projet, et ce qui y est coupé |
+| `captures` | captures d'écran lues en plus petit par l'IA : `GET` et `PUT /v1/tools/captures`, `{"enabled": true}` |
 | `usage.limits` | limites Claude relevées sans session ouverte |
 | `accounts.rename` | nom d'un compte |
 | `push.relay` | `relay` dans l'inscription d'un iPhone : un serveur sans clé d'Apple passe par le relais |

@@ -72,6 +72,13 @@ pub struct AutoUpdate {
     pub enabled: bool,
 }
 
+/// Captures d'écran lues par l'IA, réduites à la taille utile. Un écran déjà vu n'est pas renvoyé.
+/// L'original n'est jamais modifié, et l'IA l'obtient en relisant le fichier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct LightCaptures {
+    pub enabled: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct Accounts {
     pub accounts: Vec<Account>,

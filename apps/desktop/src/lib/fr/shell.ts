@@ -299,6 +299,9 @@ export const shell = {
     trust: "Approuver les nouveaux dossiers automatiquement",
     trustBody:
       "Claude Code et Codex ne poseront plus la question avant d’ouvrir un dossier depuis Merja. Attention, un dossier peut contenir des réglages qui lancent du code.",
+    captures: "Alléger les captures d’écran",
+    capturesBody:
+      "Claude Code et Codex lisent les captures en plus petit, avec les modèles qui y trouvent autant de défauts. Un écran inchangé n’est pas renvoyé. L’original reste intact, et vos propres images ne sont pas touchées.",
     updatesOff: "Cette version ne cherche pas de mise à jour : aucune adresse n’y est inscrite.",
     remove: "Retirer ce serveur",
     removeBody:

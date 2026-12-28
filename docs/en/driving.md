@@ -43,6 +43,7 @@ field it does not know.
 | `sessions.topic` | change of subject reported by the tool |
 | `sessions.proofs` | proof of completion: what ran since the last change |
 | `projects.weight` | starting weight of a session in a project, and what is turned off there |
+| `captures` | screenshots read smaller by the AI: `GET` and `PUT /v1/tools/captures`, `{"enabled": true}` |
 | `usage.limits` | Claude limits read without an open session |
 | `accounts.rename` | name of an account |
 | `push.relay` | `relay` when an iPhone registers: a server without an Apple key goes through the relay |

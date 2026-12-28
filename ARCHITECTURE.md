@@ -591,6 +591,12 @@ le seul service central de Merja, et il ne peut ni lire ni parler à la place d'
 - Coupures (`weight/cuts.rs`, `cuts.json`) : `--settings` pour Claude Code (`deniedMcpServers`, `skillOverrides`), `-c` pour Codex, la variable
   `VIBE_DISABLED_SKILLS` pour Vibe. Les deux derniers remplacent la liste de l'utilisateur : elle y est remise. **Constaté** : Codex ne démarre plus
   si l'on coupe un serveur absent de ses réglages. Il est donc retiré de la liste à chaque lancement.
+- Captures (`captures/`) : un hook `PostToolUse` sur `Read` remplace l'image par une plus petite, ou par une phrase si l'écran est déjà connu
+  (`state/captures`, des empreintes seulement). Il passe après la lecture : les autorisations de Claude Code décident comme avant. Codex n'a
+  pas ce hook sans une confiance que seul l'utilisateur donne : il passe par l'outil MCP `view_capture`. **Constaté** : Codex ne montre au
+  modèle que les 250 premiers caractères des consignes MCP, pas la description des outils ; ce qui n'y tient pas n'est pas utilisé.
+  **Constaté** : une note qui propose la pleine taille « pour juger un détail » est suivie à chaque fois, et l'image est payée deux fois.
+- **Mesuré et écarté** : le même allègement pour Vibe, et la réduction des écrans d'ordinateur pour Codex.
 - **Mesuré et écarté** : une limite de sortie plus basse dans Claude Code (`bashOutputMaxChars`), sans gain net.
 - Une équipe passe par un serveur MCP propre à la session qui dirige (`team.rs`) : `merja-agent team`, lancé par l'outil,
   relaie chaque appel à l'agent par sa socket locale. Cinq outils : `start_agent`, `list_agents`, `read_agent`,

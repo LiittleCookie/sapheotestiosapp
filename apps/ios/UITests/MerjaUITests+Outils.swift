@@ -7,6 +7,12 @@ extension MerjaUITests {
     expect(find("Claude Code"), "les outils")
     settle()
     shoot("40 outils")
+    let captures = app.switches["Alléger les captures d’écran"]
+    reveal(captures)
+    expect(captures, "le réglage des captures")
+    XCTAssertEqual(captures.value as? String, "1", "allégées par défaut")
+    settle()
+    shoot("168 captures allégées")
     let install = app.buttons["Installer Gemini CLI"]
     reveal(install)
     expect(install, "un assistant à installer")

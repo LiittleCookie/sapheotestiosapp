@@ -76,7 +76,7 @@ Pour se passer du Mac dès le départ, [installez l'agent à la main](agent.md#c
 Dans **Réglages** :
 
 - **Outils IA** : installer Claude Code, Codex ou un assistant d'un autre éditeur, les mettre à jour, laisser le serveur s'en
-  charger, approuver d'office les nouveaux dossiers. Un échec montre ses dernières lignes. S'il manque un programme au serveur,
+  charger, approuver d'office les nouveaux dossiers, alléger les captures d'écran. Un échec montre ses dernières lignes. S'il manque un programme au serveur,
   la commande à lancer s'affiche, et un terminal s'ouvre pour y taper votre mot de passe.
 - **Comptes** : ajouter un compte, le connecter, renouveler une connexion qui expire.
 - **Skills** : les conseillées, les banques, une adresse GitHub collée ; ce qu'une skill contient avant de l'installer, puis la

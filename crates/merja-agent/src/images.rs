@@ -68,6 +68,7 @@ pub fn find(paths: &Paths, session: &str, ids: &[String]) -> ApiResult<Vec<Strin
 pub fn forget(paths: &Paths, session: &str) {
     crate::files::forget(paths, session);
     crate::shortcmd::forget(paths, session);
+    crate::captures::forget(paths, session);
     let _ = std::fs::remove_dir_all(root(paths).join(session));
 }
 
@@ -75,6 +76,7 @@ pub fn forget(paths: &Paths, session: &str) {
 pub fn sweep(paths: &Paths) {
     crate::files::sweep(paths);
     crate::shortcmd::sweep(paths);
+    crate::captures::sweep(paths);
     let Ok(sessions) = std::fs::read_dir(root(paths)) else { return };
     let limit = SystemTime::now() - KEPT;
     for folder in sessions.flatten().map(|entry| entry.path()) {

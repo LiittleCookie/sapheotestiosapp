@@ -119,6 +119,7 @@ fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(sessions::reopen))
         .routes(routes!(sessions::switch_account))
         .routes(routes!(sessions::trust, sessions::set_trust))
+        .routes(routes!(tools::light_captures, tools::set_light_captures))
         .routes(routes!(chat::read))
         .routes(routes!(chat::agent))
         .routes(routes!(chat::send))

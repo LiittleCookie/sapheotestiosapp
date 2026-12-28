@@ -486,6 +486,8 @@ La conversation de Mistral Vibe a été essayée avec un vrai compte. Celle de G
 
 Automatiquement, en cochant « Mettre à jour mes outils automatiquement » dans les réglages. La case est décochée par défaut. L'agent vérifie toutes les 30 minutes, même quand le Mac est fermé. Il ne met un outil à jour que si aucune session ne s'en sert, dans Merja ou ailleurs sous votre utilisateur. Après une tentative, il attend 24 heures avant de rejouer la même.
 
+« Alléger les captures d'écran », coché par défaut, fait lire à Claude Code et à Codex des captures plus petites, sans modifier les fichiers. [Quand et avec quels modèles](outils.md#les-captures-décran).
+
 Certaines copies ne sont pas mises à jour par Merja, par exemple un outil npm que vous avez installé vous-même. Un autre outil sans commande de mise à jour ni paquet npm se met à jour à la main seulement.
 
 ## Plusieurs comptes

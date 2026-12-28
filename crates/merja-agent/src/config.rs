@@ -28,6 +28,8 @@ pub struct Settings {
     pub auto_update: bool,
     /// Approuver sans demander les dossiers ouverts depuis Merja.
     pub trust_folders: bool,
+    /// Réduire les captures d'écran que l'IA lit, et dire celles qui n'ont pas changé.
+    pub light_captures: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,6 +50,7 @@ impl Default for Settings {
             default_labels: BTreeMap::new(),
             auto_update: false,
             trust_folders: false,
+            light_captures: true,
         }
     }
 }

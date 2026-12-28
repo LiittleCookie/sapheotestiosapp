@@ -4,6 +4,10 @@
 
 ### Ajouté / Added
 
+- Captures d'écran : Claude Code les lit en plus petit avec Opus et Sonnet, et Codex pour celles d'un téléphone. Un écran inchangé n'est pas
+  renvoyé. L'IA peut demander la pleine taille, le fichier et vos propres images ne sont pas touchés. Un réglage le coupe, sur Mac et iPhone.
+  / Screenshots: Claude Code reads them smaller with Opus and Sonnet, and Codex does for phone ones. An unchanged screen is not sent again.
+  The AI can ask for the full size, the file and your own images are left alone. A setting turns it off, on Mac and iPhone.
 - Projet, sur Mac et iPhone : ce qu'une session pèse avant tout travail (consignes, skills, serveurs MCP), avec ce qui est mesuré, estimé ou
   inconnu. Un serveur MCP ou une skill se coupe pour un projet et se rétablit, sans toucher à vos réglages. Claude Code et Codex ; Mistral
   Vibe pour les skills.

@@ -2283,6 +2283,16 @@ public struct Library: Codable, Hashable, Sendable {
   }
 }
 
+/// Captures d'écran lues par l'IA, réduites à la taille utile. Un écran déjà vu n'est pas renvoyé.
+/// L'original n'est jamais modifié, et l'IA l'obtient en relisant le fichier.
+public struct LightCaptures: Codable, Hashable, Sendable {
+  public var enabled: Bool
+
+  public init(enabled: Bool) {
+    self.enabled = enabled
+  }
+}
+
 public struct Live: Codable, Hashable, Sendable {
   public var ask: LiveAsk?
   public var atMs: Int

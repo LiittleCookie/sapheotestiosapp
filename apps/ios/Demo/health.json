@@ -58,7 +58,8 @@
   "sessions.recap",
   "sessions.topic",
   "sessions.proofs",
-  "projects.weight"
+  "projects.weight",
+  "captures"
  ],
  "started_at_ms": 1798156062219,
  "uptime_s": 860000,

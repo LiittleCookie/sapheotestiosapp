@@ -57,7 +57,7 @@ use crate::{
 };
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CAPABILITIES: [&str; 73] = [
+const CAPABILITIES: [&str; 74] = [
     "sessions",
     "sessions.reopen",
     "sessions.account",
@@ -100,6 +100,7 @@ const CAPABILITIES: [&str; 73] = [
     "projects.worktrees",
     "projects.labels",
     "projects.weight",
+    "captures",
     "projects.commit",
     "pulls",
     "tools",

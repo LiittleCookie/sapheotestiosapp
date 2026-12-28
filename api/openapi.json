@@ -4362,6 +4362,58 @@
         ]
       }
     },
+    "/v1/tools/captures": {
+      "get": {
+        "summary": "Captures allégées. Capacité `captures`.",
+        "operationId": "get_tools_captures",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LightCaptures"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "Active ou coupe l'allègement, dès la capture suivante.",
+        "operationId": "put_tools_captures",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LightCaptures"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LightCaptures"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/v1/tools/{tool}/install": {
       "post": {
         "summary": "Installe une CLI dans le home, avec le script officiel de son éditeur.",
@@ -7903,6 +7955,18 @@
             "items": {
               "$ref": "#/components/schemas/Pick"
             }
+          }
+        }
+      },
+      "LightCaptures": {
+        "type": "object",
+        "description": "Captures d'écran lues par l'IA, réduites à la taille utile. Un écran déjà vu n'est pas renvoyé.\nL'original n'est jamais modifié, et l'IA l'obtient en relisant le fichier.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
           }
         }
       },

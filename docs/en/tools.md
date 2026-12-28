@@ -27,6 +27,8 @@ option.
 | See what a session weighs at the start | measured | estimated | unavailable | estimated, after one session | unavailable |
 | Turn a skill off for a project | native | native | unavailable | native | unavailable |
 | Turn an MCP server off for a project | native | native, if it is in your settings | unavailable | unavailable, it only weighs its name there | unavailable |
+| Read a smaller screenshot | native, with Opus and Sonnet | by MCP tool, phone screenshots | unavailable | unavailable | unavailable |
+| Not read an unchanged screen again | native | by MCP tool | unavailable | unavailable | unavailable |
 
 ## Waiting without a loop
 
@@ -71,6 +73,29 @@ table is flagged. A scan, a protected or damaged PDF goes alone, and the AI is t
 
 Measured on a 15-page paper and four questions, with right answers every time: the AI answers in 6 to 8 seconds instead of 20 to 23, and
 Claude Code and Codex read three to five times less context again. Vibe only gains time. On a two-page document, the gain is small.
+
+## Screenshots
+
+An agent that checks a page reads many screenshots, often larger than it needs. Merja shrinks them as the AI reads them. The file is not
+changed.
+
+- **Size**: a computer screen goes down to 60% of its width, a phone screenshot to 468 pixels. A whole page, very tall, a small image and the
+  images you attach stay as they are.
+- **Full size**: the AI gets it by reading the same file again, if some text cannot be read.
+- **Unchanged screen**: when a screenshot is identical, pixel for pixel, to another one already read in the conversation, the AI is told so in
+  one sentence instead of receiving the image. After the conversation is summarized, Merja forgets what it has seen.
+- **Depending on the model**: Opus and Sonnet for Claude Code. Haiku misses defects on a smaller image, so it keeps the full size, like any
+  model that has not been measured. Codex, with astra and luna, only shrinks phone screenshots, to 780 pixels: on a computer screen the gain
+  was thin and it asked for the full size again.
+
+The conversation says so in the detail of the reading. *Réglages → Outils IA → Alléger les captures d'écran* (settings, AI tools, lighter
+screenshots) turns it all off.
+
+Measured on two test screens with eight defects each. Claude Code with Opus and Sonnet: half the tokens for a computer screen, a quarter for
+a phone, with 7 and 8 defects found as in full size. One exception: a typo that Sonnet saw one time out of three in full size, and never on
+the smaller image. Codex: about 1,900 fewer tokens per phone screenshot, as many defects. Mistral Vibe hardly finds any on a smaller screen,
+and an unchanged screen is too rare to cover the weight of the feature: it does not have it. Gemini CLI is not concerned: according to its
+documentation, an image weighs the same number of tokens there whatever its size.
 
 ## The starting weight
 

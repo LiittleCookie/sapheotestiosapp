@@ -6,6 +6,7 @@ struct DemoDesk {
   var jobs: [String: Job] = [:]
   var updatesAlone = true
   var trustsFolders = false
+  var lightCaptures = true
   var assistants: [Assistant]?
   var library: Library?
   var connections: McpCheck?
@@ -25,6 +26,10 @@ extension DemoServer {
     case ("GET", "jobs", 2):
       guard let job = desk.jobs[path[1]] else { throw Failure("not_found") }
       return try answer(job)
+    case ("GET", "tools", 2) where path[1] == "captures": return try answer(LightCaptures(enabled: desk.lightCaptures))
+    case ("PUT", "tools", 2) where path[1] == "captures":
+      desk.lightCaptures = try body(LightCaptures.self).enabled
+      return request.body
     case ("GET", "tools", 2): return try answer(AutoUpdate(enabled: desk.updatesAlone))
     case ("PUT", "tools", 2):
       desk.updatesAlone = try body(AutoUpdate.self).enabled

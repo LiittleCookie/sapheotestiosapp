@@ -330,6 +330,9 @@ public struct MerjaAPI: Sendable {
   public func job(_ id: String) async throws -> Job { try await get("/v1/jobs/\(Self.segment(id))") }
   public func autoUpdate() async throws -> Bool { try await (get("/v1/tools/auto-update") as AutoUpdate).enabled }
   public func set(autoUpdate: Bool) async throws { _ = try await call("PUT", "/v1/tools/auto-update", AutoUpdate(enabled: autoUpdate)) }
+  /// Capacité `captures`.
+  public func lightCaptures() async throws -> Bool { try await (get("/v1/tools/captures") as LightCaptures).enabled }
+  public func set(lightCaptures: Bool) async throws { _ = try await call("PUT", "/v1/tools/captures", LightCaptures(enabled: lightCaptures)) }
   public func trustsFolders() async throws -> Bool { try await (get("/v1/folders/trust") as TrustFolders).enabled }
   public func set(trustsFolders: Bool) async throws { _ = try await call("PUT", "/v1/folders/trust", TrustFolders(enabled: trustsFolders)) }
   public func needs() async throws -> Needs { try await get("/v1/needs") }

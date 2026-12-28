@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::captures;
 
 fn heavy() -> Situation {
     Situation { context: Some((120_000, 20_000)), requests: 2, ..Situation::default() }
@@ -64,6 +65,8 @@ fn the_tool_stays_small() {
     let codex =
         std::path::Path::new("/home/utilisateur-au-nom-long/.local/state/merja/bin/via-merja");
     let own = serde_json::to_string(&waits::tools()).unwrap().chars().count();
-    let total = size + own + waits::guide(Some(codex)).chars().count();
+    let shown = serde_json::to_string(&captures::tool()).unwrap().chars().count();
+    let guide = waits::codex_guide(codex, captures::GUIDE).chars().count();
+    let total = size + own + shown + guide;
     assert!(total <= 2_400, "{total}");
 }

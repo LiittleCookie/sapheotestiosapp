@@ -122,15 +122,20 @@ fn the_tools_stay_small_and_run_nothing() {
     assert_eq!(names, ["notify_when", "cancel_notice"]);
     let tools_size = serde_json::to_string(&tools).unwrap().chars().count();
     let codex = Path::new("/home/utilisateur-au-nom-long/.local/state/merja/bin/via-merja");
-    for command in [None, Some(codex)] {
-        let size = tools_size + guide(command).chars().count();
-        println!("outils {tools_size}, total {size}");
+    let for_codex = codex_guide(codex, crate::captures::GUIDE);
+    for guide in [GUIDE, &for_codex] {
+        let size = tools_size + guide.chars().count();
         assert!(size < 1_200, "{size}");
+    }
+    // Codex n'en montre pas plus au modèle : le reste, il ne le voit jamais.
+    let seen: String = for_codex.chars().take(250).collect();
+    for told in ["notify_when", "view_capture", "bin/via-merja"] {
+        assert!(seen.contains(told), "{seen}");
     }
     let taken: Vec<&String> =
         tools[0]["inputSchema"]["properties"].as_object().unwrap().keys().collect();
     assert_eq!(taken, ["event", "target", "minutes"]);
-    assert!(!guide(None).contains("via-merja"), "Claude sait déjà attendre une commande");
+    assert!(!GUIDE.contains("via-merja"), "Claude sait déjà attendre une commande");
     // Les notes de Gemini et Vibe : courtes, et jamais montrées, même à deux.
     let topic = crate::chat::TOPIC_NOTE;
     assert!(topic.chars().count() <= 320, "{}", topic.chars().count());

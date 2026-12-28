@@ -75,7 +75,7 @@ To do without the Mac from the start, [install the agent by hand](agent.md#comma
 In **Réglages** (settings):
 
 - **Outils IA** (AI tools): install Claude Code, Codex or another vendor's assistant, update them, let the server do it, approve
-  new folders in advance. A failure shows its last lines. If the server lacks a program, the command to run is shown, and a
+  new folders in advance, lighten screenshots. A failure shows its last lines. If the server lacks a program, the command to run is shown, and a
   terminal opens for you to type your password.
 - **Comptes** (accounts): add an account, sign in, renew a sign-in about to expire.
 - **Skills**: the recommended ones, the banks, a pasted GitHub address; what a skill contains before installing it, then update

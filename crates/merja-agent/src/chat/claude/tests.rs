@@ -183,3 +183,30 @@ fn a_subagent_does_not_outlive_the_tool_that_ran_it() {
     assert_eq!(state(Some(now + 60_000)), ToolState::Stopped);
     assert_eq!(state(None), ToolState::Stopped);
 }
+
+#[test]
+fn a_capture_made_smaller_says_so_in_its_reading() {
+    let call = json!({ "type": "tool_use", "id": "t1", "name": "Read",
+        "input": { "file_path": "/p/accueil.png" } });
+    let image = json!([{ "type": "image", "source": { "type": "base64", "data": "x" } }]);
+    let done = json!([{ "type": "tool_result", "tool_use_id": "t1", "content": image }]);
+    let noted = |text: &str| {
+        record(
+            "attachment",
+            "a1",
+            &json!({ "attachment": { "type": "hook_additional_context",
+            "content": [text], "hookName": "PostToolUse:Read", "toolUseID": "t1" } }),
+        )
+    };
+    let output = |note: &str| {
+        let lines = [assistant("u1", &call), user("u2", &done), noted(note)];
+        let (_, thread) = read(&lines, &mut Vec::new());
+        let [ChatContent::Tool(tool)] = &contents(thread.page(&Position::default()))[..] else {
+            panic!("une seule étape")
+        };
+        tool.output.clone()
+    };
+    let ours = "Capture réduite par Merja, de 1280x800 à 768x480. Pour juger un détail, relis.";
+    assert_eq!(output(ours).unwrap(), "Capture réduite par Merja, de 1280x800 à 768x480.");
+    assert_eq!(output("La note d'un autre hook."), None);
+}

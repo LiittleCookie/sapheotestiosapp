@@ -1837,6 +1837,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tools/captures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Captures allégées. Capacité `captures`. */
+        get: operations["get_tools_captures"];
+        /** Active ou coupe l'allègement, dès la capture suivante. */
+        put: operations["put_tools_captures"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tools/{tool}/install": {
         parameters: {
             query?: never;
@@ -2904,6 +2922,13 @@ export interface components {
             banks: components["schemas"]["Bank"][];
             installed: components["schemas"]["InstalledSkill"][];
             picks: components["schemas"]["Pick"][];
+        };
+        /**
+         * @description Captures d'écran lues par l'IA, réduites à la taille utile. Un écran déjà vu n'est pas renvoyé.
+         *     L'original n'est jamais modifié, et l'IA l'obtient en relisant le fichier.
+         */
+        LightCaptures: {
+            enabled: boolean;
         };
         Live: {
             ask?: components["schemas"]["LiveAsk"] | null;
@@ -7397,6 +7422,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AutoUpdate"];
+                };
+            };
+        };
+    };
+    get_tools_captures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LightCaptures"];
+                };
+            };
+        };
+    };
+    put_tools_captures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LightCaptures"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LightCaptures"];
                 };
             };
         };
