@@ -22,6 +22,7 @@ option.
 | Write a recap for another session | yes | yes | yes, to be proven | yes | unavailable |
 | Start from a recap | yes | yes | yes, to be proven | yes | unavailable |
 | Report a change of subject | native | native | by command, to be proven | by command | unavailable |
+| Read the text of an attached PDF | yes | yes | yes, to be proven | yes | unavailable |
 
 ## Waiting without a loop
 
@@ -57,6 +58,15 @@ Claude Code session, with nothing explained again. Claude Code, Codex and Vibe w
 the card in a conversation of at least 100,000 tokens. Measured with Codex, on the same request: 121,000 tokens read in a new session, against
 417,000 in the former one. Most are read from the cache, much cheaper: the difference in cost is smaller, and nil in a conversation half as
 long. To be proven: Gemini CLI.
+
+## Attached PDFs
+
+The server reads the PDF before the AI does: it receives the text, page by page, then the original for a doubtful table or a diagram.
+Nothing to install, and the extraction sends nothing to another service. Exponents that a table loses in reading are put back, or the
+table is flagged. A scan, a protected or damaged PDF goes alone, and the AI is told: there is no character recognition.
+
+Measured on a 15-page paper and four questions, with right answers every time: the AI answers in 6 to 8 seconds instead of 20 to 23, and
+Claude Code and Codex read three to five times less context again. Vibe only gains time. On a two-page document, the gain is small.
 
 ## The AI's reasoning
 

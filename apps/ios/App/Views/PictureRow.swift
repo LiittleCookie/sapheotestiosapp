@@ -45,8 +45,12 @@ struct FileRow: View {
         ForEach(files) { file in
           HStack(spacing: 6) {
             if file.saved == nil { ProgressView() } else { Image(systemName: "doc").foregroundStyle(Ink.soft).accessibilityHidden(true) }
-            Text(file.name).font(.footnote).lineLimit(1).truncationMode(.middle).frame(maxWidth: 160)
-              .accessibilityLabel(file.saved == nil ? "\(file.name), envoi en cours" : file.name)
+            VStack(alignment: .leading, spacing: 0) {
+              Text(file.name).font(.footnote).lineLimit(1).truncationMode(.middle).frame(maxWidth: 160, alignment: .leading)
+              if let reading = file.reading { Text(reading).font(.caption2).foregroundStyle(Ink.soft).lineLimit(1) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(file.spoken)
             Button { remove(file.id) } label: {
               Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(Ink.soft).frame(width: 32, height: 44).contentShape(.rect)
             }

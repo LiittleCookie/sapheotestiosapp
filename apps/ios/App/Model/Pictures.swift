@@ -19,6 +19,21 @@ struct Joined: Identifiable {
   var name: String
   /// L'identifiant que lui donne le serveur ; absent tant que l'envoi dure.
   var saved: String?
+  /// Ce que le serveur dit du texte d'un PDF ; absent d'un agent plus ancien.
+  var text: FileText?
+
+  var reading: String? {
+    switch text {
+    case .extracted: "Texte extrait"
+    case .missing: "Pas de texte à extraire, l’original est envoyé"
+    case .unknown, nil: nil
+    }
+  }
+
+  var spoken: String {
+    let state = saved == nil ? "envoi en cours" : reading
+    return state.map { "\(name), \($0)" } ?? name
+  }
 }
 
 /// Ce que rend le sélecteur de fichiers : hors de l'app, il faut demander à le lire.

@@ -10,7 +10,7 @@ import { memo, useMemo } from "react";
 import type { Chat, ChatItem } from "@/lib/api";
 import { t } from "@/lib/text";
 import { Pulse } from "@/ui/Water";
-import { attached } from "./attached";
+import { attached, type Joined } from "./attached";
 import css from "./chat.module.css";
 import type { Outgoing } from "./data";
 import { Markdown } from "./MarkdownView";
@@ -29,14 +29,17 @@ const NOTICES = {
 } as const;
 
 /** Fichiers joints à un message, par leur nom. */
-function Files({ names }: { names: string[] }) {
-  if (names.length === 0) return null;
+function Files({ files }: { files: Joined[] }) {
+  if (files.length === 0) return null;
   return (
     <ul className={css.files} aria-label={text.composer.files}>
-      {names.map((name, index) => (
+      {files.map(({ name, extracted }, index) => (
         <li key={index}>
           <File size={14} aria-hidden="true" />
-          {name}
+          <span>
+            {name}
+            {extracted && <small> {text.composer.extracted}</small>}
+          </span>
         </li>
       ))}
     </ul>
@@ -59,7 +62,7 @@ const Entry = memo(function Entry({
       <div className={css.mine} data-selectable>
         <span className="visually-hidden">{text.you} : </span>
         {said.text}
-        <Files names={said.files} />
+        <Files files={said.files} />
         {content.images > 0 && <small>{text.images(content.images)}</small>}
       </div>
     );
@@ -157,7 +160,11 @@ export function Thread({
               ))}
             </span>
           )}
-          <Files names={message.images.flatMap(({ file }) => file?.name ?? [])} />
+          <Files
+            files={message.images.flatMap(({ file }) =>
+              file ? { name: file.name, extracted: file.text === "extracted" } : [],
+            )}
+          />
           {message.text}
           {busy && <small>{text.waiting}</small>}
         </div>

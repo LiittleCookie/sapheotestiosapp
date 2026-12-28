@@ -25,6 +25,7 @@ jiff = "1.1.1"
 qrcodegen = "1.8.0"
 rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
 merja-protocol.workspace = true
+pdf-inspector = { version = "1.27", default-features = false }
 rustix = { version = "1.1.7", features = ["fs", "process", "system", "termios"] }
 rustls = { version = "0.23.49", default-features = false, features = ["aws-lc-rs", "std", "tls12", "logging", "prefer-post-quantum"] }
 serde.workspace = true

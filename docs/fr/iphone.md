@@ -112,6 +112,9 @@ son heure limite et un bouton **Ne plus attendre**. Merja écrit à l'agent quan
 session neuve continue le travail, avec la même IA ou une autre. Si une demande n'a pas de rapport avec une longue conversation, une carte
 propose de l'ouvrir à part. [Comme sur le Mac](app.md#continuer-dans-une-nouvelle-session).
 
+**Joindre un PDF.** Comme sur le Mac, votre serveur en extrait le texte, et le champ le dit après l'envoi :
+[les fichiers joints](app.md#chat-ou-terminal).
+
 **Dicter.** Touchez le micro du champ, parlez, puis la coche. Le texte rejoint votre brouillon et ne part jamais seul. Par
 défaut, l'iPhone transcrit lui-même, sans rien envoyer à Apple. Pour mieux reconnaître les mots techniques, choisissez un
 service dans **Réglages**, **Dictée** : [les mêmes que sur le Mac](app.md#dicter-un-message), avec un réglage partagé. Avant

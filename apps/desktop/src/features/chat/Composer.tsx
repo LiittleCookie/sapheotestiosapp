@@ -394,6 +394,13 @@ export function Composer({
             );
             if (file) {
               const why = failure && t.failure(failure.code);
+              // Un agent plus ancien ne dit rien du texte : rien ne s'affiche.
+              const read =
+                file.text === "extracted"
+                  ? text.extracted
+                  : file.text === "missing"
+                    ? text.scanned
+                    : undefined;
               return (
                 <li key={key} className={css.file} data-failed={failure ? true : undefined}>
                   <span>
@@ -401,6 +408,7 @@ export function Composer({
                     <small role={why ? "alert" : "status"} title={why?.fix}>
                       {why ? why.what : !id ? text.sending : ""}
                       {!why && file.size !== undefined && ` ${weight(file.size)}`}
+                      {read && <span> {read}</span>}
                     </small>
                   </span>
                   {!id && !failure && <Spinner />}

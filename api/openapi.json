@@ -6473,6 +6473,14 @@
           }
         }
       },
+      "FileText": {
+        "type": "string",
+        "description": "Texte d'un PDF joint. Capacité `files.pdf_text`.",
+        "enum": [
+          "extracted",
+          "missing"
+        ]
+      },
       "Finding": {
         "type": "object",
         "description": "Réglage de Claude Code à revoir. Aucune valeur de fichier n'est transmise.",
@@ -10413,6 +10421,17 @@
             "format": "int64",
             "description": "En octets.",
             "minimum": 0
+          },
+          "text": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FileText",
+                "description": "PDF : son texte est-il lisible sans l'ouvrir ? `None` : autre fichier, ou pas encore su."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

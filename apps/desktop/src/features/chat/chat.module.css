@@ -1300,6 +1300,10 @@ button.step {
   font-size: var(--text-s);
 }
 
+.tray li.file small span {
+  display: block;
+}
+
 .tray li.file[data-failed] small {
   color: var(--danger);
 }
@@ -1323,6 +1327,7 @@ button.step {
   align-items: center;
   gap: 6px;
   font-size: var(--text-s);
+  white-space: normal;
 }
 
 /* --- Reprise dans une nouvelle session */

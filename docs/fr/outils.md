@@ -22,6 +22,7 @@ n'en montre pas l'option.
 | Écrire une reprise pour une autre session | oui | oui | oui, à prouver | oui | indisponible |
 | Partir d'une reprise | oui | oui | oui, à prouver | oui | indisponible |
 | Signaler un changement de sujet | natif | natif | par commande, à prouver | par commande | indisponible |
+| Lire le texte d'un PDF joint | oui | oui | oui, à prouver | oui | indisponible |
 
 ## Attendre sans boucle
 
@@ -58,6 +59,17 @@ une autre session Claude Code, sans rien réexpliquer. Claude Code, Codex et Vib
 la carte que dans une conversation d'au moins 100 000 jetons. Mesuré avec Codex, sur la même demande : 121 000 jetons lus dans une session
 neuve, contre 417 000 dans l'ancienne. La plupart sont relus du cache, bien moins cher : l'écart de coût est plus faible, et nul dans une
 conversation deux fois plus courte. À prouver : Gemini CLI.
+
+## Les PDF joints
+
+Le serveur lit le PDF avant l'IA : elle reçoit son texte, page par page, puis l'original pour un tableau douteux ou un schéma. Aucun
+programme à installer, et l'extraction n'envoie rien à un autre service. Les exposants qu'un tableau perd à la lecture y sont remis, ou
+le tableau est signalé. Un scan, un PDF protégé ou abîmé part seul, et l'IA en est prévenue : il n'y a pas de reconnaissance de
+caractères.
+
+Mesuré sur un article de 15 pages et quatre questions, réponses justes dans tous les cas : l'IA répond en 6 à 8 secondes au lieu de 20 à
+23, et Claude Code comme Codex relisent trois à cinq fois moins de contexte. Vibe n'y gagne que du temps. Sur un document de deux pages,
+le gain est petit.
 
 ## La réflexion de l'IA
 

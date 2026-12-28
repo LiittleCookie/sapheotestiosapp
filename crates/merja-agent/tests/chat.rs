@@ -22,6 +22,8 @@ mod effort;
 mod files;
 #[path = "chat/passing.rs"]
 mod passing;
+#[path = "chat/pdf.rs"]
+mod pdf;
 #[path = "chat/routines.rs"]
 mod routines;
 #[path = "chat/visitors.rs"]

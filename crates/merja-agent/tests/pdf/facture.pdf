@@ -1,0 +1,52 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<<  /Length 680 >>
+stream
+BT /F1 18 Tf 50 780 Td (Facture n° 2026-114) Tj ET
+BT /F1 11 Tf 50 750 Td (Échéance au 15 janvier 2027. Règlement à réception.) Tj ET
+0.5 w
+50 720 m 500 720 l S
+50 700 m 500 700 l S
+50 680 m 500 680 l S
+50 660 m 500 660 l S
+50 720 m 50 660 l S
+300 720 m 300 660 l S
+400 720 m 400 660 l S
+500 720 m 500 660 l S
+BT /F1 11 Tf 55 706 Td (Désignation) Tj ET
+BT /F1 11 Tf 305 706 Td (Quantité) Tj ET
+BT /F1 11 Tf 405 706 Td (Prix HT) Tj ET
+BT /F1 11 Tf 55 686 Td (Pose de fenêtre) Tj ET
+BT /F1 11 Tf 305 686 Td (3) Tj ET
+BT /F1 11 Tf 405 686 Td (1240,50) Tj ET
+BT /F1 11 Tf 55 666 Td (Dépose et évacuation) Tj ET
+BT /F1 11 Tf 305 666 Td (1) Tj ET
+BT /F1 11 Tf 405 666 Td (310,00) Tj ET
+
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000212 00000 n 
+0000000944 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1070
+%%EOF

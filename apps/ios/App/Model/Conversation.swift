@@ -233,7 +233,7 @@ import SwiftUI
         return try await api.add(file: data, named: name, to: session)
       }
       guard let index = files.firstIndex(where: { $0.id == id }) else { continue }
-      if let saved { files[index].saved = saved.id } else { files.remove(at: index) }
+      if let saved { (files[index].saved, files[index].text) = (saved.id, saved.text) } else { files.remove(at: index) }
     }
   }
 

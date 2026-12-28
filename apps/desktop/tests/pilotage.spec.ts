@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { expectScreen, setup, shoot, test } from "./app";
@@ -89,14 +89,18 @@ test("un fichier se joint au message et s'y lit par son nom", async ({ page, sta
   await nav(page).getByRole("button", { name: "Nouvelle session dans facturation" }).click();
   await page.getByRole("menuitem", { name: "Claude Code" }).click();
   await expect(field(page)).toBeFocused({ timeout: 20_000 });
-  await page.locator('input[type="file"]').setInputFiles({
-    name: "devis atelier.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.alloc(3000, 1),
-  });
+  const pdf = (name: string) => readFileSync(`../../crates/merja-agent/tests/pdf/${name}.pdf`);
+  const mimeType = "application/pdf";
+  await page.locator('input[type="file"]').setInputFiles([
+    { name: "devis atelier.pdf", mimeType, buffer: pdf("facture") },
+    { name: "plan.pdf", mimeType, buffer: pdf("scan") },
+  ]);
   const tray = page.getByRole("list", { name: "Pièces jointes" });
   await expect(tray).toContainText("devis atelier.pdf");
-  await expect(tray).toContainText("3 Ko");
+  await expect(tray).toContainText("1 Ko");
+  // Le serveur lit le premier ; le second est une image.
+  await expect(tray).toContainText("Texte extrait", { timeout: 15_000 });
+  await expect(tray).toContainText("Pas de texte à extraire, l’original est envoyé");
   // La goutte d'ouverture reste dans la page, transparente : on attend qu'elle se soit effacée,
   // sinon la capture ne montre qu'elle.
   const drop = page.locator("[data-done]", { hasText: /s’ouvre dans facturation$/ });
@@ -105,7 +109,10 @@ test("un fichier se joint au message et s'y lit par son nom", async ({ page, sta
   await field(page).fill("Relis ce devis");
   await field(page).press("Enter");
   const sent = thread(page).getByRole("list", { name: "Pièces jointes" });
-  await expect(sent).toHaveText("devis atelier.pdf", { timeout: 20_000 });
+  await expect(sent.getByRole("listitem")).toHaveText(
+    ["devis atelier.pdf Texte extrait", "plan.pdf"],
+    { timeout: 20_000 },
+  );
   // Le fil nomme sa liste comme le plateau : il ne reste que la sienne.
   await expect(tray).toHaveCount(1);
   await expect(thread(page)).not.toContainText("/files/");

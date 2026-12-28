@@ -140,6 +140,8 @@ export const chat = {
     files: "Pièces jointes",
     file: "Fichier",
     sending: "Envoi en cours",
+    extracted: "Texte extrait",
+    scanned: "Pas de texte à extraire, l’original est envoyé",
     removeFile: (name: string) => `Retirer ${name}`,
   },
 

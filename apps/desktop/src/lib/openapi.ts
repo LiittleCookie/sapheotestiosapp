@@ -2454,6 +2454,11 @@ export interface components {
             removed: number;
             truncated: boolean;
         };
+        /**
+         * @description Texte d'un PDF joint. Capacité `files.pdf_text`.
+         * @enum {string}
+         */
+        FileText: "extracted" | "missing";
         /** @description Réglage de Claude Code à revoir. Aucune valeur de fichier n'est transmise. */
         Finding: {
             account_id?: string | null;
@@ -3699,6 +3704,7 @@ export interface components {
              * @description En octets.
              */
             size: number;
+            text?: components["schemas"]["FileText"] | null;
         };
         /** @description Image déposée pour une session, gardée quelques jours. */
         SavedImage: {

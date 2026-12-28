@@ -7,6 +7,7 @@ use merja_agent::app::{App, VERSION};
 use merja_agent::chat::codex::bridge;
 use merja_agent::chat::hook;
 use merja_agent::paths::Paths;
+use merja_agent::pdf;
 use merja_agent::service::Service;
 use merja_agent::update::{self, SelfCheck};
 use merja_agent::util::create_private_dir;
@@ -87,6 +88,9 @@ enum Command {
         #[arg(long)]
         session: String,
     },
+    /// Write the text of a PDF, in a process that can be bounded and killed
+    #[command(hide = true, name = pdf::COMMAND)]
+    PdfText { input: PathBuf, output: PathBuf },
     /// Hand a terminal over to the shell once its tool has left
     #[command(hide = true)]
     ToShell { shell: PathBuf },
@@ -122,6 +126,10 @@ fn main() -> ExitCode {
     }
     if let Command::Team { socket, session } = &command {
         return team::run(socket, session);
+    }
+    // Muet : rien de ce qu'il lit ne va dans un journal.
+    if let Command::PdfText { input, output } = &command {
+        return pdf::run(input, output);
     }
     if let Command::ToShell { shell } = &command {
         return launch::to_shell(shell);
@@ -185,6 +193,7 @@ async fn execute(command: Command) -> Result<(), String> {
         Command::Hook
         | Command::CodexBridge { .. }
         | Command::Team { .. }
+        | Command::PdfText { .. }
         | Command::ToShell { .. } => Ok(()),
         Command::Statusline => {
             let directory = std::env::var_os("CLAUDE_CONFIG_DIR")

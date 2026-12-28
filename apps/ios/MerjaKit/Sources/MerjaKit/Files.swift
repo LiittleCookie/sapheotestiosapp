@@ -18,16 +18,41 @@ public enum Attached {
     if let size, size > largest { throw Failure("file_too_large") }
   }
 
+  /// Un fichier d'un message envoyé.
+  public struct Sent: Hashable, Sendable {
+    public var name: String
+    /// Le serveur a posé son texte à côté de lui.
+    public var extracted: Bool
+
+    public init(name: String, extracted: Bool = false) {
+      self.name = name
+      self.extracted = extracted
+    }
+  }
+
+  /// Ce que l'agent écrit après le chemin d'un PDF dont il a extrait le texte.
+  static let original = " (original, seulement si le texte ne suffit pas)"
+  /// De même après un PDF sans texte.
+  static let unread = " (aucun texte à extraire, à ouvrir tel quel)"
+
   /// Sépare d'un message les chemins que l'agent a ajoutés à la fin : `…/files/<session>/<32 hexa>/<nom>`.
-  public static func sent(_ text: String) -> (text: String, files: [String]) {
+  public static func sent(_ text: String) -> (text: String, files: [Sent]) {
     var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-    var files: [String] = []
-    while let line = lines.last, let name = name(of: line) {
-      files.insert(name, at: 0)
+    var found: [(path: String, name: String)] = []
+    while let last = lines.last {
+      let told = [original, unread].first { last.hasSuffix($0) }
+      let line = String(last.dropLast(told?.count ?? 0))
+      guard let name = name(of: line) else { break }
+      found.insert((line, name), at: 0)
       lines.removeLast()
     }
     // L'agent annonce les fichiers d'un message sans texte : l'annonce ne se répète pas.
-    if !files.isEmpty, lines.count == 1, lines[0] == "Fichier joint :" || lines[0] == "Fichiers joints :" { lines = [] }
+    if !found.isEmpty, lines.last == "Fichier joint :" || lines.last == "Fichiers joints :" { lines.removeLast() }
+    // Chaque envoi a son dossier : un `.md` joint par l'utilisateur n'est jamais à côté d'un autre.
+    let paths = Set(found.map(\.path))
+    let files = found
+      .filter { !($0.path.hasSuffix(".md") && paths.contains(String($0.path.dropLast(3)))) }
+      .map { Sent(name: $0.name, extracted: paths.contains($0.path + ".md")) }
     return (lines.joined(separator: "\n"), files)
   }
 

@@ -1,0 +1,59 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<<  /Length 933 >>
+stream
+BT /F1 14 Tf 50 780 Td (Seuils de déclaration par catégorie de paiement) Tj ET
+0.5 w
+50 750 m 500 750 l S
+50 730 m 500 730 l S
+50 710 m 500 710 l S
+50 690 m 500 690 l S
+50 670 m 500 670 l S
+50 750 m 50 670 l S
+250 750 m 250 670 l S
+350 750 m 350 670 l S
+500 750 m 500 670 l S
+BT /F1 11 Tf 55 736 Td (Paiement) Tj ET
+BT /F1 11 Tf 255 736 Td (Seuil) Tj ET
+BT /F1 11 Tf 355 736 Td (Exemption) Tj ET
+BT /F1 11 Tf 55 716 Td (Prestations) Tj ET
+BT /F1 11 Tf 255 716 Td (600) Tj ET
+BT /F1 11 Tf 355 716 Td (Aucune) Tj ET
+BT /F1 11 Tf 55 696 Td (Ventes directes) Tj ET
+BT /F1 11 Tf 255 696 Td (5000) Tj ET
+BT /F1 11 Tf 355 696 Td (Grossistes) Tj ET
+BT /F1 11 Tf 55 676 Td (Loyers) Tj ET
+BT /F1 11 Tf 255 676 Td (600) Tj ET
+BT /F1 11 Tf 355 676 Td (Agences) Tj ET
+BT /F1 7 Tf 274 721 Td (1) Tj ET
+BT /F1 7 Tf 280 701 Td (2) Tj ET
+BT /F1 7 Tf 274 681 Td (3) Tj ET
+BT /F1 11 Tf 50 640 Td (Les appels de note renvoient au bas de la page.) Tj ET
+
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000212 00000 n 
+0000001197 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1323
+%%EOF

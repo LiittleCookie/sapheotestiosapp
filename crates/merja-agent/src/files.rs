@@ -9,13 +9,19 @@ use std::time::{Duration, SystemTime};
 
 use bytes::Bytes;
 use futures_util::{Stream, StreamExt};
-use merja_protocol::chat::SavedFile;
+use merja_protocol::chat::{FileText, SavedFile};
 use tokio::io::AsyncWriteExt;
 
 use crate::error::{ApiError, ApiResult};
 use crate::paths::Paths;
+use crate::pdf;
 use crate::util::{create_private_dir, random_hex};
 
+/// Écrit après le chemin d'un PDF dont le texte précède : sans cela, l'outil ouvre les deux. Les apps
+/// le retirent du nom qu'elles montrent.
+pub const ORIGINAL: &str = " (original, seulement si le texte ne suffit pas)";
+/// De même après un PDF sans texte.
+pub const UNREAD: &str = " (aucun texte à extraire, à ouvrir tel quel)";
 pub const MAX_FILE: u64 = 100 << 20;
 /// Total gardé pour une session.
 pub const MAX_SESSION: u64 = 1 << 30;
@@ -153,9 +159,16 @@ where
     if used(&kept) > limits.session {
         return Err(full());
     }
-    tokio::fs::rename(&partial, folder.join(&name)).await.map_err(failed)?;
+    let original = folder.join(&name);
+    tokio::fs::rename(&partial, &original).await.map_err(failed)?;
     discard.0 = None;
-    Ok(SavedFile { id, name, size })
+    let mut text = None;
+    if pdf::is_pdf(&original) {
+        pdf::start(paths.binary(), original.clone());
+        pdf::wait(&original, pdf::ON_UPLOAD).await;
+        text = pdf::state(&original);
+    }
+    Ok(SavedFile { id, name, size, text })
 }
 
 /// Chemins des fichiers d'un message, dans l'ordre.
@@ -171,26 +184,51 @@ pub fn find(paths: &Paths, session: &str, ids: &[String]) -> ApiResult<Vec<Strin
             held.into_iter()
                 .flatten()
                 .flatten()
-                .find(|file| !file.file_name().as_encoded_bytes().starts_with(b"."))
+                .filter(|file| !file.file_name().as_encoded_bytes().starts_with(b"."))
+                // Le texte que nous avons écrit à côté porte un nom plus long que l'original.
+                .min_by_key(|file| file.file_name().len())
                 .map(|file| file.path().to_string_lossy().into_owned())
                 .ok_or_else(|| ApiError::not_found("file_not_found", "this file is no longer here"))
         })
         .collect()
 }
 
-/// Le message tel que l'outil le reçoit : le texte, puis un chemin par ligne.
+/// Laisse finir l'extraction des PDF d'un message qui part, sans jamais le retenir plus longtemps.
+pub async fn settle(paths: &Paths, session: &str, ids: &[String]) {
+    let Ok(originals) = find(paths, session, ids) else { return };
+    let until = tokio::time::Instant::now() + pdf::ON_SEND;
+    for original in originals {
+        let left = until.saturating_duration_since(tokio::time::Instant::now());
+        pdf::wait(Path::new(&original), left).await;
+    }
+}
+
+/// Le message tel que l'outil le reçoit : le texte, puis un chemin par ligne. Un PDF dont le texte a
+/// été tiré en donne deux, ce texte puis l'original.
 pub fn attach(paths: &Paths, session: &str, text: &str, ids: &[String]) -> ApiResult<String> {
     if ids.is_empty() {
         return Ok(text.to_owned());
     }
-    let listed = find(paths, session, ids)?.join("\n");
+    let mut listed = Vec::new();
+    for original in find(paths, session, ids)? {
+        let path = Path::new(&original);
+        listed.push(match pdf::state(path) {
+            Some(FileText::Extracted) => {
+                let text = pdf::beside(path);
+                format!("{}\n{original}{ORIGINAL}", text.display())
+            }
+            Some(FileText::Missing) => format!("{original}{UNREAD}"),
+            None => original,
+        });
+    }
     let text = text.trim_end();
     // Un message qui commencerait par « / » serait pris pour une commande.
-    Ok(match (text.is_empty(), ids.len()) {
-        (false, _) => format!("{text}\n{listed}"),
-        (true, 1) => format!("Fichier joint :\n{listed}"),
-        (true, _) => format!("Fichiers joints :\n{listed}"),
-    })
+    let lead = match (text.is_empty(), ids.len()) {
+        (false, _) => text,
+        (true, 1) => "Fichier joint :",
+        (true, _) => "Fichiers joints :",
+    };
+    Ok(format!("{lead}\n{}", listed.join("\n")))
 }
 
 pub fn forget(paths: &Paths, session: &str) {
@@ -211,8 +249,10 @@ pub fn sweep(paths: &Paths) {
     for session in entries(&root(paths)) {
         for folder in entries(&session) {
             let mut emptied = false;
-            for file in entries(&folder) {
-                if older(&file, KEPT) {
+            let files = entries(&folder);
+            // Le texte d'un PDF, écrit un peu après lui, part avec lui.
+            if files.iter().any(|file| older(file, KEPT)) {
+                for file in files {
                     emptied |= std::fs::remove_file(file).is_ok();
                 }
             }
