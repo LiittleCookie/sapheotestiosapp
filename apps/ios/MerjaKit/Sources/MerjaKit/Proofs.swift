@@ -1,6 +1,6 @@
 /// La preuve de fin mise en mots. Les mêmes que sur le Mac.
 public enum ProofWords {
-  public static let title = "Contrôles depuis la dernière modification"
+  public static let title = "Contrôles"
   public static let run = "Lancer les contrôles"
 
   /// Un état qu'un agent plus récent ajouterait n'est jamais lu comme un succès.
