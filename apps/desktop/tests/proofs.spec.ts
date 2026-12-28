@@ -18,19 +18,18 @@ test("preuve de fin : ce qui a tourné, son détail, puis lancer ce qui manque",
   page,
   stage,
 }) => {
-  // La session simulée arrive avec une modification et `npm test` notés il y a six minutes, et des
-  // fichiers plus récents sur le disque : ses tests sont dépassés.
+  // La session simulée a lancé `npm test`, puis des sous-agents : rien ne dit ce qu'ils ont fait.
   await setup(page, stage, "done");
   await talk(page, "bonjour");
 
   const line = page.getByRole("button", { name: /^Preuve de fin : / });
-  await expect(line).toContainText("Tests à relancer", { timeout: 30_000 });
+  await expect(line).toContainText("Tests non confirmés", { timeout: 30_000 });
   await shoot(page, "preuve");
   await line.focus();
   await line.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Contrôles depuis la dernière modification" });
-  await expect(dialog).toContainText("Code modifié depuis");
-  await expect(dialog).toContainText("npm test");
+  await expect(dialog).toContainText("Peut-être lancé par un script ou un sous-agent");
+  await expect(dialog).toContainText("Build non confirmé");
   await shoot(page, "preuve-detail");
 
   const sent = page.waitForRequest((request) => (request.postData() ?? "").includes("/proofs/run"));
