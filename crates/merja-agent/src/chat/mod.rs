@@ -66,15 +66,10 @@ const FOLDERS_EVERY: Duration = Duration::from_millis(500);
 /// Entre le collage et Entrée : l'outil doit avoir pris le texte.
 const PASTE_PAUSE: Duration = Duration::from_millis(150);
 /// Jointe une fois au premier message de Gemini et Vibe ; retirée du fil montré par les apps.
-pub(crate) const NOTE: &str = "[Merja : pour attendre, jamais de boucle ni de sleep : lance \
-                               `merja wait port 3000` (ou `checks PR`, `session NOM`) puis finis ton \
-                               tour, un message te relancera.]";
+pub(crate) const NOTE: &str = "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera.]";
 /// La même, pour une session qui lance ses commandes sans demander. Ailleurs, `via-merja` ferait
 /// redemander des autorisations déjà données : il n'est pas proposé.
-pub(crate) const FREE_NOTE: &str = "[Merja : pour attendre, jamais de boucle ni de sleep : lance \
-                                    `merja wait port 3000` (ou `checks PR`, `session NOM`) puis finis \
-                                    ton tour, un message te relancera. Tests ou build : lance-les par \
-                                    `via-merja commande`, sortie abrégée.]";
+pub(crate) const FREE_NOTE: &str = "[Merja : pour attendre, ni boucle ni sleep : lance `merja wait port 3000` (ou `checks 12` pour une PR, `session nom`) puis finis ton tour, un message te relancera. Tests, build : lance-les par `via-merja commande`, sortie abrégée.]";
 
 /// Le message sans la note que Merja y a jointe.
 pub(crate) fn unnoted(text: &str) -> &str {

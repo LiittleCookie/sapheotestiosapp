@@ -198,7 +198,7 @@ Dans les sessions d'outils que Merja ouvre, deux commandes sont en tête du PATH
 l'outil) :
 
 ```
-merja wait checks PR | port N | session NOM  [--minutes N]
+merja wait checks 12 | port 3000 | session nom  [--minutes N]
 merja cancel ID
 via-merja commande args…          sortie abrégée, code conservé
 via-merja --later commande args…  Merja écrit à la fin

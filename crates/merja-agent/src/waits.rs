@@ -318,8 +318,9 @@ impl Waits {
         match event {
             WaitEvent::Checks => {
                 let digits = target.trim_start_matches('#');
-                let number: u32 =
-                    digits.parse().map_err(|_| target_invalid("a PR number is expected"))?;
+                let number: u32 = digits
+                    .parse()
+                    .map_err(|_| target_invalid("a PR number is expected, such as 12"))?;
                 let project = PathBuf::from(&session.cwd);
                 let checks = github::checks(&app.paths.home, &project, number).await?;
                 // Juste après un envoi, GitHub montre encore les contrôles du commit d'avant : seule
@@ -330,7 +331,8 @@ impl Waits {
             }
             WaitEvent::Port => {
                 let port = target.parse().ok().filter(|port| *port > 0);
-                let port: u16 = port.ok_or_else(|| target_invalid("a port is expected"))?;
+                let port: u16 =
+                    port.ok_or_else(|| target_invalid("a port number is expected, such as 3000"))?;
                 let result = answers(port).await.then(|| format!("le port {port} répond"));
                 Ok((What::Port { port }, port.to_string(), result))
             }
@@ -493,6 +495,8 @@ fn refusal(error: &ApiError) -> String {
         "github_signed_out" => "gh n'est pas connecté à GitHub.".to_owned(),
         "not_on_github" => "Ce dossier n'a pas de dépôt sur GitHub.".to_owned(),
         "waits_full" => "Déjà 10 attentes : annules-en une.".to_owned(),
+        "pull_not_found" => "Aucune PR de ce numéro dans ce dépôt.".to_owned(),
+        "session_not_found" => "Aucune session de ce nom.".to_owned(),
         _ => format!("Refusé : {error}"),
     }
 }

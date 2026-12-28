@@ -198,7 +198,7 @@ In the tool sessions Merja opens, two commands come first in the PATH (the tool 
 messages are in French:
 
 ```
-merja wait checks PR | port N | session NAME  [--minutes N]
+merja wait checks 12 | port 3000 | session name  [--minutes N]
 merja cancel ID
 via-merja command args…          shortened output, exit code kept
 via-merja --later command args…  Merja writes when it ends

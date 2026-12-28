@@ -42,7 +42,7 @@ const DRAIN: Duration = Duration::from_secs(2);
 const ANSWER_LIMIT: Duration = Duration::from_secs(60);
 
 const HELP: &str = "\
-merja wait checks PR | port N | session NOM  [--minutes N]
+merja wait checks 12 | port 3000 | session nom  [--minutes N]
 merja cancel ID
 via-merja commande args…          sortie abrégée, code conservé
 via-merja --later commande args…  Merja écrit à la fin";
@@ -165,7 +165,11 @@ fn minutes(words: &[OsString]) -> Option<Option<u32>> {
 pub fn main(arguments: &[OsString]) -> ExitCode {
     let first = arguments.first().and_then(|word| word.to_str());
     match (first, arguments.get(1..).unwrap_or_default()) {
-        (None | Some("help" | "--help" | "-h"), _) => {
+        (None | Some("help" | "--help" | "-h"), _) | (Some("wait"), []) => {
+            say(HELP);
+            ExitCode::SUCCESS
+        }
+        (Some(_), [flag]) if flag == "--help" || flag == "-h" => {
             say(HELP);
             ExitCode::SUCCESS
         }
