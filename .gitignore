@@ -13,3 +13,5 @@ apps/ios/Config/Local.xcconfig
 apps/ios/MerjaKit/.build/
 xcuserdata/
 apps/ios/TestFlight/
+.wrangler/
+.dev.vars*

@@ -233,7 +233,7 @@ A single Live Activity sums up the whole server: the most important session, its
 request. It offers the short answers. With the phone locked, iOS asks for Face ID before sending.
 
 - App open: it keeps the activity up to date itself.
-- App closed: your server writes it, provided it has the [push key](#pushes-from-the-server).
+- App closed: [your server](#pushes-from-the-server) writes it.
 - An activity lives eight hours at most; Merja starts another one before that if an agent is still working.
 - One activity per server: duplicates, and those of a removed server, end when the app opens. Once swiped away, it does not
   come back before you next return to the app.
@@ -283,24 +283,32 @@ Once the entitlement is granted:
 
 ## Pushes from the server
 
-Notifying an iPhone whose app is closed goes through Apple. Your server writes to Apple itself, with a key from
-your developer account.
+Notifying an iPhone whose app is closed goes through Apple, which only accepts a message signed by the app's publisher. There is
+nothing to set up: allow notifications, and your server goes through the **Merja relay**, which signs for it. Agent with
+`push.relay`; update an older one. *Réglages → Envois du serveur* (settings, pushes from the server) sends a test notification.
+
+- **What your server encrypts** (AES-256-GCM), with a key only this iPhone and your server know: the server's name, the sessions'
+  names, the command to allow. Neither the relay nor Apple can read it.
+- **What the relay and Apple see**: a generic text, « Un agent vous attend » (an agent is waiting for you), the kind of event, the
+  sound, technical identifiers, the time and the size of the message. The relay also sees your server's IP address.
+- **What the relay keeps**: nothing. It has no database and no log, and refuses any message that would carry readable text.
+- **Who can use it**: the Merja app on a real iPhone. It proves this once with Apple (App Attest), receives a permit and hands it to
+  your servers.
+- Through the relay, the progress of a task reaches the island at most once a minute. A question, an end or a limit leaves at once.
+
+### With your own key
+
+The relay does not recognise an app you signed yourself: empty `MERJA_RELAY` in `Config/Local.xcconfig`, and your server will write to
+Apple itself.
 
 1. On developer.apple.com, *Certificates, Identifiers & Profiles → Keys*, create a key with *Apple Push
    Notifications service (APNs)*. The `AuthKey_….p8` file can only be downloaded once.
 2. Put it in Files on the iPhone, then *Réglages → Envois du serveur*: choose it, fill in *Key ID* and *Team ID*.
 3. Send a test notification.
 
-What to know:
-
-- The content is encrypted (AES-256-GCM) with a key only this iPhone and your server know. Apple sees a generic
-  text, « Un agent vous attend », the kind of event, the sound, technical identifiers, the time and the size of the message.
-  Neither the server's name, nor the sessions' names, nor the command to allow.
-- The `.p8` key stays on the server, in a file only your user can read, and never comes back out. It allows
-  sending notifications to **all** the apps of your developer account: keep it on a server you trust, and revoke
-  it at Apple if in doubt.
-- It must come from the account that signed the app. With an app signed by someone else, pushes are impossible:
-  there is no shared merja.
+The `.p8` key stays on the server, in a file only your user can read, and never comes back out. It allows sending notifications to
+**all** the apps of your developer account: keep it on a server you trust, and revoke it at Apple if in doubt. A server that has a key
+never uses the relay.
 
 A request settled in under three seconds notifies no one. A task under twenty seconds starts no activity.
 

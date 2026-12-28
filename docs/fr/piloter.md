@@ -37,6 +37,7 @@ ancien ignore un champ qu'il ne connaît pas, sans le dire.
 | `projects.labels` | nom et note d'un worktree, couleur d'un projet |
 | `usage.limits` | limites Claude relevées sans session ouverte |
 | `accounts.rename` | nom d'un compte |
+| `push.relay` | `relay` dans l'inscription d'un iPhone : un serveur sans clé d'Apple passe par le relais |
 | `agent.rollback` | versions de l'agent, retour à la précédente |
 | `agent.release` | version publiée de l'agent, qu'il va chercher et installe lui-même |
 

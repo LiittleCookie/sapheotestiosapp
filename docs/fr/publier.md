@@ -87,8 +87,26 @@ sont envoyées par [Xcode Cloud](iphone.md#avec-xcode-cloud).
 Secrets GitHub : `APPLE_API_ISSUER`, `APPLE_API_KEY` et `APPLE_API_PRIVATE_KEY`, les mêmes que ci-dessus, et
 `APPLE_TEAM_ID`. La variable `MERJA_IOS_BUNDLE_ID` remplace l'identifiant du projet si besoin.
 
-La clé d'envoi des notifications (APNs) est une autre clé `.p8`. Elle va sur votre serveur, jamais dans GitHub :
-[iphone.md](iphone.md#envois-du-serveur).
+La clé d'envoi des notifications (APNs) est une autre clé `.p8`. Elle va dans le relais, ou sur
+[votre serveur](iphone.md#avec-votre-propre-clé), jamais dans GitHub.
+
+## Relais des notifications
+
+`apps/relay` tourne sur Cloudflare Workers, à l'adresse écrite dans `wrangler.jsonc` et dans `MERJA_RELAY` (`Config/Merja.xcconfig`). Le
+nom de domaine doit être géré par ce compte Cloudflare.
+
+```bash
+cd apps/relay && npm ci && npm run typecheck && npm test
+npm run wrangler -- login --device --scopes account:read user:read workers_scripts:write workers_routes:write zone:read
+npm run deploy
+openssl rand -base64 48 | npm run wrangler -- secret put PERMIT_SECRET   # une seule fois : le changer annule tous les permis
+```
+
+Puis les trois secrets d'Apple, `APNS_KEY` (contenu du `.p8`), `APNS_KEY_ID` et `APNS_TEAM_ID`, chacun par `wrangler secret put`. `BLOCKED`,
+facultatif, liste les numéros de permis refusés.
+
+- Un nouveau champ dans un message se publie **ici avant l'agent**, sinon il est refusé (`BadShape`).
+- Offre gratuite : 100 000 requêtes par jour. Au-delà, les envois s'arrêtent jusqu'à minuit UTC.
 
 ## Rendre un dépôt public
 

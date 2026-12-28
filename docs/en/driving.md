@@ -37,6 +37,7 @@ field it does not know.
 | `projects.labels` | name and note of a worktree, color of a project |
 | `usage.limits` | Claude limits read without an open session |
 | `accounts.rename` | name of an account |
+| `push.relay` | `relay` when an iPhone registers: a server without an Apple key goes through the relay |
 | `agent.rollback` | agent versions, return to the previous one |
 | `agent.release` | published version of the agent, which it fetches and installs by itself |
 
