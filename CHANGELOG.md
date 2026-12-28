@@ -15,6 +15,8 @@
 
 - Agent : les images et fichiers joints s'effacent bien après sept jours, même si vous n'en joignez plus d'autres.
   / Agent: attached images and files are now erased after seven days even if you attach no others.
+- iPhone : l'écran des sons montre bien vos choix quand vous y revenez. Il pouvait afficher les précédents, puis les remettre.
+  / iPhone: the sounds screen shows your choices when you come back to it. It could show the former ones, then put them back.
 
 ## 0.7.0, 27/12/2026
 

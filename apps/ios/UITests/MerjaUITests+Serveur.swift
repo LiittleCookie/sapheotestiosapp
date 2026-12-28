@@ -61,7 +61,7 @@ extension MerjaUITests {
     settle()
     shoot("30 liaison")
     join.tap()
-    let allow = home.buttons["Autoriser"]
+    let allow = home.buttons["Allow"]
     if allow.waitForExistence(timeout: 8) { allow.tap() }
     let server = find("Serveur d'essai, relié")
     if !server.waitForExistence(timeout: 15), app.buttons["Détail technique"].exists {

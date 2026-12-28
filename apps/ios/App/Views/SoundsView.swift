@@ -52,6 +52,11 @@ struct SoundsView: View {
         .listRowBackground(Ink.card)
     }
     .page().navigationTitle("Sons").toolbarTitleDisplayMode(.inline)
+    // L'écran des réglages prépare celui-ci d'avance : au retour, il rendrait les choix d'avant, et le suivant les écraserait.
+    .onAppear {
+      sounds = .current
+      volume = Double(sounds.volume)
+    }
   }
 
   private func row(_ moment: SoundMoment) -> some View {
