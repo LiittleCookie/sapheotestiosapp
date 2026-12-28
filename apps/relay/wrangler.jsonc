@@ -6,7 +6,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "push.hugoinformatique.fr", "custom_domain": true }],
-  "vars": { "BUNDLE": "fr.hugoinformatique.merja.ios" },
+  // L'app publiée garde l'identifiant de sa fiche App Store Connect, qui ne peut plus changer : pas celui de Merja.xcconfig.
+  "vars": { "BUNDLE": "fr.hugoinformatique.relay.ios" },
   // Rien n'est journalisé : ni adresse, ni jeton, ni contenu.
   "observability": { "enabled": false },
   "ratelimits": [
