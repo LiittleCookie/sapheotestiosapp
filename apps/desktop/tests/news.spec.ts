@@ -42,12 +42,20 @@ test.describe("nouveautés", () => {
     await page.getByRole("button", { name: "Réglages" }).click();
     await page.getByRole("button", { name: "Nouveautés" }).click();
     // Le bouton suit les notes de la version en cours ; `news.test.tsx` vérifie où mène chacun.
-    const tried = notes[0]?.items.find((item) => "open" in item && item.on.includes("mac"));
-    await dialog.getByRole("button", { name: `Essayer : ${tried?.title}` }).click();
+    const tried = notes[0]?.items.find(
+      (item) => "open" in item && item.kind === "new" && item.on.includes("mac"),
+    );
+    await expect(dialog).toContainText(notes[0]?.title ?? "");
+    if (!tried) {
+      // Une version sans nouveauté à ouvrir sur le Mac : celles de l'iPhone se lisent, sans bouton.
+      await expect(dialog.getByRole("button", { name: /^Essayer :/ })).toHaveCount(0);
+      return;
+    }
+    await dialog.getByRole("button", { name: `Essayer : ${tried.title}` }).click();
     await expect(dialog).toBeHidden();
     // Certaines nouveautés sont dans les réglages, déjà ouverts : la page défile jusqu'à leur section.
     const sections: Record<string, string> = { sounds: "Sons" };
-    const section = sections[tried?.open ?? ""];
+    const section = sections[tried.open ?? ""];
     if (section) {
       await expect(page.getByRole("heading", { name: section, exact: true })).toBeInViewport();
     } else await expect(page.getByRole("button", { name: "Nouveautés" })).toBeHidden();
