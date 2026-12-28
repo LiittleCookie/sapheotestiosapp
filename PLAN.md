@@ -46,7 +46,7 @@ L'essentiel est codé et testé sous Linux. Ce qui manque presque partout est l'
 | 34. Agents lancés hors de Merja | codé, essayé avec les vrais Claude Code, Codex et Mistral Vibe | une session Gemini connectée se lit et se pilote en mode chat |
 | 35. Piloter l'agent depuis un autre programme | codé, essayé par la socket locale | un autre outil ouvre, suit et ferme ses sessions pendant une semaine sans passer par tmux |
 | 36. Limites et choix du compte | codé, relevé essayé sur de vrais comptes, équipe comprise | sur un vrai choix, le compte conseillé est celui dont le reste allait être perdu |
-| 37. Effort conseillé | en cours | un débutant ouvre une session avec un effort adapté sans connaître le mot « effort » |
+| 37. Effort conseillé | codé sur le Mac et l'iPhone ; lecture et changement essayés avec les vrais outils | un débutant ouvre une session avec un effort adapté sans connaître le mot « effort » |
 | 38. Attendre sans boucle, sorties courtes | non commencée | un agent de chaque outil attend une CI sans boucle et reprend seul |
 | 39. Passation et changement de sujet | non commencée | une session neuve reprend le travail sans rien réexpliquer, y compris de Claude vers Codex |
 | 40. PDF en texte | non commencée | la même question sur le même PDF reçoit une réponse aussi juste avec nettement moins de tokens, avec les quatre outils |
@@ -87,6 +87,7 @@ hook propre à un outil n'est qu'un complément. Un outil qui ne sait pas faire 
 
 ## Pas encore testé
 
+- Effort changé depuis l'app dans une vraie session Codex, et sur un vrai Mac ou un vrai iPhone.
 - Gemini connecté à un vrai compte. Une limite atteinte suivie d'un nouveau relevé.
 - Tâches programmées, retour en arrière et tickets avec de vrais agents et un vrai dépôt GitHub.
 - Panneau de la barre de menus utilisé à la main sur un Mac.
