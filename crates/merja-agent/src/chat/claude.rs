@@ -21,6 +21,7 @@ use serde_json::Value;
 use self::tail::Tail;
 use self::tools::{plain, without_block};
 use super::thread::Thread;
+use crate::captures;
 use crate::util::cut;
 
 const TEXT_LIMIT: usize = 100_000;
@@ -515,6 +516,10 @@ impl Parser {
     /// Message écrit pendant le travail, remis au modèle en cours de tour.
     fn attachment(&mut self, record: &Value, at: Option<i64>, thread: &mut Thread) {
         let attachment = &record["attachment"];
+        if attachment["type"] == "hook_additional_context" {
+            self.reduced(attachment, thread);
+            return;
+        }
         if attachment["type"] != "queued_command" || attachment["origin"]["kind"] != "human" {
             return;
         }
@@ -522,6 +527,17 @@ impl Parser {
         let (text, images) = without_marks(&text);
         if let Some(id) = record["uuid"].as_str().filter(|_| !text.is_empty() || images > 0) {
             thread.put(id, at, ChatContent::User { text, images });
+        }
+    }
+
+    /// Une capture que Merja a réduite le dit dans le détail de sa lecture.
+    fn reduced(&mut self, attachment: &Value, thread: &mut Thread) {
+        let note = attachment["content"][0].as_str().and_then(captures::noted);
+        let index = attachment["toolUseID"].as_str().and_then(|id| self.index.get(id));
+        if let (Some(note), Some(&index)) = (note, index) {
+            let call = &mut self.calls[index];
+            call.tool.output = Some(note);
+            thread.put(&call.id, call.at_ms, ChatContent::Tool(call.tool.clone()));
         }
     }
 

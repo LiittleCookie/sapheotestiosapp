@@ -7,6 +7,7 @@ struct ToolsView: View {
   @Environment(ServerStore.self) private var store
   @State private var updatesAlone: Bool?
   @State private var trustsFolders: Bool?
+  @State private var lightCaptures: Bool?
 
   var body: some View {
     List {
@@ -25,6 +26,14 @@ struct ToolsView: View {
           if let trustsFolders { Toggle("Approuver les nouveaux dossiers", isOn: Binding { trustsFolders } set: { choose(trust: $0) }).tint(Ink.action) }
         } footer: {
           Note("Une mise à jour attend qu’aucune session ne se serve de l’outil. Approuver les dossiers évite une question à chaque ouverture, mais un dossier peut contenir des réglages qui lancent du code.")
+        }
+        .listRowBackground(Ink.card)
+      }
+      if let lightCaptures {
+        Section {
+          Toggle("Alléger les captures d’écran", isOn: Binding { lightCaptures } set: { choose(captures: $0) }).tint(Ink.action)
+        } footer: {
+          Note("Claude Code et Codex lisent les captures en plus petit, avec les modèles qui y trouvent autant de défauts. Un écran inchangé n’est pas renvoyé. L’original reste intact, et vos propres images ne sont pas touchées.")
         }
         .listRowBackground(Ink.card)
       }
@@ -71,13 +80,18 @@ struct ToolsView: View {
     // Un agent plus ancien ne connaît pas ces réglages : ils ne s'affichent pas.
     async let updates = try? store.api.autoUpdate()
     async let trust = try? store.api.trustsFolders()
-    (updatesAlone, trustsFolders) = await (updates, trust)
+    async let captures = try? store.api.lightCaptures()
+    (updatesAlone, trustsFolders, lightCaptures) = await (updates, trust, captures)
     _ = await (tools, assistants, accounts, needs)
   }
 
   private func choose(updates: Bool) {
     updatesAlone = updates
     Task { if await model.attempt({ try await store.api.set(autoUpdate: updates) }) == nil { updatesAlone = !updates } }
+  }
+  private func choose(captures: Bool) {
+    lightCaptures = captures
+    Task { if await model.attempt({ try await store.api.set(lightCaptures: captures) }) == nil { lightCaptures = !captures } }
   }
   private func choose(trust: Bool) {
     trustsFolders = trust

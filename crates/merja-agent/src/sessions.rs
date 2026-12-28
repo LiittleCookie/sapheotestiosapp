@@ -1337,6 +1337,9 @@ impl Sessions {
             quick.map(|event| (event.to_owned(), hook(5))).into_iter().collect();
         // Une demande peut attendre toute une nuit.
         hooks.insert(crate::chat::hook::PERMISSION.to_owned(), hook(86_400));
+        let mut read = hook(5);
+        read[0]["matcher"] = serde_json::json!("Read");
+        hooks.insert(crate::chat::hook::READ.to_owned(), read);
         let mut settings = serde_json::json!({
             "statusLine": { "type": "command", "command": statusline },
             "hooks": hooks,

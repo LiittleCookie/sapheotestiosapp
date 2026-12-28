@@ -6,6 +6,7 @@ pub mod aiconfig;
 pub mod app;
 pub mod assistants;
 pub mod auth;
+pub mod captures;
 pub mod chat;
 pub mod config;
 pub mod dropbox;

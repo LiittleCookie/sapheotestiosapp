@@ -27,6 +27,8 @@ n'en montre pas l'option.
 | Voir ce que pèse une session au départ | mesuré | estimé | indisponible | estimé, après une session | indisponible |
 | Couper une skill pour un projet | natif | natif | indisponible | natif | indisponible |
 | Couper un serveur MCP pour un projet | natif | natif, s'il est dans vos réglages | indisponible | indisponible, il n'y pèse que son nom | indisponible |
+| Lire une capture d'écran en plus petit | natif, avec Opus et Sonnet | par outil MCP, captures de téléphone | indisponible | indisponible | indisponible |
+| Ne pas relire un écran inchangé | natif | par outil MCP | indisponible | indisponible | indisponible |
 
 ## Attendre sans boucle
 
@@ -74,6 +76,29 @@ caractères.
 Mesuré sur un article de 15 pages et quatre questions, réponses justes dans tous les cas : l'IA répond en 6 à 8 secondes au lieu de 20 à
 23, et Claude Code comme Codex relisent trois à cinq fois moins de contexte. Vibe n'y gagne que du temps. Sur un document de deux pages,
 le gain est petit.
+
+## Les captures d'écran
+
+Un agent qui contrôle une page relit beaucoup de captures, souvent plus grandes qu'il n'en a besoin. Merja les réduit au moment où l'IA
+les lit. Le fichier n'est pas modifié.
+
+- **Taille** : un écran d'ordinateur passe à 60 % de sa largeur, une capture de téléphone à 468 points. Une page entière, très haute, une
+  petite image et les images que vous joignez restent telles quelles.
+- **Pleine taille** : l'IA l'obtient en relisant le même fichier, si un texte reste illisible.
+- **Écran inchangé** : quand une capture est identique, au pixel près, à une autre déjà lue dans la conversation, l'IA l'apprend par une
+  phrase au lieu de recevoir l'image. Après un résumé de la conversation, Merja oublie ce qu'elle a vu.
+- **Selon le modèle** : Opus et Sonnet pour Claude Code. Haiku manque des défauts sur une image réduite, il garde donc la pleine taille,
+  comme tout modèle qui n'a pas été mesuré. Codex, avec astra et luna, ne réduit que les captures de téléphone, à 780 points : sur un
+  écran d'ordinateur, le gain était mince et il redemandait la pleine taille.
+
+La conversation l'indique dans le détail de la lecture. *Réglages → Outils IA → Alléger les captures d'écran* coupe le tout.
+
+Mesuré sur deux écrans d'essai de huit défauts chacun. Claude Code avec Opus et Sonnet : la moitié des jetons en moins pour un écran
+d'ordinateur, les trois quarts pour un téléphone, avec 7 et 8 défauts trouvés comme en pleine taille. Une exception : une faute de frappe
+que Sonnet a vue une fois sur trois en pleine taille, et jamais sur l'image réduite. Codex : environ 1 900 jetons de moins par capture de téléphone,
+autant de défauts. Mistral Vibe n'en trouve presque plus sur un écran réduit, et un écran inchangé est trop rare pour couvrir le poids
+de la fonction : elle n'y est pas. Gemini CLI n'est pas concerné : d'après sa documentation, une image y pèse le même nombre de jetons
+quelle que soit sa taille.
 
 ## Le poids de départ
 

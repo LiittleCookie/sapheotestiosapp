@@ -479,6 +479,8 @@ By hand, with "Mettre à jour" (update). If Merja sessions are using the tool, t
 
 Automatically, by ticking "Mettre à jour mes outils automatiquement" (update my tools automatically) in the settings. The box is unticked by default. The agent checks every 30 minutes, even when the Mac is closed. It only updates a tool when no session is using it, in Merja or elsewhere under your user. After an attempt, it waits 24 hours before trying the same one again.
 
+"Alléger les captures d'écran" (lighter screenshots), ticked by default, has Claude Code and Codex read smaller screenshots, without changing the files. [When, and with which models](tools.md#screenshots).
+
 Merja does not update some copies, for example an npm tool you installed yourself. Another tool with neither an update command nor an npm package is only updated by hand.
 
 ## Several accounts

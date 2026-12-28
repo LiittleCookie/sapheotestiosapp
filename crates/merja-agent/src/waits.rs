@@ -531,21 +531,20 @@ pub fn tools() -> Vec<Value> {
     ]
 }
 
-/// Consignes du serveur MCP. `command` : chemin de `via-merja`, pour Codex qui ne l'a pas dans son PATH.
+/// Consignes du serveur MCP.
+pub const GUIDE: &str = "Pour attendre, jamais de boucle ni de sleep : appelle notify_when, puis finis \
+    ton tour. Merja t'écrit quand c'est prêt.";
+
+/// Les mêmes pour Codex, qui n'en montre que les 250 premiers caractères au modèle. `command` : chemin
+/// de `via-merja`, qu'il n'a pas dans son PATH. `more` : une consigne d'une ligne, ou rien.
 #[must_use]
-pub fn guide(command: Option<&Path>) -> String {
-    let mut guide =
-        "Pour attendre, jamais de boucle ni de sleep : appelle notify_when, puis finis \
-                     ton tour. Merja t'écrit quand c'est prêt."
-            .to_owned();
-    if let Some(command) = command {
-        let command = command.display();
-        guide += &format!(
-            " Tests, build ou commande longue : lance-les par `{command} commande args`, sortie \
-             abrégée (`--later` avant la commande : Merja t'écrit à la fin)."
-        );
-    }
-    guide
+pub fn codex_guide(command: &Path, more: &str) -> String {
+    format!(
+        "Pour attendre, ni boucle ni sleep : notify_when, puis finis ton tour, Merja t'écrira. {more}\
+         Tests, build ou commande longue : passe par `{} commande args`, sortie abrégée (`--later` \
+         avant la commande : Merja t'écrit à la fin).",
+        command.display()
+    )
 }
 
 /// Appel d'un des outils donnés à toute session. `None` : ce n'en est pas un.

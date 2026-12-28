@@ -52,7 +52,7 @@ L'essentiel est codé et testé sous Linux. Ce qui manque presque partout est l'
 | 40. PDF en texte | codé sur le Mac et l'iPhone ; réponses aussi justes, trois à cinq fois moins de contexte relu par Claude Code et Codex sur un article de 15 pages, du temps seulement pour Vibe ; Gemini à prouver | la même question sur le même PDF reçoit une réponse aussi juste avec nettement moins de tokens, avec les quatre outils |
 | 41. Preuve de fin | codée sur le Mac et l'iPhone ; aucun faux vert avec de vrais Claude Code, Codex et Vibe (tests passés, code modifié ensuite, sortie coupée, contrôles demandés) ; Gemini à prouver | aucun faux vert sur des journaux d'essai de chaque outil |
 | 42. Poids de départ | codée sur le Mac et l'iPhone ; coupures prouvées avec de vraies sessions Claude Code, Codex et Vibe, à 1 % près de la première réponse pour Claude Code ; un serveur MCP coupé dans une conversation Codex à prouver, Gemini ne le permet pas | le poids affiché est proche du contexte réel de la première réponse, et une coupure le fait baisser |
-| 43. Captures allégées | non commencée | moins de tokens par contrôle visuel, et les défauts d'un écran d'essai sont toujours repérés |
+| 43. Captures allégées | codée ; mesurée avec Claude Code (Opus, Sonnet) et Codex (astra, luna), autant de défauts trouvés ; écartée pour Haiku et Mistral Vibe, sans objet pour Gemini CLI ; Fable à prouver | moins de tokens par contrôle visuel, et les défauts d'un écran d'essai sont toujours repérés |
 
 ### Étapes 37 à 43 : de meilleurs résultats, avec moins de tokens
 

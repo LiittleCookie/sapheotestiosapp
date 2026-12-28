@@ -127,6 +127,16 @@ test("mise à jour : la session ouverte est fermée, puis rouverte avec la nouve
   await expect(
     page.getByRole("checkbox", { name: "Mettre à jour mes outils automatiquement" }),
   ).not.toBeChecked();
+  const captures = page.getByRole("checkbox", { name: "Alléger les captures d’écran" });
+  await expect(captures).toBeChecked();
+  await captures.scrollIntoViewIfNeeded();
+  await shoot(page, "reglages-captures");
+  // La case suit la réponse du serveur.
+  await captures.click();
+  await expect(captures).not.toBeChecked();
+  await nav.getByRole("button", { name: "Skills" }).click();
+  await nav.getByRole("button", { name: "Réglages" }).click();
+  await expect(captures).not.toBeChecked();
   await tool.scrollIntoViewIfNeeded();
   await shoot(page, "reglages-outils");
 

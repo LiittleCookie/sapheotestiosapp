@@ -2,7 +2,9 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use merja_protocol::sessions::Session;
 use merja_protocol::system::{Job, Topic};
-use merja_protocol::tools::{Accounts, AddAccount, AutoUpdate, RenameAccount, Tool, ToolId};
+use merja_protocol::tools::{
+    Accounts, AddAccount, AutoUpdate, LightCaptures, RenameAccount, Tool, ToolId,
+};
 use merja_protocol::usage::Usage;
 use serde::Deserialize;
 
@@ -78,6 +80,24 @@ pub async fn set_auto_update(
         .map_err(|error| ApiError::internal("cannot save the settings", error))?;
     app.upkeep.notify_one();
     app.events.changed(Topic::Tools, None);
+    Ok(axum::Json(request))
+}
+
+/// Captures allégées. Capacité `captures`.
+#[utoipa::path(get, path = "/v1/tools/captures", responses((status = 200, body = LightCaptures)), security(("token" = [])))]
+pub async fn light_captures(State(app): Shared) -> axum::Json<LightCaptures> {
+    axum::Json(LightCaptures { enabled: app.config.get().light_captures })
+}
+
+/// Active ou coupe l'allègement, dès la capture suivante.
+#[utoipa::path(put, path = "/v1/tools/captures", request_body = LightCaptures, responses((status = 200, body = LightCaptures)), security(("token" = [])))]
+pub async fn set_light_captures(
+    State(app): Shared,
+    Json(request): Json<LightCaptures>,
+) -> ApiResult<axum::Json<LightCaptures>> {
+    app.config
+        .update(|settings| settings.light_captures = request.enabled)
+        .map_err(|error| ApiError::internal("cannot save the settings", error))?;
     Ok(axum::Json(request))
 }
 

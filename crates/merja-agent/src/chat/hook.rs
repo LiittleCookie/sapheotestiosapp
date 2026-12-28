@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::captures;
 use crate::paths::Paths;
 use crate::team::NOTICE;
 use crate::usage::current_session;
@@ -20,6 +21,8 @@ pub const ROUTE: &str = "/admin/hook";
 pub const MAX_INPUT: usize = 16 * 1024 * 1024;
 /// Événement dont la réponse décide quelque chose : lui seul attend.
 pub const PERMISSION: &str = "PermissionRequest";
+/// Une lecture vient d'être faite, avec l'accord habituel de l'outil.
+pub const READ: &str = "PostToolUse";
 const SHORT: Duration = Duration::from_secs(2);
 /// Temps laissé à l'agent pour revenir d'un redémarrage.
 const RETURN_LIMIT: Duration = Duration::from_secs(300);
@@ -55,6 +58,17 @@ pub fn run() {
     let Ok(paths) = Paths::from_env() else { return };
     let Some(session) = current_session(&paths) else { return };
     let Ok(input) = serde_json::from_slice::<Value>(&input) else { return };
+    match input["hook_event_name"].as_str() {
+        // Réglé ici, sans l'agent : une image ne fait pas le détour, et rien d'autre ne l'intéresse.
+        Some(READ) => {
+            if let Some(answer) = captures::after_read(&paths, &session, &input) {
+                let _ = writeln!(std::io::stdout(), "{answer}");
+            }
+            return;
+        }
+        Some("SessionStart") => captures::started(&paths, &session, &input),
+        _ => {}
+    }
     let waits = input["hook_event_name"] == PERMISSION;
     let Ok(id) = random_hex(8) else { return };
     let mut call = HookCall { session, id, retry: false, input };

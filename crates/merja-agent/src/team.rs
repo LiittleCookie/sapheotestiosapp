@@ -30,7 +30,7 @@ use crate::error::ApiError;
 use crate::git;
 use crate::paths::Paths;
 use crate::util::now_ms;
-use crate::{shortcmd, topic, waits};
+use crate::{captures, shortcmd, topic, waits};
 
 /// Sous-commande de `merja-agent`.
 pub const COMMAND: &str = "team";
@@ -124,6 +124,14 @@ pub fn run(socket: &Path, session: &str) -> ExitCode {
         let Ok(message) = serde_json::from_str::<Value>(&line) else { continue };
         // Une annonce n'attend pas de réponse.
         let Some(id) = message.get("id").cloned() else { continue };
+        // Une image ne fait pas le détour par l'agent.
+        if let Some(answer) = capture(session, &id, &message) {
+            let mut output = std::io::stdout().lock();
+            if writeln!(output, "{answer}").and_then(|()| output.flush()).is_err() {
+                break;
+            }
+            continue;
+        }
         let call = TeamCall { session: session.to_owned(), message };
         let answer = forward(socket, &call).unwrap_or_else(|| {
             let problem = "Merja n'a pas répondu. La demande a pu être faite : vérifie avec \
@@ -136,6 +144,19 @@ pub fn run(socket: &Path, session: &str) -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+fn capture(session: &str, id: &Value, message: &Value) -> Option<Value> {
+    let params = &message["params"];
+    if message["method"] != "tools/call" || params["name"] != captures::TOOL {
+        return None;
+    }
+    let read = Paths::from_env().map_err(|error| error.to_string());
+    let read = read.and_then(|paths| captures::call(&paths, session, params));
+    let failed = read.is_err();
+    let content = read.unwrap_or_else(|text| vec![json!({ "type": "text", "text": text })]);
+    let result = json!({ "content": content, "isError": failed });
+    Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
 }
 
 fn forward(socket: &Path, call: &TeamCall) -> Option<Value> {
@@ -244,6 +265,12 @@ pub async fn answer(app: Arc<App>, call: TeamCall) -> Value {
         "tools/list" => {
             let mut list = waits::tools();
             list.push(topic::tool());
+            // Claude Code n'en a pas besoin : son hook allège toutes les captures.
+            let session_kind = app.sessions.get(&session).map(|session| session.kind);
+            let codex = session_kind.is_ok_and(|kind| kind == SessionKind::Codex);
+            if codex && app.config.get().light_captures {
+                list.push(captures::tool());
+            }
             if Team::of(&app, &session).is_ok() {
                 list.extend(tools().as_array().cloned().unwrap_or_default());
             }
@@ -276,8 +303,13 @@ pub async fn answer(app: Arc<App>, call: TeamCall) -> Value {
 fn guide(app: &App, session: &str) -> String {
     let Ok(session) = app.sessions.get(session) else { return String::new() };
     let codex = session.kind == SessionKind::Codex;
-    let waiting =
-        waits::guide(codex.then(|| app.paths.tools_bin().join(shortcmd::LAUNCHER)).as_deref());
+    let waiting = if codex {
+        let light = app.config.get().light_captures;
+        let more = if light { captures::GUIDE } else { "" };
+        waits::codex_guide(&app.paths.tools_bin().join(shortcmd::LAUNCHER), more)
+    } else {
+        waits::GUIDE.to_owned()
+    };
     if session.team { format!("{GUIDE}\n{waiting}") } else { waiting }
 }
 
