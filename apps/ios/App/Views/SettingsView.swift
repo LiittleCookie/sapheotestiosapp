@@ -31,6 +31,13 @@ struct SettingsView: View {
     }
   }
 
+  /// Le numéro de compilation distingue deux essais TestFlight d'une même version.
+  private var version: String {
+    let read = { (key: String) in Bundle.main.object(forInfoDictionaryKey: key) as? String }
+    guard let version = read("CFBundleShortVersionString") else { return "indisponible" }
+    return read("CFBundleVersion").map { "\(version) (\($0))" } ?? version
+  }
+
   var body: some View {
     NavigationStack {
       List {
@@ -106,7 +113,7 @@ struct SettingsView: View {
           .listRowBackground(Ink.card)
 
         Section {
-          LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "indisponible")
+          LabeledContent("Version", value: version)
           if let next = model.update.available { Button("Installer la version \(next.version)", systemImage: "arrow.down.circle") { Task { await model.update.open() } } }
           NavigationLink("Nouveautés") { NewsView(releases: News.history).toolbarTitleDisplayMode(.inline) }
           Link("Aide", destination: MerjaPage.help)

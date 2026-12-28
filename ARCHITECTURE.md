@@ -968,7 +968,8 @@ liaison avec chacun. Changer de serveur remonte l'écran entier : rien d'un serv
 | Autorisation du micro par macOS pour l'app livrée | premier essai du Mac | enregistrement par le cœur Rust |
 | Protection d'un vrai VPS chez un hébergeur, depuis l'app (le script est essayé sur de vrais Debian 12 et 13, Ubuntu 22.04 et 24.04 en conteneurs) | premier VPS neuf | correctif ; le retour arrière limite le risque |
 | iOS accepte le certificat épinglé à travers le vrai tunnel de Tailscale (prouvé dans un simulateur, vers une adresse de sa plage) | premier iPhone | exception réseau plus large, l'empreinte reste exigée |
-| Envois réels d'Apple : île app fermée, notifications chiffrées, relance avant huit heures (essayés face à un faux service local) | premier iPhone signé | île tenue par l'app ouverte seulement |
+| Relance de l'île avant huit heures (essayée face à un faux service local) | un iPhone laissé fermé une journée de travail | île tenue par l'app ouverte seulement |
+| Charge du relais : environ 500 envois par jour pour quelqu'un de très actif, d'après les délais de `plan.rs` | premiers utilisateurs | offre payante de Cloudflare, ou avancement plus rare |
 | Une équipe de vrais agents, du partage à la réunion des branches (outils et consignes reçus par les vrais Claude Code et Codex, face à un modèle simulé) | premier essai | consignes revues |
 | Une session d'équipe Codex rouverte retrouve ses outils | premier essai | nouvelle session |
 | Commit relu dans un vrai projet, avec ses outils de contrôle (Husky, pre-commit), Git LFS ou une signature GPG | premier essai | commit au terminal |
