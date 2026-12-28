@@ -8,7 +8,7 @@ test.use({ demo: true });
 const SHOTS = process.env.SHOTS;
 
 /** Ce que fait un autre programme : il parle à l'agent par sa socket locale. */
-function ask(home: string, method: string, path: string, body: object): Promise<string> {
+function ask(home: string, method: string, path: string, body?: object): Promise<string> {
   return new Promise((resolve, reject) => {
     const call = request(
       {
@@ -21,12 +21,16 @@ function ask(home: string, method: string, path: string, body: object): Promise<
         let text = "";
         response.on("data", (part) => (text += String(part)));
         response.on("end", () =>
-          (response.statusCode ?? 500) < 300 ? resolve(text) : reject(new Error(text)),
+          (response.statusCode ?? 500) < 300
+            ? resolve(text)
+            : reject(new Error(`${method} ${path} : ${response.statusCode} ${text}`)),
         );
       },
     );
     call.on("error", reject);
-    call.end(JSON.stringify(body));
+    // Un GET avec un corps part sans sa longueur : l'agent refuse le reste, et la requête suivante
+    // peut recevoir ce refus.
+    call.end(body && JSON.stringify(body));
   });
 }
 
@@ -92,7 +96,7 @@ test("le nom d'une copie se choisit, se voit partout et suit un changement fait 
   await shot("noms-4-session");
 
   // Le nom change ailleurs : l'écran suit sans qu'on y touche.
-  const projects = JSON.parse(await ask(home, "GET", "/v1/projects", {})) as {
+  const projects = JSON.parse(await ask(home, "GET", "/v1/projects")) as {
     id: string;
     name: string;
   }[];
