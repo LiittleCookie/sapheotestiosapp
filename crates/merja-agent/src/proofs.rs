@@ -389,6 +389,13 @@ fn unknown(items: &[ChatItem], project: &Project) -> Option<Option<String>> {
     })
 }
 
+/// Les contrôles d'avant la demande qui a modifié le code : tous dépassés.
+fn earlier(items: &[ChatItem], project: &Project) -> Vec<Run> {
+    let denied = |item: &ChatItem| matches!(&item.content, ChatContent::Tool(tool) if tool.state == ToolState::Denied);
+    let ran: Vec<ChatItem> = items.iter().filter(|item| !denied(item)).cloned().collect();
+    runs(&ran, project)
+}
+
 /// Le dossier et le lanceur d'un contrôle, et sa commande s'il n'en couvre qu'une partie.
 type Scope<'a> = (Option<&'a Path>, &'a str, &'a str);
 
@@ -465,8 +472,7 @@ fn pick(runs: &[&Run]) -> Option<Proof> {
 /// La preuve, d'après la fin du fil et le dépôt.
 #[must_use]
 pub fn assemble(items: &[ChatItem], project: &Project) -> Proofs {
-    let start = project.window(items).unwrap_or(0);
-    let items = &items[start..];
+    let (before, items) = items.split_at(project.window(items).unwrap_or(0));
     if !items.iter().any(|item| project.changes(item)) {
         return Proofs::default();
     }
@@ -476,6 +482,7 @@ pub fn assemble(items: &[ChatItem], project: &Project) -> Proofs {
     let changed_at_ms = edits.filter_map(|item| item.at_ms).max().max(project.code_at_ms);
     let runs = runs(items, project);
     let unknown = unknown(items, project);
+    let earlier = earlier(before, project);
     let proof = |kind: ProofKind| {
         let of_kind: Vec<&Run> = runs.iter().filter(|run| run.check.kind == kind).collect();
         // Deux manifestes le déclarent et un seul lanceur a tourné : l'autre moitié n'est pas prouvée.
@@ -487,13 +494,17 @@ pub fn assemble(items: &[ChatItem], project: &Project) -> Proofs {
             proof
         });
         picked.or_else(|| {
-            let state =
-                if unknown.is_some() { ProofState::Unconfirmed } else { ProofState::NotRun };
+            let old = earlier.iter().rfind(|run| run.check.kind == kind);
+            let (state, label, at_ms) = match (&unknown, old) {
+                (Some(label), _) => (ProofState::Unconfirmed, label.clone(), None),
+                (None, Some(run)) => (ProofState::Stale, Some(run.check.label.clone()), run.at_ms),
+                (None, None) => (ProofState::NotRun, None, None),
+            };
             project.offers.contains(&kind).then_some(Proof {
                 kind,
                 state,
-                label: unknown.clone().flatten(),
-                at_ms: None,
+                label,
+                at_ms,
                 passed: None,
                 failed: None,
                 skipped: None,

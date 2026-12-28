@@ -842,7 +842,10 @@ fn telling(name: &str) -> bool {
 #[must_use]
 pub fn suspect(line: &str) -> Option<String> {
     lex(line).iter().filter_map(command).find_map(|simple| {
-        let (words, _) = bare(&simple.words)?;
+        let (words, launcher) = bare(&simple.words)?;
+        if let Some((text, _)) = nested(words, launcher) {
+            return suspect(text);
+        }
         let (first, args) = words.split_first()?;
         let args_tell = || args.iter().any(|word| !word.starts_with('-') && telling(word));
         let found = match base(first) {

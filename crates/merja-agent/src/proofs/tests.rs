@@ -452,6 +452,44 @@ fn only_the_work_since_the_last_request_that_changed_code_counts() {
 }
 
 #[test]
+fn a_check_from_before_the_request_that_changed_code_is_stale_not_missing() {
+    let calls = [
+        Call::Ask,
+        Call::Edit("src/a.ts"),
+        run("npm test", End::Code(0), GOOD),
+        Call::Ask,
+        Call::Edit("src/b.ts"),
+        Call::Ask,
+    ];
+    let project = Project { offers: vec![ProofKind::Tests, ProofKind::Lint], ..here() };
+    for tool in TOOLS {
+        let proofs = assemble(&thread(tool, &calls), &project);
+        let tests = proof(&proofs, ProofKind::Tests);
+        assert_eq!((tests.state, tests.label.as_deref()), (Stale, Some("npm test")), "{tool:?}");
+        assert_eq!(tests.passed, None, "{tool:?}");
+        assert_eq!(proof(&proofs, ProofKind::Lint).state, NotRun, "{tool:?}");
+    }
+}
+
+#[test]
+fn the_end_of_a_test_output_gives_no_count_but_still_tells_a_failure() {
+    let cut = "ℹ skipped 0\nℹ todo 0\nℹ duration_ms 63";
+    assert_eq!(super::output::counts(cut), None);
+    assert!(super::output::nothing_ran(cut));
+    assert!(super::output::failure(ProofKind::Tests, "ℹ fail 1\nℹ skipped 0"));
+    let whole = super::output::counts("ℹ pass 2\nℹ fail 0\nℹ skipped 0").unwrap();
+    assert_eq!((whole.passed, whole.failed), (2, 0));
+}
+
+#[test]
+fn a_check_read_inside_a_shell_does_not_cast_doubt_on_the_others() {
+    use super::shell::suspect;
+    assert_eq!(suspect("via-merja bash -c 'npm test | tail -3'"), None);
+    assert_eq!(suspect("bash -c './scripts/test.sh'").as_deref(), Some("./scripts/test.sh"));
+    assert_eq!(suspect("bash scripts/test.sh").as_deref(), Some("bash scripts/test.sh"));
+}
+
+#[test]
 fn a_shell_modification_without_an_edit_tool_counts_once_the_files_say_so() {
     let calls = [
         Call::Ask,

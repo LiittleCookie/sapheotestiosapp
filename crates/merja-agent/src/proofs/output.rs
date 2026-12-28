@@ -109,9 +109,15 @@ fn unittest(text: &str) -> Option<Counts> {
     (ok || bad.is_some()).then(|| Counts { passed: ran.saturating_sub(failed), failed, skipped: 0 })
 }
 
-/// Bilan chiffré des tests. `None` : la sortie n'en donne pas.
+/// Bilan chiffré des tests. `None` : la sortie n'en donne pas, ou n'en garde qu'un bout où les tests
+/// réussis ne sont pas comptés.
 #[must_use]
 pub fn counts(text: &str) -> Option<Counts> {
+    let told = |line: &str| line.starts_with("# pass ") || line.starts_with("ℹ pass ");
+    tally(text).filter(|_| node(text).is_none() || text.lines().any(told))
+}
+
+fn tally(text: &str) -> Option<Counts> {
     if let Some(found) = node(text) {
         return Some(found);
     }
@@ -131,7 +137,7 @@ pub fn failure(kind: ProofKind, text: &str) -> bool {
     match kind {
         ProofKind::Tests => {
             compile
-                || counts(text).is_some_and(|counts| counts.failed > 0)
+                || tally(text).is_some_and(|counts| counts.failed > 0)
                 || has("test result: FAILED")
                 || text.lines().any(|line| {
                     // « 2 failed », sans la suite d'une phrase : « 2 failed logins » n'en est pas.
@@ -165,7 +171,7 @@ pub fn failure(kind: ProofKind, text: &str) -> bool {
 /// Aucun test n'a tourné : un code 0 ne dit alors rien.
 #[must_use]
 pub fn nothing_ran(text: &str) -> bool {
-    if let Some(counts) = counts(text) {
+    if let Some(counts) = tally(text) {
         return counts.passed == 0 && counts.failed == 0;
     }
     let low = text.to_lowercase();
