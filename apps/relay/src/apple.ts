@@ -11,6 +11,8 @@ export interface Keys {
 const KEPT_MS = 45 * 60_000;
 interface Token {
   text: string;
+  /** Identifiant de la clé qui l'a signé : une clé remplacée ne doit plus servir. */
+  by: string;
   made: number;
 }
 
@@ -22,7 +24,8 @@ export interface Shelf {
 
 let held: Token | null = null;
 
-const isGood = (token: Token | null, now: number): token is Token => token !== null && now >= token.made && now - token.made < KEPT_MS;
+const isGood = (token: Token | null, keys: Keys, now: number): token is Token =>
+  token !== null && token.by === keys.APNS_KEY_ID && now >= token.made && now - token.made < KEPT_MS;
 
 async function sign(keys: Keys, now: number): Promise<Token> {
   const pem = fromBase64(keys.APNS_KEY.replace(/-----[^-]+-----|\s/g, ""));
@@ -30,15 +33,15 @@ async function sign(keys: Keys, now: number): Promise<Token> {
   const part = (value: object) => toBase64Url(utf8(JSON.stringify(value)));
   const text = `${part({ alg: "ES256", kid: keys.APNS_KEY_ID })}.${part({ iss: keys.APNS_TEAM_ID, iat: Math.floor(now / 1000) })}`;
   const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, utf8(text));
-  return { text: `${text}.${toBase64Url(new Uint8Array(signature))}`, made: now };
+  return { text: `${text}.${toBase64Url(new Uint8Array(signature))}`, by: keys.APNS_KEY_ID, made: now };
 }
 
 /** Partagé entre les copies du relais d'un même centre, qui se partagent aussi leurs liaisons avec Apple. */
 export async function providerToken(keys: Keys, { cache, at }: Shelf, now: number): Promise<string> {
-  if (isGood(held, now)) return held.text;
+  if (isGood(held, keys, now)) return held.text;
   const stored = await cache.match(at);
   const found = stored ? ((await stored.json()) as Token) : null;
-  if (isGood(found, now)) {
+  if (isGood(found, keys, now)) {
     held = found;
     return found.text;
   }

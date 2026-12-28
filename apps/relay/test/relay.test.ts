@@ -174,6 +174,13 @@ test("la réponse d'Apple revient au serveur, qui sait quoi en faire", async () 
   assert.deepEqual(await outcome(post()), [403, "ExpiredProviderToken"]);
 });
 
+test("une clé d'Apple remplacée sert aussitôt", async () => {
+  await outcome(post());
+  await outcome(post(), env({ APNS_KEY_ID: "NEUVE12345" }));
+  const ids = sent.map(({ headers }) => JSON.parse(Buffer.from(headers.get("authorization")?.split(/[ .]/)[1] ?? "", "base64url").toString()).kid);
+  assert.deepEqual(ids, ["ABC123DEFG", "NEUVE12345"]);
+});
+
 test("une demande vaut cinq minutes, pour ce relais seulement", async () => {
   const now = 1_800_000_000_000;
   const asked = await challenge(SECRET, now);
