@@ -1,0 +1,46 @@
+# App iPhone sans signature, à installer avec son propre compte Apple : docs/fr/iphone.md.
+name: IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ci/ios**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # L'iPhone Duo n'est rempli bord à bord que par une app compilée avec Xcode 27.1 ou plus récent.
+      - name: Choisir le Xcode le plus récent
+        run: |
+          ls -d /Applications/Xcode*.app
+          newest="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)"
+          [ -z "$newest" ] || sudo xcode-select -s "$newest"
+          xcodebuild -version
+      - name: Compiler
+        run: bash apps/ios/scripts/build.sh iphone
+      - name: Ranger dans un .ipa
+        run: bash apps/ios/scripts/ipa.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Merja-ipa
+          path: apps/ios/build/ipa/Merja.ipa
+          retention-days: 14
+      - name: Journaux
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: journaux-ipa
+          path: apps/ios/build/logs
+          retention-days: 5

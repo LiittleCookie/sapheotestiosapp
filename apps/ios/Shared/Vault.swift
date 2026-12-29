@@ -41,7 +41,8 @@ nonisolated struct Secrets: Codable, Sendable {
 /// iPhone seulement ; le reste est dans les réglages du groupe.
 nonisolated enum Vault {
   static let group = Bundle.main.object(forInfoDictionaryKey: "MerjaGroup") as? String ?? "group.fr.hugoinformatique.merja.ios"
-  static var shared: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
+  /// Vide dans l'app installée sans Xcode (`scripts/ipa.sh`) : seule, elle garde tout chez elle.
+  static var shared: UserDefaults { group.isEmpty ? .standard : UserDefaults(suiteName: group) ?? .standard }
 
   private static let serversKey = "servers"
   private static let service = "merja.server"
@@ -169,11 +170,10 @@ nonisolated enum Vault {
 
   /// Sans nom de service : une version précédente en écrivait un autre, et l'identifiant du serveur suffit.
   private static func query(_ id: String) -> [CFString: Any] {
-    [
-      kSecClass: kSecClassGenericPassword, kSecAttrAccount: id,
-      // Un groupe d'apps sert aussi de groupe de Trousseau.
-      kSecAttrAccessGroup: group, kSecUseDataProtectionKeychain: true,
-    ]
+    var query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrAccount: id, kSecUseDataProtectionKeychain: true]
+    // Un groupe d'apps sert aussi de groupe de Trousseau.
+    if !group.isEmpty { query[kSecAttrAccessGroup] = group }
+    return query
   }
 
   private static func write(_ secrets: Secrets, _ id: String) throws {
