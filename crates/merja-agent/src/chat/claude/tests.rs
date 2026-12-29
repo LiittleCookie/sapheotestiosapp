@@ -184,6 +184,32 @@ fn a_subagent_does_not_outlive_the_tool_that_ran_it() {
     assert_eq!(state(None), ToolState::Stopped);
 }
 
+/// Coupé pendant que l'agent principal travaille : l'avis n'arrive pas comme un message, mais en pièce jointe.
+#[test]
+fn a_subagent_stopped_during_the_turn_is_over() {
+    let notice = |inside: &str| {
+        let prompt =
+            format!("<task-notification>\n<task-id>ab</task-id>\n{inside}\n</task-notification>");
+        record(
+            "attachment",
+            "a1",
+            &json!({ "attachment": { "type": "queued_command", "prompt": prompt,
+            "commandMode": "task-notification", "origin": { "kind": "task-notification" } } }),
+        )
+    };
+    let ending = |inside: &str| {
+        let (parser, thread) = read(&[notice(inside)], &mut Vec::new());
+        assert!(contents(thread.page(&Position::default())).is_empty(), "un avis ne s'affiche pas");
+        assert_eq!(parser.busy, None, "il ne dit rien du tour en cours");
+        parser.endings.get("ab").copied()
+    };
+    assert_eq!(ending("<status>killed</status>"), Some(ToolState::Stopped));
+    assert_eq!(ending("<status>failed</status>"), Some(ToolState::Failed));
+    assert_eq!(ending("<status>completed</status>"), Some(ToolState::Done));
+    // Un suivi donne des nouvelles : ce n'est pas une fin.
+    assert_eq!(ending("<event>iphone : success</event>"), None);
+}
+
 #[test]
 fn a_capture_made_smaller_says_so_in_its_reading() {
     let call = json!({ "type": "tool_use", "id": "t1", "name": "Read",

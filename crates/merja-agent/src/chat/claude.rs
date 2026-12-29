@@ -469,7 +469,9 @@ impl Parser {
         let state = match tagged(text, "status") {
             Some("completed") => ToolState::Done,
             Some("failed") => ToolState::Failed,
-            _ => ToolState::Stopped,
+            Some(_) => ToolState::Stopped,
+            // Des nouvelles d'un suivi qui continue.
+            None => return,
         };
         self.endings.insert(agent.to_owned(), state);
     }
@@ -520,11 +522,17 @@ impl Parser {
             self.reduced(attachment, thread);
             return;
         }
-        if attachment["type"] != "queued_command" || attachment["origin"]["kind"] != "human" {
+        if attachment["type"] != "queued_command" {
             return;
         }
-        let text = written(&tools::result_text(&attachment["prompt"]));
-        let (text, images) = without_marks(&text);
+        let text = tools::result_text(&attachment["prompt"]);
+        match attachment["origin"]["kind"].as_str() {
+            Some("human") => {}
+            // Un sous-agent fini ou coupé pendant que l'outil travaille.
+            Some("task-notification") => return self.ending(&text),
+            _ => return,
+        }
+        let (text, images) = without_marks(&written(&text));
         if let Some(id) = record["uuid"].as_str().filter(|_| !text.is_empty() || images > 0) {
             thread.put(id, at, ChatContent::User { text, images });
         }

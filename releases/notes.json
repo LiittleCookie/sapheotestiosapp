@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.1.1",
+    "date": "2026-12-29",
+    "title": "Les sous-agents arrêtés le sont vraiment",
+    "items": [
+      {
+        "kind": "fixed",
+        "on": ["mac", "iphone"],
+        "title": "Plus de sous-agent fantôme",
+        "body": "Un sous-agent coupé en plein travail ne reste plus affiché « en cours », et la fin de la session s’annonce bien. Mettez aussi l’agent à jour."
+      }
+    ]
+  },
+  {
     "version": "1.1.0",
     "date": "2026-12-29",
     "title": "De meilleurs agents, avec moins de tokens",
