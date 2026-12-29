@@ -16,7 +16,12 @@ const PUBKEY: Option<&str> = option_env!("MERJA_UPDATE_PUBKEY");
 
 /// Mise à jour trouvée, en attente de l'accord de l'utilisateur.
 #[derive(Default)]
-pub struct Pending(Mutex<Option<Update>>);
+pub struct Pending {
+    found: Mutex<Option<Update>>,
+    /// Windows : téléchargée et vérifiée. L'installer ferme l'app, donc seulement au redémarrage.
+    #[cfg(windows)]
+    ready: Mutex<Option<(Update, Vec<u8>)>>,
+}
 
 #[derive(Serialize)]
 pub struct Available {
@@ -47,12 +52,12 @@ pub async fn update_check(
     let available = update
         .as_ref()
         .map(|update| Available { version: update.version.clone(), notes: update.body.clone() });
-    *pending.0.lock().unwrap_or_else(PoisonError::into_inner) = update;
+    *pending.found.lock().unwrap_or_else(PoisonError::into_inner) = update;
     Ok(available)
 }
 
 /// Télécharge, vérifie la signature et remplace l'app. Sans `relaunch`, celle qui tourne continue et la
-/// nouvelle s'ouvre au lancement suivant.
+/// nouvelle s'ouvre au lancement suivant ; sur Windows, elle attend [`relaunch`].
 #[tauri::command]
 pub async fn update_install(
     app: AppHandle,
@@ -60,7 +65,7 @@ pub async fn update_install(
     progress: Channel<Option<f64>>,
     relaunch: bool,
 ) -> Outcome<()> {
-    let update = pending.0.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let update = pending.found.lock().unwrap_or_else(PoisonError::into_inner).clone();
     let update = update.ok_or(Failure::new("update_failed"))?;
     let mut received = 0_usize;
     let advance = |size: usize, total: Option<u64>| {
@@ -69,14 +74,35 @@ pub async fn update_install(
         let part = total.map(|total| received as f64 / total.max(1) as f64);
         let _ = progress.send(part);
     };
-    update.download_and_install(advance, || {}).await.map_err(failed)?;
-    if relaunch {
-        app.restart()
+    #[cfg(windows)]
+    {
+        let bytes = update.download(advance, || {}).await.map_err(failed)?;
+        *pending.ready.lock().unwrap_or_else(PoisonError::into_inner) = Some((update, bytes));
+        if relaunch { self::relaunch(app, pending) } else { Ok(()) }
     }
-    Ok(())
+    #[cfg(not(windows))]
+    {
+        update.download_and_install(advance, || {}).await.map_err(failed)?;
+        if relaunch {
+            app.restart()
+        }
+        Ok(())
+    }
 }
 
+#[cfg(not(windows))]
 #[tauri::command]
 pub fn relaunch(app: AppHandle) {
     app.restart()
+}
+
+/// L'installateur ferme l'app, la remplace et la rouvre.
+#[cfg(windows)]
+#[tauri::command]
+pub fn relaunch(app: AppHandle, pending: State<'_, Pending>) -> Outcome<()> {
+    let ready = pending.ready.lock().unwrap_or_else(PoisonError::into_inner).take();
+    match ready {
+        Some((update, bytes)) => update.install(bytes).map_err(failed),
+        None => app.restart(),
+    }
 }
