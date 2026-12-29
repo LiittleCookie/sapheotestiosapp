@@ -11,6 +11,8 @@ test-results/
 apps/ios/build/
 apps/ios/Config/Local.xcconfig
 apps/ios/MerjaKit/.build/
+apps/ios/MerjaSSH/.build/
+apps/ios/MerjaSSH/Package.resolved
 xcuserdata/
 apps/ios/TestFlight/
 .wrangler/

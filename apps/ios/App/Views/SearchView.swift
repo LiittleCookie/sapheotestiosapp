@@ -54,7 +54,7 @@ struct SearchResultsList: View {
   var body: some View {
     if !local.isEmpty {
       Section {
-        ForEach(local) { session in NavigationLink(value: Route.session(session.id)) { SessionRow(session: session, line: store.line(session.id)) }.rowCard() }
+        ForEach(local) { session in RouteLink(.session(session.id)) { SessionRow(session: session, line: store.line(session.id)) } }
       } header: { SectionTitle("Sessions") }
     }
     if asksServer {

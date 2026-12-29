@@ -2,7 +2,7 @@
 
 [English](../en/iphone.md) · [Index](README.md) · [L'app Mac](app.md) · [L'agent](agent.md)
 
-L'app parle directement à l'agent de votre serveur, par son adresse Tailscale. Aucun service de Merja n'est
+L'app parle directement à l'agent de votre serveur, à travers SSH comme l'app de bureau, ou par Tailscale. Aucun service de Merja n'est
 entre les deux. Elle demande iOS 26.1.
 
 **État au 26/12/2026** : essayée dans un simulateur, sur la démonstration et face à un faux agent, puis installée
@@ -10,15 +10,34 @@ sur un vrai iPhone par TestFlight, en test interne. Elle n'est pas ouverte au pu
 
 ## Relier un serveur
 
+1. Touchez *Relier un serveur*, puis donnez l'adresse, l'utilisateur et le mot de passe SSH.
+2. Vérifiez l'empreinte du serveur : elle s'affiche avant tout envoi de secret.
+3. Si l'agent manque, l'app propose de l'installer. Le serveur le télécharge lui-même depuis la version publiée sur GitHub.
+
+Le mot de passe sert une fois, à déposer une clé propre à cet iPhone, rangée dans son Trousseau. Il n'est jamais enregistré. Si
+le serveur n'accepte que les clés, l'app donne la commande qui autorise la sienne. Retirer le serveur dans l'app retire aussi la clé.
+
+L'app ouvre ensuite un tunnel vers l'agent, qui n'a rien à exposer sur Internet. Le certificat de l'agent reste vérifié par-dessus.
+Relier un iPhone redémarre l'agent un instant ; les sessions continuent.
+
+Limites :
+
+- Un serveur dont la clé d'hôte n'est qu'en RSA, ou qui ne demande le mot de passe que par questions (« keyboard-interactive »),
+  n'est pas pris en charge pour l'instant : dans le second cas, passez par la clé.
+- Les widgets n'ouvrent pas de tunnel : ils montrent ce que l'app a vu en dernier.
+- Le téléchargement de l'agent est protégé par HTTPS. Sa signature n'est vérifiée que pour les mises à jour suivantes.
+
+### Par Tailscale
+
 1. Installez Tailscale sur l'iPhone et connectez-le au compte que vous utilisez sur le Mac.
-2. Ouvrez Merja sur l'iPhone et laissez l'écran d'accueil affiché. Il annonce le serveur trouvé : vérifiez son nom,
+2. Dans Merja, touchez *Relier un serveur*, puis *J'ai un code Merja*, et laissez le scanner ouvert. Il annonce le serveur trouvé : vérifiez son nom,
    puis touchez *Oui, relier*.
 
 ### Comment le serveur est trouvé
 
 iOS ne laisse pas une app voir les autres machines du réseau Tailscale. C'est donc le serveur qui appelle l'iPhone, sur
 le port 7411, et seulement un iPhone du même propriétaire. L'app Mac le fait aussi, tant qu'elle est ouverte. L'app
-iPhone n'écoute que sur son écran d'accueil et dans son scanner, jamais ailleurs que sur son adresse Tailscale.
+iPhone n'écoute que dans son scanner, jamais ailleurs que sur son adresse Tailscale.
 
 L'attente est de quelques secondes après *Ajouter un iPhone* sur le Mac ou `merja-agent pair`. Sinon elle est de dix
 secondes le premier jour, puis d'une minute. Dès qu'un second appareil est relié, les appels cessent : pour un autre
@@ -44,8 +63,8 @@ son propre jeton, rangé dans le Trousseau de cet appareil. Il se révoque depui
 
 L'iPhone n'a pas besoin du Mac. L'agent est un service du serveur : il tourne Mac fermé, garde les sessions ouvertes et
 envoie lui-même les notifications. Il redémarre avec le serveur si celui-ci garde vos services après la déconnexion
-(« linger »), ce que l'installation vérifie. L'iPhone le joint par Tailscale, connecté des deux côtés. Un serveur relié au Mac par un simple tunnel SSH n'a pas d'adresse pour l'iPhone :
-`merja-agent pair` le dit.
+(« linger »), ce que l'installation vérifie. L'iPhone le joint par SSH, ou par Tailscale connecté des deux côtés. `merja-agent pair` ne sert
+qu'avec Tailscale : sans lui, le serveur n'a pas d'adresse à mettre dans le code.
 
 L'app Mac installe l'agent qu'elle contient. Si elle est plus ancienne que celui du serveur, elle le remplace et l'iPhone
 perd le suivi en direct et les notifications : gardez les deux apps dans la même version.
@@ -422,14 +441,27 @@ s'est figé plus d'une seconde et demie, `charge-*.log` ce qui occupait le Mac.
 
 | Ce que dit l'app | Que faire |
 |---|---|
-| Le serveur ne répond pas | ouvrir Tailscale sur l'iPhone et vérifier qu'il est connecté |
+| Le serveur ne répond pas | vérifier le réseau de l'iPhone ; pour un serveur joint par Tailscale, l'ouvrir et vérifier qu'il est connecté |
+| L'identité SSH du serveur a changé | normal après une réinstallation du serveur : le retirer, le relier de nouveau. Sinon, ne pas continuer |
+| Le serveur interdit les tunnels SSH | régler `AllowTcpForwarding yes` dans la configuration de `sshd`, ou passer par Tailscale |
 | L'identité du serveur a changé | normal après une réinstallation de l'agent : retirer le serveur, le relier de nouveau. Sinon, ne pas continuer |
 | Cet iPhone n'est plus autorisé | l'accès a été révoqué : relier de nouveau |
 | Juste après une installation, toucher *Autoriser* dans l'île ne fait rien | attendre quelques secondes et recommencer : iOS n'a pas encore recensé les boutons de l'app (constaté dans un simulateur). Rien n'est autorisé par erreur |
 | Les envois restent « En attente » | autoriser les notifications ; une app installée par Xcode et une app TestFlight n'utilisent pas le même service d'Apple, Merja le détecte à l'inscription |
 
+## iPhone Duo
+
+Fermé, l'app s'affiche sur une colonne, comme sur les autres iPhone. Ouvert, la liste reste à gauche et la session, le projet ou la
+relecture s'affiche à droite, dans les deux sens. Plier ou déplier garde la page ouverte et le message en cours. Une app du serveur
+ou le mode mains libres se ferme en revanche.
+
+Pour que l'app occupe tout l'écran intérieur, compilez-la avec Xcode 27.1 ou plus récent. Pour l'essayer :
+`MERJA_DEVICE="iPhone Duo" apps/ios/scripts/try.sh light test70DeuxColonnes`, simulateur déplié.
+
 ## Pas encore prouvé
 
+- Deux colonnes de l'iPhone Duo et écrans de connexion SSH : écrits sans Mac, jamais compilés par Xcode ni vus à l'écran.
+- Tunnel SSH sur un vrai iPhone. Son code est essayé sous Linux face à un vrai `sshd` et au vrai agent (`apps/ios/scripts/test-ssh.sh`).
 - Serveur trouvé tout seul sur un vrai iPhone : l'agent a été essayé avec un faux téléphone à une vraie adresse Tailscale,
   l'app dans un simulateur.
 - Annonce d'une nouvelle version, qui ouvre TestFlight : la fenêtre est essayée dans un simulateur, sans TestFlight.

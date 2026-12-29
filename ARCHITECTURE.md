@@ -158,7 +158,7 @@ conversation revient, pas un programme en cours d'exécution.
   tient le premier, le tronc garde sa couleur, une branche rend son couloir en rejoignant la sienne.
 - Apps en développement (`ports`) : écoutes locales de l'utilisateur lues dans `/proc/net/tcp`, reliées au
   processus par le numéro de la prise, puis au projet par son dossier de départ. Une seule question HTTP par
-  écoute ; ce qui ne parle pas HTTP n'est jamais montré. Le Mac ouvre ces ports par SSH ; l'iPhone, qui n'a pas SSH, par un
+  écoute ; ce qui ne parle pas HTTP n'est jamais montré. Le Mac ouvre ces ports par SSH ; l'iPhone par un
   WebSocket de l'agent (3.17).
 - Écriture, limitée à quatre cas : créer un dossier de projet, cloner un dépôt, ajouter ou retirer une copie de travail
   (3.18), enregistrer ce qui vient d'être relu (3.19). Sans les deux premiers, un client au VPS vide arriverait sur un

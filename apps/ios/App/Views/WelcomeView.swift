@@ -5,78 +5,37 @@ import VisionKit
 /// Premier lancement : relier un serveur, ou essayer sans rien relier.
 struct WelcomeView: View {
   @Environment(AppModel.self) private var model
+  @Environment(\.verticalSizeClass) private var height
+  /// Un iPhone couché, ou un iPhone Duo fermé et couché : la hauteur manque.
+  private var isLow: Bool { height == .compact }
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 28) {
-        DropMark(mood: .working, size: 64).padding(.top, 72)
+      VStack(alignment: .leading, spacing: isLow ? 16 : 28) {
+        DropMark(mood: .working, size: isLow ? 40 : 64).padding(.top, isLow ? 16 : 40)
         VStack(alignment: .leading, spacing: 10) {
-          Text("Vos agents travaillent, vous gardez la main").font(.largeTitle.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+          Text("Vos agents travaillent, vous gardez la main").font((isLow ? Font.title : .largeTitle).weight(.bold)).fixedSize(horizontal: false, vertical: true)
           Text("Merja montre ce que font Claude Code et Codex sur votre serveur, et vous laisse répondre d’un geste.").font(.title3).foregroundStyle(Ink.soft)
         }
-        Search()
         VStack(alignment: .leading, spacing: 6) {
-          Text("Il ne le trouve pas ?").font(.headline)
-          Text("Tapez merja-agent pair dans un terminal du serveur. Ou, dans Merja sur le Mac : Réglages, Appareils autorisés, Ajouter un iPhone. Puis scannez le code affiché.").foregroundStyle(Ink.soft)
+          Text("Il vous faut un serveur joignable par SSH").font(.headline)
+          Text("Son adresse, votre nom d’utilisateur et votre mot de passe suffisent. Merja s’occupe du reste.").foregroundStyle(Ink.soft)
         }
       }
+      // Sur un iPhone Duo ouvert, une ligne d'un bord à l'autre se lirait mal.
+      .frame(maxWidth: 560, alignment: .leading)
       .padding(.horizontal, 22).padding(.bottom, 24)
+      .frame(maxWidth: .infinity)
     }
     .scrollBounceBehavior(.basedOnSize)
     .background(Ink.page)
     .safeAreaBar(edge: .bottom) {
-      VStack(spacing: 10) {
-        Button { model.sheet = .scanner } label: { Text("Scanner le code").frame(maxWidth: .infinity) }.prominent()
+      let side = isLow ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 10))
+      side {
+        Button { model.sheet = .connect } label: { Text("Relier un serveur").frame(maxWidth: .infinity) }.prominent()
         Button { model.open(.demo) } label: { Text("Essayer la démonstration").frame(maxWidth: .infinity) }.buttonStyle(.glass)
       }
-      .controlSize(.extraLarge).padding(.horizontal, 22).padding(.vertical, 12)
-    }
-  }
-
-  /// Ce que l'app fait pour trouver le serveur, et ceux qu'elle a trouvés.
-  private struct Search: View {
-    @Environment(AppModel.self) private var model
-    private var doorbell: Doorbell { model.doorbell }
-
-    var body: some View {
-      VStack(alignment: .leading, spacing: 14) {
-        if !doorbell.offers.isEmpty {
-          Text(doorbell.offers.count == 1 ? "Serveur trouvé" : "Serveurs trouvés").font(.headline)
-          ForEach(doorbell.offers, id: \.fingerprint) { link in
-            Button { model.sheet = .found(link) } label: {
-              HStack {
-                VStack(alignment: .leading, spacing: 1) {
-                  Text(link.name).foregroundStyle(.primary)
-                  Text(link.host).font(.caption.monospaced()).foregroundStyle(Ink.soft)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Ink.soft)
-              }
-              .frame(minHeight: 44).contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-          }
-        } else if doorbell.state == .noTailscale {
-          Text("Connectez Tailscale sur cet iPhone").font(.headline)
-          Text("Avec le même compte que le serveur. Merja le trouvera ensuite tout seul.").foregroundStyle(Ink.soft)
-          Button("Ouvrir Tailscale") { Task { await openTailscale() } }.buttonStyle(.glass).controlSize(.large)
-        } else {
-          HStack(spacing: 12) {
-            ProgressView()
-            Text("Merja cherche votre serveur").font(.headline)
-          }
-          .accessibilityElement(children: .combine)
-          Text("Cela peut prendre une minute s’il est déjà configuré avec l’app Mac. Laissez cet écran ouvert.").foregroundStyle(Ink.soft)
-        }
-      }
-      .padding(20).frame(maxWidth: .infinity, alignment: .leading).card(26)
-      .animation(.snappy, value: doorbell.offers)
-      .animation(.snappy, value: doorbell.state)
-    }
-
-    private func openTailscale() async {
-      guard let app = URL(string: "tailscale://"), let store = URL(string: "https://apps.apple.com/app/tailscale/id1470499037") else { return }
-      if await !UIApplication.shared.open(app) { await UIApplication.shared.open(store) }
+      .controlSize(isLow ? .large : .extraLarge).frame(maxWidth: 560).padding(.horizontal, 22).padding(.vertical, isLow ? 8 : 12)
     }
   }
 }
@@ -165,29 +124,34 @@ struct PairingView: View {
   @State private var failure: Failure?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 20) {
-      DropMark(mood: .working, size: 48)
-      VStack(alignment: .leading, spacing: 8) {
-        Text(isFound ? "Est-ce bien votre serveur ?" : "Relier cet iPhone à \(link.name)").font(.title.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-        Text("Cet iPhone pourra ouvrir des terminaux, répondre aux agents et lire vos projets sur ce serveur. L’accès se retire à tout moment, depuis le Mac ou un autre appareil autorisé.").foregroundStyle(Ink.soft)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 20) {
+        DropMark(mood: .working, size: 48)
+        VStack(alignment: .leading, spacing: 8) {
+          Text(isFound ? "Est-ce bien votre serveur ?" : "Relier cet iPhone à \(link.name)").font(.title.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+          Text("Cet iPhone pourra ouvrir des terminaux, répondre aux agents et lire vos projets sur ce serveur. L’accès se retire à tout moment, depuis le Mac ou un autre appareil autorisé.").foregroundStyle(Ink.soft)
+        }
+        VStack(alignment: .leading, spacing: 2) {
+          if isFound { Text(link.name).font(.title3.weight(.semibold)) }
+          Text("\(link.host), port \(String(link.port))").font(.footnote.monospaced()).foregroundStyle(Ink.soft)
+        }
+        .accessibilityElement(children: .combine)
+        Text(LocalizedStringKey(MerjaPage.notice))
+          .font(.footnote).foregroundStyle(Ink.soft).tint(Ink.accent)
+        if let failure { FailureView(failure: failure) }
       }
-      VStack(alignment: .leading, spacing: 2) {
-        if isFound { Text(link.name).font(.title3.weight(.semibold)) }
-        Text("\(link.host), port \(String(link.port))").font(.footnote.monospaced()).foregroundStyle(Ink.soft)
-      }
-      .accessibilityElement(children: .combine)
-      Text(LocalizedStringKey(MerjaPage.notice))
-        .font(.footnote).foregroundStyle(Ink.soft).tint(Ink.accent)
-      if let failure { FailureView(failure: failure) }
-      Spacer(minLength: 0)
+      .padding(24).padding(.top, 12)
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    // Hors du défilement : sur un écran bas, les deux boutons restent sous le pouce.
+    .safeAreaBar(edge: .bottom) {
       VStack(spacing: 10) {
         Button { Task { await claim() } } label: { if isLinking { ProgressView().frame(maxWidth: .infinity) } else { Text(isFound ? "Oui, relier" : "Relier").frame(maxWidth: .infinity) } }
           .prominent().disabled(isLinking)
         Button { dismiss() } label: { Text(isFound ? "Ce n’est pas lui" : "Annuler").frame(maxWidth: .infinity) }.buttonStyle(.glass).disabled(isLinking)
       }
-      .controlSize(.extraLarge)
+      .controlSize(.extraLarge).padding(.horizontal, 24).padding(.vertical, 12)
     }
-    .padding(24).padding(.top, 12)
     .background(Ink.page)
     .presentationDetents([.large])
     .interactiveDismissDisabled(isLinking)

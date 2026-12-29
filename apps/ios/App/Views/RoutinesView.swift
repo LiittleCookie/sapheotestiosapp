@@ -51,7 +51,7 @@ struct RoutinesView: View {
     }
     .listStyle(.insetGrouped).page()
     .navigationTitle("Tâches programmées").toolbarTitleDisplayMode(.inline)
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .coversTabs()
     .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Programmer une tâche", systemImage: "plus") { isAdding = true }.disabled(store.link != .online) } }
     .refreshable { await store.read(.routines) }
     // Les dates vieillissent : « demain » devient « aujourd'hui ».
@@ -79,7 +79,6 @@ struct RoutinesView: View {
 struct RoutineView: View {
   @Environment(AppModel.self) private var model
   @Environment(ServerStore.self) private var store
-  @Environment(\.dismiss) private var dismiss
   var id: String
   @State private var isEditing = false
   @State private var isRemoving = false
@@ -95,7 +94,7 @@ struct RoutineView: View {
     }
     .listStyle(.insetGrouped).page()
     .navigationTitle(routine?.name ?? "Tâche").toolbarTitleDisplayMode(.inline)
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .coversTabs()
     .toolbar { if routine != nil { ToolbarItem(placement: .topBarTrailing) { Button("Modifier") { isEditing = true } } } }
     .refreshable { await store.read(.routines) }
     .task {
@@ -108,7 +107,7 @@ struct RoutineView: View {
         Task {
           if await model.attempt({ try await store.api.remove(routine: id) }) != nil {
             await store.read(.routines)
-            dismiss()
+            model.leave(.routine(id))
           }
         }
       }

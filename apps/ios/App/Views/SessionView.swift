@@ -5,7 +5,6 @@ import SwiftUI
 struct SessionView: View {
   @Environment(AppModel.self) private var model
   @Environment(ServerStore.self) private var store
-  @Environment(\.dismiss) private var dismiss
   var id: String
   /// Ouvert côté terminal pour une demande : le choix retenu ne change pas.
   @State private var forced = false
@@ -46,7 +45,7 @@ struct SessionView: View {
         }
         .confirmationDialog("Terminer cette session ?", isPresented: $isClosing, titleVisibility: .visible) {
           ClosingChoices(session: session) { copy in
-            Task { if await model.attempt({ try await store.close(session, withCopy: copy) }) != nil { dismiss() } }
+            Task { if await model.attempt({ try await store.close(session, withCopy: copy) }) != nil { model.leave(.session(id)) } }
           }
         } message: { ClosingChoices.message(session) }
         .sheet(item: $rewinding) { PointsSheet(session: session, first: $0.point).environment(store).environment(model).tint(Ink.accent) }
@@ -58,7 +57,7 @@ struct SessionView: View {
     }
     .background(Ink.page)
     .toolbarTitleDisplayMode(.inline)
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .coversTabs()
     .task { await store.followSites() }
     .onChange(of: model.terminalWanted, initial: true) {
       guard model.terminalWanted == id else { return }

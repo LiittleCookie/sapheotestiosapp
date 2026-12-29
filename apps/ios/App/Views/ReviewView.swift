@@ -5,7 +5,6 @@ import SwiftUI
 struct ReviewView: View {
   @Environment(AppModel.self) private var model
   @Environment(ServerStore.self) private var store
-  @Environment(\.dismiss) private var dismiss
   var project: String
   /// Copie de travail, si ce n'est pas le dossier du projet.
   var folder: String?
@@ -50,7 +49,7 @@ struct ReviewView: View {
       .listStyle(.insetGrouped).page()
       .navigationTitle("Relire").navigationSubtitle(subtitle)
       .toolbarTitleDisplayMode(.inline)
-      .toolbarVisibility(.hidden, for: .tabBar)
+      .coversTabs()
       .scrollDismissesKeyboard(.interactively)
       .scrollEdgeEffectStyle(.hard, for: .top)
       .safeAreaBar(edge: .bottom) { if let changes, !changes.files.isEmpty, !changes.unfinished { bar(changes) } }
@@ -134,7 +133,7 @@ struct ReviewView: View {
     guard let session else { return }
     let conversation = store.conversation(session)
     conversation.draft = [conversation.draft.trimmingCharacters(in: .whitespacesAndNewlines), text].filter { !$0.isEmpty }.joined(separator: "\n\n")
-    dismiss()
+    model.leave(.review(project: project, folder: folder, session: session))
   }
 
   // MARK: Enregistrer

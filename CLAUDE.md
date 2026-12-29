@@ -28,6 +28,7 @@ git push origin HEAD:refs/heads/ci/windows   # compile l'app et s'en sert sur un
 
 ```bash
 cd apps/relay && npm ci && npm run typecheck && npm test   # relais des notifications ; mise en ligne : docs/fr/publier.md
+apps/ios/scripts/test-ssh.sh                 # tunnel SSH de l'iPhone face à un vrai sshd, dans un conteneur jetable (MERJA_JETABLE=1)
 apps/ios/scripts/test-kit.sh                 # cœur Swift sous Linux (Docker) ; types.mjs après un changement de l'API
 git push origin HEAD:refs/heads/ci/ios       # compile et essaie l'app iPhone sur un Mac de GitHub (ios.yml)
 ```
@@ -56,7 +57,7 @@ une machine partagée. Les autres tests lisent un faux système par `MERJA_SYSTE
   `dev/claude.js` y joue Claude Code : les messages « question », « autorisation », « plan » et
   « limite » les déclenchent ; `~/.demo/ask-folder` lui fait demander l'approbation du dossier.
 - `apps/desktop/src` : `app/` fenêtre, `features/` écrans, `ui/` composants, `lib/fr/` tous les textes.
-- `apps/ios` : `MerjaKit` cœur sans interface (`API.swift` est généré), `Shared` compilé dans l'app et ses extensions,
+- `apps/ios` : `MerjaKit` cœur sans interface (`API.swift` est généré), `MerjaSSH` tunnel, lié à l'app seule (ni extensions ni montre), `Shared` compilé dans l'app et ses extensions,
   `Island` activité en direct et widgets, `Notice` déchiffre les notifications, `Demo` réponses enregistrées par
   `scripts/record.py`, `scripts/fake-agent.mjs` faux agent des essais. Agent : `live.rs` et `push/`. `Watch` : la montre ;
   `App/CarPlay` : inactif par défaut.

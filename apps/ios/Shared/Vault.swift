@@ -1,5 +1,6 @@
 import Foundation
 import MerjaKit
+import os
 import Security
 
 /// Un serveur relié à cet iPhone. `id` est l'identifiant que l'agent a donné à l'appareil.
@@ -9,6 +10,20 @@ nonisolated struct Server: Codable, Hashable, Sendable, Identifiable {
   var host: String
   var port: Int
   var fingerprint: String
+  /// Joint par SSH, comme l'app de bureau sans Tailscale. `nil` : joint directement à `host`.
+  var tunnel: Tunnel?
+
+  /// Rien ici n'est secret : la clé est dans le Trousseau.
+  struct Tunnel: Codable, Hashable, Sendable {
+    var host: String
+    var port: Int
+    var user: String
+    /// `SHA256:…`, acceptée par l'utilisateur.
+    var fingerprint: String
+  }
+
+  /// Ce qui le situe dans une liste.
+  var address: String { tunnel.map { "\($0.user)@\($0.host)" } ?? host }
 
   static let demo = Server(id: "demo", name: "Démonstration", host: "", port: 0, fingerprint: "")
   var isDemo: Bool { id == Self.demo.id }
@@ -18,6 +33,8 @@ nonisolated struct Secrets: Codable, Sendable {
   var token: String
   /// Clé AES connue de l'iPhone et du serveur seulement. Elle ouvre ce qu'Apple transporte.
   var sealKey: String
+  /// Clé SSH propre à ce serveur, 32 octets en base 64.
+  var sshKey: String?
 }
 
 /// Ce que l'app, l'île et les notifications partagent. Les secrets restent dans le Trousseau, sur cet
@@ -205,9 +222,17 @@ nonisolated enum Unreadable: Error, Equatable {
 nonisolated enum Access {
   static let demo = DemoServer(folder: Bundle.main.url(forResource: "Demo", withExtension: nil) ?? Bundle.main.bundleURL)
 
+  typealias Dig = @Sendable (_ server: Server, _ tunnel: Server.Tunnel, _ secrets: Secrets, _ connections: Int) -> any Wire
+  private static let digger = OSAllocatedUnfairLock<Dig?>(initialState: nil)
+
+  /// Posé par l'app à son lancement. Une extension n'embarque pas SSH et n'en a pas le temps : elle montre ce que
+  /// l'app a laissé.
+  static func canDig(_ dig: @escaping Dig) { digger.withLock { $0 = dig } }
+
   static func api(_ server: Server, connections: Int = 6) -> MerjaAPI? {
     if server.isDemo { return MerjaAPI(demo) }
     guard let secrets = Vault.secrets(server.id) else { return nil }
+    if let tunnel = server.tunnel { return digger.withLock { $0 }.map { MerjaAPI($0(server, tunnel, secrets, connections)) } }
     return MerjaAPI(PinnedWire(host: server.host, port: server.port, fingerprint: server.fingerprint, token: secrets.token, connections: connections))
   }
 

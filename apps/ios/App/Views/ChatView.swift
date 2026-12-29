@@ -377,7 +377,7 @@ struct SubagentView: View {
     }
     .background(Ink.page)
     .navigationTitle(name).toolbarTitleDisplayMode(.inline)
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .coversTabs()
     .task {
       while !Task.isCancelled {
         await read()

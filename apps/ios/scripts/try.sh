@@ -33,7 +33,9 @@ if [ "$look" = montre ]; then
   ls "build/captures/$look"
   exit
 fi
-device="$(xcrun simctl list devices available | grep -E "^ +iPhone 17 Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")"
+# MERJA_DEVICE="iPhone Duo" essaie un autre iPhone simulé.
+device="$(xcrun simctl list devices available | grep -E "^ +${MERJA_DEVICE:-iPhone 17 Pro} \(" | tail -1 | grep -oE "[0-9A-F-]{36}" || true)"
+[ -n "$device" ] || { echo "Aucun simulateur « ${MERJA_DEVICE:-iPhone 17 Pro} »" >&2; exit 1; }
 xcrun simctl bootstatus "$device" -b > /dev/null
 xcrun simctl ui "$device" appearance "$look"
 # Le clavier d'un simulateur neuf s'ouvre sur une présentation qui masque les touches.

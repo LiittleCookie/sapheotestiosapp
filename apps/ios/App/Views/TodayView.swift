@@ -71,7 +71,7 @@ struct TodayView: View {
     }
     .listStyle(.insetGrouped).page()
     .navigationTitle(DayReport.title(day)).toolbarTitleDisplayMode(.inline)
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .coversTabs()
     .toolbar {
       ToolbarItemGroup(placement: .topBarTrailing) {
         Button("Jour précédent", systemImage: "chevron.left") { move(-1) }

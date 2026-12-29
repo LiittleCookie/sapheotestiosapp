@@ -30,7 +30,8 @@ nonisolated struct AgentsProvider: TimelineProvider {
   static func read() async -> AgentsEntry {
     let link = Vault.shared.string(forKey: Choice.current) ?? ""
     // La démonstration vit dans la mémoire de l'app : le widget montre ce qu'elle a laissé.
-    if link == Server.demo.id, let live = Snapshot.live { return AgentsEntry(date: .now, link: link, state: .live(live)) }
+    // Un serveur joint par SSH aussi : un widget n'ouvre pas de tunnel.
+    if link == Server.demo.id || Vault.server(link)?.tunnel != nil, let live = Snapshot.live { return AgentsEntry(date: .now, link: link, state: .live(live)) }
     guard let api = Access.api(link) else { return AgentsEntry(date: .now, link: link, state: .none) }
     guard let live = try? await api.live() else { return AgentsEntry(date: .now, link: link, state: .offline) }
     return AgentsEntry(date: .now, link: link, state: .live(live))

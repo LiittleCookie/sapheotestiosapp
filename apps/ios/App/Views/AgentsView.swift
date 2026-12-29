@@ -16,7 +16,7 @@ struct AgentsView: View {
 
   var body: some View {
     @Bindable var model = model
-    NavigationStack(path: Binding { model.paths[.agents] ?? [] } set: { model.paths[.agents] = $0 }) {
+    Stage(tab: .agents) {
       List {
         if !typed.trimmingCharacters(in: .whitespaces).isEmpty { SearchResultsList(typed: typed, answer: answer) } else {
         Section {
@@ -28,8 +28,8 @@ struct AgentsView: View {
         .listSectionMargins(.horizontal, 0)
         if store.can("digest") || store.can("routines") {
           Section {
-            if store.can("digest") { NavigationLink(value: Route.today) { Label("Aujourd’hui", systemImage: "calendar") }.rowCard() }
-            if store.can("routines") { NavigationLink(value: Route.routines) { Label("Tâches programmées", systemImage: "clock.arrow.circlepath") }.rowCard() }
+            if store.can("digest") { RouteLink(.today) { Label("Aujourd’hui", systemImage: "calendar") } }
+            if store.can("routines") { RouteLink(.routines) { Label("Tâches programmées", systemImage: "clock.arrow.circlepath") } }
           }
         }
         Loaded(value: store.sessions, failure: store.failures[.sessions] ?? offline, retry: { store.resume() }) { sessions in
@@ -60,7 +60,6 @@ struct AgentsView: View {
           Button("Nouvelle session", systemImage: "plus") { model.sheet = .newSession(folder: nil, draft: "") }.prominent()
         }
       }
-      .navigationDestination(for: Route.self) { Destination(route: $0) }
     }
     .alert("Renommer la session", isPresented: Binding { renaming != nil } set: { if !$0 { renaming = nil } }, presenting: renaming) { session in
       TextField("Nom", text: $name)
@@ -101,8 +100,7 @@ struct AgentsView: View {
     if !sessions.isEmpty {
       Section {
         ForEach(sessions) { session in
-          NavigationLink(value: Route.session(session.id)) { SessionRow(session: session, line: store.line(session.id)) }
-            .rowCard()
+          RouteLink(.session(session.id)) { SessionRow(session: session, line: store.line(session.id)) }
             .swipeActions(edge: .trailing) {
               Button("Terminer", systemImage: "xmark") { closing = session }.tint(Ink.danger)
               Button("Renommer", systemImage: "pencil") { rename(session) }.tint(Ink.action)
@@ -164,7 +162,7 @@ private struct ServerTitle: View {
       ForEach(model.servers) { server in
         Button { model.open(server) } label: { if server == store.server { Label(server.name, systemImage: "checkmark") } else { Text(server.name) } }
       }
-      Button("Relier un autre serveur", systemImage: "qrcode.viewfinder") { model.sheet = .scanner }
+      Button("Relier un autre serveur", systemImage: "plus") { model.sheet = .connect }
     } label: {
       HStack(spacing: 6) {
         Circle().fill(store.link == .online ? Ink.ok : store.link == .connecting ? Color.secondary : Ink.danger).frame(width: 7, height: 7)

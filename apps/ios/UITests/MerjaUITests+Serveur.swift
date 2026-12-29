@@ -2,32 +2,59 @@ import Network
 import XCTest
 
 extension MerjaUITests {
-  /// Le serveur se présente de lui-même sur l'écran d'accueil. Écarté, il reste proposé sans se rouvrir.
+  /// L'accueil propose SSH. Ses refus se lisent, et le scanner reste à portée.
+  func test91Ssh() {
+    welcome()
+    app.buttons["Relier un serveur"].tap()
+    let go = app.buttons["Continuer"]
+    expect(go, "le formulaire")
+    XCTAssertFalse(go.isEnabled, "rien n'est rempli")
+    settle()
+    shoot("27 relier par SSH")
+    app.textFields["Adresse"].tap()
+    app.textFields["Adresse"].typeText("127.0.0.1:1")
+    app.textFields["Utilisateur"].tap()
+    app.textFields["Utilisateur"].typeText("leo")
+    let keys = app.switches["Ce serveur n’accepte que les clés"].firstMatch
+    if !keys.isHittable { app.swipeUp() }
+    keys.switches.firstMatch.tap()
+    expect(app.buttons["Copier la commande"], "la clé de cet iPhone s'ajoute à la main")
+    if !go.isHittable { app.swipeUp() }
+    go.tap()
+    expect(find("Le serveur refuse la connexion SSH"), "le refus s'explique", within: 20)
+    settle()
+    shoot("27 SSH refusé")
+  }
+
+  /// Le serveur se présente de lui-même dans le scanner.
   func test90Decouverte() throws {
     guard let text = ProcessInfo.processInfo.environment["MERJA_LINK"], let host = URLComponents(string: text)?.queryItems?.first(where: { $0.name == "host" })?.value else { throw XCTSkip("Pas de faux agent") }
-    app.launch()
-    if app.navigationBars.buttons["Réglages"].waitForExistence(timeout: 6) {
-      app.navigationBars.buttons["Réglages"].tap()
-      expect(app.buttons["Quitter la démonstration"], "la démonstration se quitte")
-      app.buttons["Quitter la démonstration"].tap()
-    }
-    expect(find("Merja cherche votre serveur"), "l'app cherche")
-    settle()
+    welcome()
+    app.buttons["Relier un serveur"].tap()
+    let code = app.buttons["J’ai un code Merja"]
+    if !code.waitForExistence(timeout: 5) || !code.isHittable { app.swipeUp() }
+    code.tap()
+    settle(2)
     shoot("28 recherche")
     let bell = NWConnection(host: NWEndpoint.Host(host), port: 7412, using: .tcp)
     bell.start(queue: .main)
     expect(find("Est-ce bien votre serveur"), "le serveur se présente", within: 20)
     settle()
     shoot("29 serveur trouvé")
+    XCTAssertTrue(app.buttons["Oui, relier"].exists)
     app.buttons["Ce n’est pas lui"].tap()
-    let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", host)).firstMatch
-    expect(row, "il reste dans la liste")
     settle(2)
-    shoot("29 serveur écarté")
-    XCTAssertFalse(app.buttons["Oui, relier"].exists, "il ne se rouvre pas seul")
-    row.tap()
-    expect(app.buttons["Oui, relier"], "il se relie depuis la liste")
+    XCTAssertFalse(app.buttons["Oui, relier"].exists, "écarté, il ne se rouvre pas seul")
     bell.cancel()
+  }
+
+  /// L'écran d'accueil, démonstration quittée.
+  private func welcome() {
+    app.launch()
+    guard app.navigationBars.buttons["Réglages"].waitForExistence(timeout: 6) else { return }
+    app.navigationBars.buttons["Réglages"].tap()
+    expect(app.buttons["Quitter la démonstration"], "la démonstration se quitte")
+    app.buttons["Quitter la démonstration"].tap()
   }
 
   /// Une version plus récente s'annonce au démarrage, une fois par jour si on la remet à plus tard.

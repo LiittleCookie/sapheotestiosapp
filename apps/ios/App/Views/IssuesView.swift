@@ -31,7 +31,7 @@ struct IssueSections: View {
   @ViewBuilder private func section(_ title: String?, _ tickets: [FoundTicket]) -> some View {
     if !tickets.isEmpty {
       Section {
-        ForEach(tickets) { found in NavigationLink(value: Route.issue(project: found.project, number: found.ticket.number)) { row(found) }.rowCard() }
+        ForEach(tickets) { found in RouteLink(.issue(project: found.project, number: found.ticket.number)) { row(found) } }
       } header: { if let title { SectionTitle(title, count: tickets.count) } }
     }
   }
@@ -109,7 +109,7 @@ struct IssueView: View {
     }
     .listStyle(.insetGrouped).page()
     .navigationTitle("#\(number)").toolbarTitleDisplayMode(.inline)
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .coversTabs()
     .toolbar {
       if let issue, let url = URL(string: issue.url), url.host() == "github.com" {
         ToolbarItem(placement: .topBarTrailing) { Button("Voir sur GitHub", systemImage: "safari") { openURL(url) } }

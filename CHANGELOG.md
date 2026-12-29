@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Ajouté / Added
+
+- iPhone : relier un serveur par SSH, sans Tailscale ni ordinateur. L'app vérifie l'empreinte, installe l'agent s'il manque et
+  crée une clé propre à cet iPhone. Pas encore essayé sur un vrai iPhone.
+  / iPhone: connect a server through SSH, without Tailscale or a computer. The app checks the fingerprint, installs the agent if it is
+  missing and creates a key that belongs to this iPhone. Not yet tried on a real iPhone.
+- iPhone Duo : ouvert, la liste reste à côté de la session. Fermé, les écrans d'accueil et de liaison tiennent sur le petit format.
+  / iPhone Duo: open, the list stays next to the session. Closed, the welcome and pairing screens fit the small display.
+
 ## 1.2.0, 29/12/2026
 
 ### Ajouté / Added

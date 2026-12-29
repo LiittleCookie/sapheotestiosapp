@@ -18,12 +18,14 @@ struct MerjaApp: App {
     .onChange(of: phase, initial: true) { _, phase in
       switch phase {
       case .active:
+        Tunnels.back()
         model.store?.start()
         model.takePending()
         IslandKeeper.shared.foreground()
       case .background:
         IslandKeeper.shared.away()
         model.store?.stop()
+        Tunnels.away()
         // Siri apprend les noms des sessions ouvertes.
         MerjaShortcuts.updateAppShortcutParameters()
         if Choice.isOn(LockChoice.key, default: false) { model.isLocked = true }

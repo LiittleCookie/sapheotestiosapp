@@ -9,7 +9,7 @@ struct PullsView: View {
   private var isOnIssues: Bool { showsIssues && store.can("issues") }
 
   var body: some View {
-    NavigationStack(path: Binding { model.paths[.pulls] ?? [] } set: { model.paths[.pulls] = $0 }) {
+    Stage(tab: .pulls) {
       List {
         if store.can("issues") {
           Picker("Ce que montre cette page", selection: $showsIssues) {
@@ -36,14 +36,13 @@ struct PullsView: View {
       .refreshable { await store.read(isOnIssues ? .issues : .pulls) }
       .task(id: isOnIssues) { if isOnIssues { await store.read(.issues) } }
       .navigationTitle("Relectures")
-      .navigationDestination(for: Route.self) { Destination(route: $0) }
     }
     .task { if store.pulls == nil { await store.read(.pulls) } }
   }
 
   @ViewBuilder private func section(_ title: String, _ pulls: [FoundPull]) -> some View {
     if !pulls.isEmpty {
-      Section { ForEach(pulls) { found in NavigationLink(value: Route.pull(project: found.project, number: found.pull.number)) { PullRow(found: found) }.rowCard() } } header: { SectionTitle(title, count: pulls.count) }
+      Section { ForEach(pulls) { found in RouteLink(.pull(project: found.project, number: found.pull.number)) { PullRow(found: found) } } } header: { SectionTitle(title, count: pulls.count) }
     }
   }
 }

@@ -30,7 +30,7 @@ struct AgentsStatusIntent: AppIntent {
 
   func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
     guard let id = Vault.shared.string(forKey: Choice.current), let api = Access.api(id) else { return .result(value: "", dialog: "Aucun serveur n’est relié à Merja.") }
-    guard let live = try? await api.live() else { return .result(value: "", dialog: "Le serveur ne répond pas. Vérifiez Tailscale.") }
+    guard let live = try? await api.live() else { return .result(value: "", dialog: "Le serveur ne répond pas.") }
     Snapshot.live = live
     var words = "\(live.headline)."
     if let ask = live.ask { words += " \(ask.content.title)." }

@@ -45,7 +45,7 @@ public enum Car {
 
   /// Ce qui a arrêté la conversation ou la lecture, en deux lignes.
   public static func notice(_ failure: Failure) -> Notice {
-    Notice(failure.what, failure.isOffline ? "Vérifiez Tailscale sur l’iPhone" : "À régler sur l’iPhone, à l’arrêt")
+    Notice(failure.what, failure.isOffline ? "Vérifiez la connexion de l’iPhone" : "À régler sur l’iPhone, à l’arrêt")
   }
 
   /// Les étapes affichées. CarPlay n'en accepte pas plus de cinq.

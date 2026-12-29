@@ -17,7 +17,8 @@ public struct Failure: Error, Hashable, Sendable {
   /// Le serveur est injoignable : l'app réessaie d'elle-même.
   public var isOffline: Bool { code == "offline" }
   /// L'appareil a été révoqué, ou le certificat a changé : réessayer ne servirait à rien.
-  public var isFinal: Bool { code == "unauthorized" || code == "certificate_changed" }
+  public var isFinal: Bool { Self.finals.contains(code) }
+  private static let finals: Set<String> = ["unauthorized", "certificate_changed", "host_key_changed", "key_refused", "tunnel_forbidden"]
 
   public var what: String { Self.words[code]?.0 ?? "Le serveur a refusé cette action" }
   public var fix: String { Self.words[code]?.1 ?? "Réessayez. Si cela se répète, regardez depuis l’app Mac." }
@@ -49,7 +50,26 @@ public struct Failure: Error, Hashable, Sendable {
     "points_too_large": ("Ce dépôt est trop gros", "Ajoutez au fichier « .gitignore » ce qui n’a pas à être suivi, puis réessayez."),
     "issue_not_found": ("GitHub ne montre pas ce ticket", "Il a pu être supprimé ou déplacé. Revenez à la liste."),
     "issue_in_progress": ("Une session s’occupe déjà de ce ticket", "Ouvrez-la, ou terminez-la avant d’en lancer une autre."),
-    "offline": ("Le serveur ne répond pas", "Vérifiez que Tailscale est connecté sur cet iPhone et que le serveur est allumé."),
+    "offline": ("Le serveur ne répond pas", "Vérifiez la connexion de cet iPhone et que le serveur est allumé. S’il se joint par Tailscale, ouvrez Tailscale."),
+    "unreachable": ("Le serveur est injoignable", "Vérifiez l’adresse et la connexion de cet iPhone. Un pare-feu peut aussi bloquer SSH."),
+    "unknown_host": ("Cette adresse n’existe pas", "Vérifiez le nom ou l’adresse IP du serveur."),
+    "connection_refused": ("Le serveur refuse la connexion SSH", "Vérifiez le port. Celui de SSH est 22, sauf si vous l’avez changé."),
+    "host_key_changed": ("L’identité SSH du serveur a changé", "S’il vient d’être réinstallé, retirez-le puis reliez-le de nouveau. Sinon, ne continuez pas."),
+    "password_refused": ("Mot de passe refusé", "Vérifiez le nom d’utilisateur et le mot de passe."),
+    "password_disabled": ("Ce serveur n’accepte pas de mot de passe", "Autorisez la clé de cet iPhone, puis réessayez."),
+    "key_refused": ("Le serveur refuse la clé de cet iPhone", "Elle a pu être retirée du fichier authorized_keys. Ajoutez-la, ou reliez de nouveau le serveur."),
+    "auth_timeout": ("Le serveur n’a pas répondu à la connexion", "Réessayez dans un instant."),
+    "ssh_failed": ("La connexion SSH a échoué", "Le détail technique en dit plus. Un serveur très ancien peut manquer d’un chiffrement récent."),
+    "ssh_interrupted": ("La connexion SSH a été coupée", "Réessayez dans un instant."),
+    "command_timeout": ("Le serveur met trop de temps à répondre", "Réessayez dans un instant."),
+    "command_refused": ("Le serveur refuse les commandes", "Ce compte ne permet pas d’en lancer par SSH."),
+    "tunnel_forbidden": ("Le serveur interdit les tunnels SSH", "Réglez AllowTcpForwarding sur yes dans la configuration de sshd, ou passez par Tailscale."),
+    "agent_unreachable": ("L’agent Merja ne répond pas", "Le serveur est joint, mais pas l’agent. Il redémarre peut-être : réessayez dans un instant."),
+    "unsupported_system": ("Merja ne connaît pas ce système", "Il faut un serveur Linux, en x86_64 ou en ARM 64 bits."),
+    "agent_download_failed": ("L’agent n’a pas pu être téléchargé", "Le serveur doit joindre github.com, avec curl ou wget."),
+    "install_failed": ("L’installation n’a pas abouti", "Le détail technique donne la réponse du serveur."),
+    "key_not_added": ("La clé n’a pas pu être ajoutée", "Vérifiez que votre dossier .ssh est modifiable sur le serveur."),
+    "address_unreadable": ("Cette adresse est incomplète", "Écrivez par exemple 203.0.113.9 ou vps.exemple.fr."),
     "timeout": ("Le serveur met trop de temps à répondre", "Réessayez dans un instant."),
     "invalid_response": ("La réponse du serveur est illisible", "Mettez à jour Merja sur l’iPhone et sur le serveur."),
     "certificate_changed": ("L’identité du serveur a changé", "S’il vient d’être réinstallé, retirez-le dans les réglages puis reliez-le de nouveau. Sinon, ne continuez pas."),

@@ -47,7 +47,7 @@ struct SettingsView: View {
               HStack {
                 VStack(alignment: .leading, spacing: 1) {
                   Text(server.name).foregroundStyle(.primary)
-                  Text(server.host).font(.caption).foregroundStyle(Ink.soft)
+                  Text(server.address).font(.caption).foregroundStyle(Ink.soft)
                 }
                 Spacer()
                 if server == store?.server { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Ink.accent) }
@@ -57,7 +57,7 @@ struct SettingsView: View {
             .buttonStyle(.plain)
             .swipeActions { Button("Retirer", systemImage: "trash") { removing = server }.tint(Ink.danger) }
           }
-          Button("Relier un serveur", systemImage: "qrcode.viewfinder") { model.sheet = .scanner }
+          Button("Relier un serveur", systemImage: "plus") { model.sheet = .connect }
           if store?.server.isDemo == true { Button("Quitter la démonstration", systemImage: "arrow.uturn.backward") { Task { await model.remove(.demo) }; dismiss() } } else { Button("Ouvrir la démonstration", systemImage: "play.circle") { model.open(.demo); dismiss() } }
         } header: { SectionTitle("Serveurs") }.listRowBackground(Ink.card)
 

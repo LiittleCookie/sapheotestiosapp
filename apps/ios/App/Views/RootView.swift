@@ -19,6 +19,7 @@ struct RootView: View {
         case .pairing(let link): PairingView(link: link, isFound: false)
         case .found(let link): PairingView(link: link, isFound: true)
         case .scanner: ScannerView()
+        case .connect: ConnectView()
         case .carry(let session): CarrySheet(session: session)
         }
       }

@@ -2,7 +2,7 @@
 
 [Français](../fr/iphone.md) · [Index](README.md) · [The Mac app](app.md) · [The agent](agent.md)
 
-The app talks directly to the agent on your server, over its Tailscale address. No Merja service sits in
+The app talks directly to the agent on your server, through SSH like the desktop app, or over Tailscale. No Merja service sits in
 between. It requires iOS 26.1. Its interface is in French.
 
 **Status on 26/12/2026**: tried in a simulator, on the demo and against a fake agent, then installed on a real
@@ -10,15 +10,34 @@ iPhone through TestFlight, in internal testing. It is not open to the public. Wh
 
 ## Connect a server
 
+1. Tap *Relier un serveur* (connect a server), then enter the address, user and SSH password.
+2. Check the server's fingerprint: it is shown before any secret is sent.
+3. If the agent is missing, the app offers to install it. The server downloads it itself from the version published on GitHub.
+
+The password is used once, to add a key that belongs to this iPhone and stays in its Keychain. It is never saved. If the server only
+accepts keys, the app gives the command that authorizes its own. Removing the server in the app also removes the key.
+
+The app then opens a tunnel to the agent, which exposes nothing on the Internet. The agent's certificate is still checked on top.
+Connecting an iPhone restarts the agent for a moment; sessions keep running.
+
+Limits:
+
+- A server whose only host key is RSA, or that only asks for the password through prompts ("keyboard-interactive"), is not
+  supported yet: in the second case, use the key.
+- Widgets do not open a tunnel: they show what the app last saw.
+- The agent download is protected by HTTPS. Its signature is only checked for later updates.
+
+### Over Tailscale
+
 1. Install Tailscale on the iPhone and sign in with the account you use on the Mac.
-2. Open Merja on the iPhone and leave the welcome screen open. It announces the server it found: check its name, then tap
+2. In Merja, tap *Relier un serveur*, then *J'ai un code Merja* (I have a code), and leave the scanner open. It announces the server it found: check its name, then tap
    *Oui, relier*.
 
 ### How the server is found
 
 iOS does not let an app see the other machines of the Tailscale network. So the server calls the iPhone, on port 7411,
-and only an iPhone of the same owner. The Mac app does it too, as long as it is open. The iPhone app only listens on its
-welcome screen and in its scanner, and never outside its Tailscale address.
+and only an iPhone of the same owner. The Mac app does it too, as long as it is open. The iPhone app only listens in
+its scanner, and never outside its Tailscale address.
 
 It takes a few seconds after *Ajouter un iPhone* on the Mac or `merja-agent pair`. Otherwise up to ten seconds on the first
 day, then up to a minute. Calls stop once a second device is connected: for another iPhone, use *Ajouter un iPhone*.
@@ -43,8 +62,8 @@ its own token, kept in this device's Keychain. It can be revoked from the Mac or
 
 The iPhone does not need the Mac. The agent is a service on the server: it runs with the Mac closed, keeps sessions open
 and sends notifications by itself. It starts again with the server if the latter keeps your services after you log out
-(“linger”), which the installation checks. The iPhone reaches it over Tailscale, connected on both sides. A server linked to the Mac through a plain SSH tunnel has no address for the iPhone:
-`merja-agent pair` says so.
+(“linger”), which the installation checks. The iPhone reaches it through SSH, or over Tailscale connected on both sides. `merja-agent pair` only
+works with Tailscale: without it, the server has no address to put in the code.
 
 The Mac app installs the agent it carries. If it is older than the one on the server, it replaces it and the iPhone loses
 live tracking and notifications: keep both apps on the same version.
@@ -418,14 +437,27 @@ and a half, `charge-*.log` what kept the Mac busy.
 
 | What the app says | What to do |
 |---|---|
-| Le serveur ne répond pas | open Tailscale on the iPhone and check that it is connected |
+| Le serveur ne répond pas | check the iPhone's network; for a server reached over Tailscale, open it and check that it is connected |
+| L'identité SSH du serveur a changé | expected after reinstalling the server: remove it and connect it again. Otherwise, do not go on |
+| Le serveur interdit les tunnels SSH | set `AllowTcpForwarding yes` in the `sshd` configuration, or use Tailscale |
 | Just after installing, tapping *Autoriser* (allow) in the island does nothing | wait a few seconds and tap again: iOS has not registered the app's buttons yet (seen in a simulator). Nothing gets approved by mistake |
 | L'identité du serveur a changé | expected after reinstalling the agent: remove the server and connect it again. Otherwise, do not go on |
 | Cet iPhone n'est plus autorisé | access was revoked: connect again |
 | Pushes stay « En attente » | allow notifications; an app installed by Xcode and a TestFlight app do not use the same Apple service, Merja detects it when registering |
 
+## iPhone Duo
+
+Closed, the app uses one column, as on other iPhones. Open, the list stays on the left and the session, project or review is shown on
+the right, in both orientations. Folding or unfolding keeps the open page and the message being written. A server app or hands-free
+mode closes, however.
+
+For the app to fill the inner display, build it with Xcode 27.1 or later. To try it:
+`MERJA_DEVICE="iPhone Duo" apps/ios/scripts/try.sh light test70DeuxColonnes`, with the simulator unfolded.
+
 ## Not proven yet
 
+- The iPhone Duo's two columns and the SSH connection screens: written without a Mac, never compiled by Xcode nor seen on screen.
+- The SSH tunnel on a real iPhone. Its code is tested on Linux against a real `sshd` and the real agent (`apps/ios/scripts/test-ssh.sh`).
 - Finding the server on a real iPhone: the agent was tried with a fake phone at a real Tailscale address, the app in a
   simulator.
 - Announcing a new version, which opens TestFlight: the window was tried in a simulator, without TestFlight.

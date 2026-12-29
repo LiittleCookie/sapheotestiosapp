@@ -26,6 +26,8 @@ enum Sheet: Identifiable, Hashable {
   /// Un serveur qui s'est présenté de lui-même.
   case found(PairingLink)
   case scanner
+  /// Relier un serveur par SSH.
+  case connect
   /// La reprise d'une session, à relire avant d'en ouvrir une neuve.
   case carry(String)
 
@@ -37,6 +39,7 @@ enum Sheet: Identifiable, Hashable {
     case .scanner: 3
     case .found: 4
     case .carry: 5
+    case .connect: 6
     }
   }
 }
@@ -65,6 +68,7 @@ enum Sheet: Identifiable, Hashable {
   var isLocked = Choice.isOn(LockChoice.key, default: false)
 
   private init() {
+    Tunnels.prepare()
     let chosen = Vault.shared.string(forKey: Choice.current)
     if chosen == Server.demo.id { store = ServerStore(.demo) } else if let server = servers.first(where: { $0.id == chosen }) ?? servers.first { open(server) }
   }
@@ -94,12 +98,12 @@ enum Sheet: Identifiable, Hashable {
     tab = .agents
   }
 
-  /// L'app n'attend un serveur que si l'on en cherche un.
-  var isSeeking: Bool { !isLocked && (store == nil || sheet == .scanner) }
+  /// L'app n'attend l'appel d'un serveur que dans le scanner : l'accueil propose SSH, qui n'attend personne.
+  var isSeeking: Bool { !isLocked && sheet == .scanner }
 
   /// Un serveur s'est présenté : le proposer, sauf s'il est déjà relié, écarté, ou si l'on fait autre chose.
   func offered() {
-    guard isSeeking, sheet == nil || sheet == .scanner else { return }
+    guard isSeeking else { return }
     let known = Set(servers.map(\.fingerprint)).union(doorbell.declined)
     if let link = doorbell.offers.first(where: { !known.contains($0.fingerprint) }) {
       Haptics.notch()
@@ -110,6 +114,8 @@ enum Sheet: Identifiable, Hashable {
   func remove(_ server: Server) async {
     // Le serveur oublie cet iPhone s'il répond ; sinon l'accès se révoque depuis le Mac.
     if !server.isDemo, let api = Access.api(server) { try? await api.revoke(device: server.id) }
+    // Sa clé SSH en dernier : le tunnel en avait encore besoin.
+    await Tunnels.withdraw(server)
     await Island.end(server.id)
     Vault.remove(server.id)
     VoicePermission.forget(server)
@@ -164,6 +170,9 @@ enum Sheet: Identifiable, Hashable {
     tab = .agents
     paths[.agents] = [.session(session)]
   }
+
+  /// Quitte un écran qui n'a plus d'objet. Ouvert à côté de la liste, il n'est pas empilé : `dismiss` n'y ferait rien.
+  func leave(_ route: Route) { for tab in paths.keys where paths[tab]?.last == route { paths[tab]?.removeLast() } }
 
   func openTerminal(_ session: String) {
     terminalWanted = session
