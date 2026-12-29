@@ -1079,12 +1079,16 @@ La même coque Tauri, la même page et le même `merja-client` que sur le Mac. C
 | Panneau | `NSPanel`, ouvert à l'appui | fenêtre sans bord, ouverte au relâchement | la barre des tâches prend le clavier pendant l'appui |
 | Seconde ouverture | macOS ramène l'app | `tauri-plugin-single-instance` | Windows lancerait une deuxième Merja |
 | Mise à jour | remplacée sur place | téléchargée, installée au redémarrage demandé | l'installateur ferme l'app |
+| Quitter avec une mise à jour prête | déjà en place | l'installateur passe sans rouvrir l'app (`update::leave`) | « au prochain lancement » doit rester vrai |
+| Micro | demandé par macOS | accordé à la page sur « Dicter » (`main.rs`) | WebView2 poserait sa question en anglais, au nom de « tauri.localhost » |
 | Agent SSH | `SSH_AUTH_SOCK` | service OpenSSH, puis Pageant | |
 
 L'agent du serveur ne change pas et reste pour Linux.
 
 Le type et le lint de la coque se vérifient sous Linux pour les deux systèmes. Le reste se prouve sur un Windows de GitHub, où
-`scripts/prove-windows.ps1` installe l'app, la lance deux fois, clique sur son icône et la ferme.
+`scripts/prove-windows.ps1` installe l'app, la lance deux fois, clique sur son icône et la ferme, et où les parcours
+`apps/desktop/windows` s'en servent face à un vrai Ubuntu dans WSL. Ils la pilotent par WebView2, qu'un réglage de la machine
+d'essai ouvre : l'app livrée n'a rien pour cela.
 
 Mesuré là-bas le 29/12/2026 : fenêtre montrée après 7,2 s au tout premier lancement et 1 s au second ; en compilation de débogage,
 10,3 s et 7,9 s, et plus de 20 s lors d'un autre premier lancement. La page est prête 0,2 s après la coque : tout le reste passe avant `setup`, quand Tauri crée

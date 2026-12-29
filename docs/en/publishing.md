@@ -34,8 +34,8 @@ The workflow will write the .p8 key to a temporary file on the runner and pass i
 ## Windows
 
 The installer is not signed with Microsoft: Windows warns at the first launch. Updates themselves are signed with the key below,
-the same as for the Mac, and a single `latest.json` serves both systems. The first version published with Windows is still to
-come.
+the same as for the Mac, and a single `latest.json` serves both systems. Moving to the next version is tried on every push to
+`ci/windows`, with a throwaway key.
 
 ## App updates
 

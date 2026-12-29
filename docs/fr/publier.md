@@ -34,8 +34,8 @@ Le workflow écrira la clé .p8 dans un fichier temporaire du runner et passera 
 ## Windows
 
 L'installateur n'est pas signé auprès de Microsoft : Windows prévient à la première ouverture. Les mises à jour, elles, sont
-signées par la clé ci-dessous, la même que pour le Mac, et le même `latest.json` sert aux deux systèmes. La première version
-publiée avec Windows reste à faire.
+signées par la clé ci-dessous, la même que pour le Mac, et le même `latest.json` sert aux deux systèmes. Le passage à la version
+suivante est essayé à chaque envoi sur `ci/windows`, avec une clé jetable.
 
 ## Mises à jour de l'app
 

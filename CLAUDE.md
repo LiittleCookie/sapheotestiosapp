@@ -23,7 +23,7 @@ npm run test:app                      # parcours Playwright face au vrai agent
 cargo run -p merja-client --example glyphs > planche.ppm   # dessins de la barre de menus
 README_SHOTS=dossier npx playwright test readme   # refait les images de docs/images (PNG, à passer en WebP)
 cd src-tauri && cargo-zigbuild clippy --target aarch64-apple-darwin -- -D warnings   # coque Mac
-git push origin HEAD:refs/heads/ci/windows   # compile, installe et ouvre l'app sur un Windows de GitHub (windows.yml)
+git push origin HEAD:refs/heads/ci/windows   # compile l'app et s'en sert sur un Windows de GitHub, face à un vrai Ubuntu (windows.yml)
 ```
 
 ```bash
@@ -64,7 +64,7 @@ une machine partagée. Les autres tests lisent un faux système par `MERJA_SYSTE
   `shape.ts` : après un changement de `push/mod.rs`, `MERJA_WRITE=1 cargo test -p merja-agent --lib push`, et publier le relais avant l'agent.
 - 0.5 : agent `routines`, `prompts`, `points`, `history`, `github/issues` ; Mac `features/panel` et `src-tauri/src/panel.rs`.
 - `apps/desktop/src-tauri` : coque mince (Trousseau, menu, barre de menus, updater). Ne se compile que pour macOS et Windows :
-  `frame.rs` boutons et ouverture de la fenêtre Windows, `tauri.windows.conf.json` sa configuration. Écarts : `ARCHITECTURE.md`, section 13.
+  `apps/desktop/windows` ses parcours sur un vrai Windows, `frame.rs` boutons et ouverture de la fenêtre Windows, `tauri.windows.conf.json` sa configuration. Écarts : `ARCHITECTURE.md`, section 13.
 
 ## Branches
 

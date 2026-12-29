@@ -7,10 +7,11 @@
 ### Ajouté / Added
 
 - App Windows : installateur sans droits d'administrateur, secrets dans le Gestionnaire d'identification, icône et panneau
-  dans la zone de notification, copier et coller dans le terminal. Installée et ouverte sur un Windows de GitHub, pas encore utilisée à la
-  main sur un PC.
-  / Windows app, in preparation: installer without administrator rights, secrets in the Credential Manager, icon and panel in the
-  notification area, copy and paste in the terminal. Installed and opened on a GitHub Windows machine, not yet used by hand on a PC.
+  dans la zone de notification, copier et coller dans le terminal, mise à jour posée au redémarrage ou en quittant. Essayée sur des
+  Windows de GitHub face à un vrai Ubuntu, pas encore utilisée à la main sur un PC.
+  / Windows app: installer without administrator rights, secrets in the Credential Manager, icon and panel in the
+  notification area, copy and paste in the terminal, update applied on restart or when quitting. Tried on GitHub Windows machines
+  against a real Ubuntu, not yet used by hand on a PC.
 
 ## 1.1.1, 29/12/2026
 
