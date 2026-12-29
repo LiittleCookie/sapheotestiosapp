@@ -70,11 +70,12 @@ Check "installée sans droits d'administrateur" $true (Test-Path $app)
 Check "agent Linux livré avec l'app" $true (Test-Path "$env:LOCALAPPDATA\Merja\agent\x86_64")
 if (-not (Test-Path $app)) { Get-ChildItem "$env:LOCALAPPDATA\Merja" -Recurse -ErrorAction SilentlyContinue | Out-Host; exit 1 }
 
-$env:MERJA_LOG = "info"
+$env:MERJA_LOG = "warn,merja_client=info,merja_desktop=info"
 $start = Get-Date
 Start-Process $app -RedirectStandardOutput "$Out/merja.log" -RedirectStandardError "$Out/merja-erreurs.log"
-Check "fenêtre ouverte" $true (Wait-For 20 { (Window "Merja").Visible })
-Say "      montrée après $([math]::Round(((Get-Date) - $start).TotalSeconds, 1)) s"
+# Le tout premier lancement prépare aussi le dossier de WebView2 : long sur ces machines, et dit à part.
+Check "fenêtre ouverte" $true (Wait-For 60 { (Window "Merja").Visible })
+Say "      premier lancement : montrée après $([math]::Round(((Get-Date) - $start).TotalSeconds, 1)) s"
 Start-Sleep -Milliseconds 400
 Shot "1-fenetre"
 Check "réglages rangés hors du dossier itinérant" $true (Test-Path "$env:LOCALAPPDATA\fr.hugoinformatique.merja")
@@ -145,5 +146,16 @@ Start-Sleep 8
 Shot "4-sombre"
 
 Processes | Stop-Process
-Get-Content "$Out/merja.log", "$Out/merja-erreurs.log" -ErrorAction SilentlyContinue | Out-Host
+Check "arrêtée" $true (Wait-For 10 { (Processes).Count -eq 0 })
+Start-Sleep 2
+$start = Get-Date
+Start-Process $app -RedirectStandardOutput "$Out/merja-2.log" -RedirectStandardError "$Out/merja-erreurs-2.log"
+$again = Wait-For 60 { (Window "Merja").Visible }
+$took = [math]::Round(((Get-Date) - $start).TotalSeconds, 1)
+Start-Sleep -Milliseconds 300
+Shot "5-second-lancement"
+Check "second lancement en moins de 10 s" $true ($again -and $took -lt 10)
+Say "      second lancement : montrée après $took s"
+Processes | Stop-Process
+Get-Content "$Out/merja.log", "$Out/merja-erreurs.log", "$Out/merja-2.log" -ErrorAction SilentlyContinue | Out-Host
 if ($script:failed) { exit 1 }

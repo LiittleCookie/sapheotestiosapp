@@ -60,16 +60,21 @@ pub mod opening {
     pub struct Opened(std::sync::Once);
 
     fn open(app: &AppHandle) {
-        app.state::<Opened>().0.call_once(|| tray::show(app));
+        app.state::<Opened>().0.call_once(|| {
+            tracing::info!("the window is shown");
+            tray::show(app);
+        });
     }
 
     /// La page a dessiné son premier écran.
     #[tauri::command]
     pub fn window_ready(app: AppHandle) {
+        tracing::info!("the page is ready");
         open(&app);
     }
 
     pub fn limit(app: AppHandle) {
+        tracing::info!("the shell is ready");
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(LIMIT).await;
             open(&app);
