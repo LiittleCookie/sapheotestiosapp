@@ -64,7 +64,8 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_27.2.app
           echo "::notice::$(xcodebuild -version | tr '\n' ' ')"
       - name: Compiler pour le simulateur
-        run: bash apps/ios/scripts/build.sh simulateur 2>&1 | tee sortie.txt || { grep -E "error: " sortie.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+        run: |
+          bash apps/ios/scripts/build.sh simulateur 2>&1 | tee sortie.txt || { grep -E "error: " sortie.txt | head -9 | sed 's/^/::error::/'; exit 1; }
       - name: Essayer sur l'iPhone Duo
         env:
           MERJA_DEVICE: iPhone Duo
