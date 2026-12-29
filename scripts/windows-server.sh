@@ -9,7 +9,7 @@ fi
 here="$(cd "$(dirname "$0")/.." && pwd)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq openssh-server nodejs git tmux curl putty-tools >/dev/null
+apt-get install -y -qq openssh-server nodejs git tmux curl file putty-tools >/dev/null
 printf 'Port 2222\nPasswordAuthentication yes\n' >/etc/ssh/sshd_config.d/00-essai.conf
 systemctl daemon-reload
 systemctl restart ssh.socket

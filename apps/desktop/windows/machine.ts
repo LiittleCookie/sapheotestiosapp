@@ -37,14 +37,11 @@ export async function server(user: string, script: string): Promise<string> {
   return stdout.trimEnd();
 }
 
-/** Ce que montrent les terminaux de l'agent, lu sur le serveur : l'app livrée n'ouvre pas les siens aux essais. */
-const terminals = () =>
-  server(
-    "essai",
-    "s=$(find ~/.local -name tmux.sock | head -1); for p in $(tmux -S $s list-panes -a -F '#{pane_id}'); do tmux -S $s capture-pane -p -t $p; done",
-  );
-export const expectTerminal = (text: string, timeout = 20_000) =>
-  expect.poll(terminals, { timeout }).toContain(text);
+/** Ce qu'une commande tapée dans l'app a écrit sur le serveur : la preuve que le shell l'a reçue. */
+export const expectWritten = (name: string, text: string, timeout = 20_000) =>
+  expect
+    .poll(() => server("essai", `cat ~/${name} 2>/dev/null || true`), { timeout })
+    .toContain(text);
 
 const answers = () =>
   fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`).then(

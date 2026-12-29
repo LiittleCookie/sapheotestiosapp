@@ -212,7 +212,14 @@ fn main() -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu::build);
     #[cfg(windows)]
-    let builder = builder.manage(frame::opening::Opened::default());
+    let builder = builder.manage(frame::opening::Opened::default()).on_permission_request(
+        // Sinon WebView2 demande en anglais si « tauri.localhost » peut utiliser le micro. La page est celle de
+        // l'app, elle ne l'ouvre que sur « Dicter », et le réglage de confidentialité de Windows reste le maître.
+        |_, kind| match kind {
+            tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
+            _ => tauri::webview::PermissionResponse::Default,
+        },
+    );
     let places = tauri_plugin_window_state::Builder::default();
     // `frame::opening` décide quand montrer la fenêtre.
     #[cfg(windows)]

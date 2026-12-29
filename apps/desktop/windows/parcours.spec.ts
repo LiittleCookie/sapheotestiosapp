@@ -7,7 +7,7 @@ import { configure } from "../tests/app";
 import {
   OUT,
   attach,
-  expectTerminal,
+  expectWritten,
   closed,
   keys,
   open,
@@ -68,9 +68,9 @@ test("2 chat : un message part et la réponse arrive", async () => {
 test("3 terminal : Ctrl+V et Ctrl+C avec le presse-papiers de Windows", async () => {
   await start("facturation", "Terminal");
   await expect(page.locator(".xterm-helper-textarea:focus")).toBeAttached();
-  await powershell("-Command", "Set-Clipboard -Value 'echo colle-$((3+4)) é€'");
+  await powershell("-Command", "Set-Clipboard -Value 'echo colle-$((3+4)) é€ | tee ~/colle'");
   await keys("^v{ENTER}");
-  await expectTerminal("colle-7 é€");
+  await expectWritten("colle", "colle-7 é€");
 
   // Trois clics prennent la ligne, comme dans n'importe quel terminal.
   const box = (await page.locator(".xterm-screen").last().boundingBox())!;
@@ -81,17 +81,20 @@ test("3 terminal : Ctrl+V et Ctrl+C avec le presse-papiers de Windows", async ()
 
   await keys("sleep 90{ENTER}");
   await keys("^c");
-  await keys("echo libre | tr a-z A-Z{ENTER}");
-  await expectTerminal("LIBRE");
+  await keys("echo libre | tr a-z A-Z | tee {~}/libre{ENTER}");
+  await expectWritten("libre", "LIBRE");
   expect(await copied()).toContain("colle-7");
 
   const image =
     "Add-Type -AssemblyName System.Drawing, System.Windows.Forms;" +
     "[System.Windows.Forms.Clipboard]::SetImage((New-Object System.Drawing.Bitmap 640, 400))";
   await powershell("-Command", image);
+  await keys("file ");
   await keys("^v");
-  await expectTerminal("images/r-");
-  await keys("^c");
+  // Le chemin n'arrive qu'une fois l'image envoyée au serveur.
+  await page.waitForTimeout(3000);
+  await keys(" | tee {~}/image{ENTER}");
+  await expectWritten("image", "PNG image data, 640 x 400");
 });
 
 test("4 coupure : la liaison revient seule, le terminal avec elle", async () => {
@@ -101,8 +104,8 @@ test("4 coupure : la liaison revient seule, le terminal avec elle", async () => 
   await server("root", "systemctl start ssh.socket");
   await expect(link()).toBeVisible({ timeout: 90_000 });
   await page.locator(".xterm-helper-textarea").last().focus();
-  await keys("echo retour | tr a-z A-Z{ENTER}");
-  await expectTerminal("RETOUR", 30_000);
+  await keys("echo retour | tr a-z A-Z | tee {~}/retour{ENTER}");
+  await expectWritten("retour", "RETOUR", 30_000);
 });
 
 test("5 relance : ni mot de passe ni configuration à refaire", async () => {
@@ -145,6 +148,8 @@ async function byAgent(user: string) {
   await page.getByLabel("Port SSH").fill("2222");
   await page.getByLabel("Utilisateur").fill(user);
   await page.getByRole("button", { name: "Continuer" }).click();
+  await page.getByRole("radio", { name: "Clé SSH" }).click();
+  await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("button", { name: "Continuer avec SSH" })).toBeVisible({
     timeout: 40_000,
   });
