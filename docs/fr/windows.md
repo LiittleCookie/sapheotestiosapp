@@ -53,7 +53,7 @@ icône et garde les captures (`windows.yml`, `scripts/prove-windows.ps1`).
 ## Pas encore vérifié
 
 - L'app utilisée à la main sur un vrai PC, de la configuration d'un serveur à une session.
-- Le temps d'ouverture sur un vrai PC : 8 à 10 secondes sur la machine de GitHub, parfois plus au tout premier lancement.
+- Le temps d'ouverture sur un vrai PC. Sur la machine de GitHub : 7 secondes au tout premier lancement, 1 seconde ensuite.
 - Windows 10, un écran à 125 ou 150 %, plusieurs écrans, une barre des tâches en haut ou sur un côté.
 - Le micro et la dictée, les sons, le choix d'une image depuis le panneau.
 - L'agent OpenSSH, Pageant et Tailscale sur Windows.

@@ -71,7 +71,7 @@ hook propre à un outil n'est qu'un complément. Un outil qui ne sait pas faire 
 | Étape | État | Terminée quand |
 |---|---|---|
 | 44. L'app s'installe et s'ouvre | codée, essayée sur un Windows de GitHub | sur un vrai PC, on configure un serveur et on travaille dans une session |
-| 45. Publication | workflow écrit, jamais lancé pour une étiquette | l'installateur est dans les Releases et passe seul d'une version à la suivante |
+| 45. Publication | installateur produit et essayé par `release.yml` lancé à la main, jamais pour une étiquette | l'installateur est dans les Releases et passe seul d'une version à la suivante |
 
 Ce qui change et ce qui reste à vérifier : [docs/fr/windows.md](docs/fr/windows.md).
 

@@ -1086,6 +1086,6 @@ L'agent du serveur ne change pas et reste pour Linux.
 Le type et le lint de la coque se vérifient sous Linux pour les deux systèmes. Le reste se prouve sur un Windows de GitHub, où
 `scripts/prove-windows.ps1` installe l'app, la lance deux fois, clique sur son icône et la ferme.
 
-Mesuré là-bas le 29/12/2026, compilation de débogage : fenêtre montrée après 10,3 s au premier lancement et 7,9 s au second, après
-plus de 20 s lors d'un autre essai. La page est prête 0,2 s après la coque : tout le reste passe avant `setup`, quand Tauri crée
+Mesuré là-bas le 29/12/2026 : fenêtre montrée après 7,2 s au tout premier lancement et 1 s au second ; en compilation de débogage,
+10,3 s et 7,9 s, et plus de 20 s lors d'un autre premier lancement. La page est prête 0,2 s après la coque : tout le reste passe avant `setup`, quand Tauri crée
 les fenêtres. À mesurer sur un vrai PC.
