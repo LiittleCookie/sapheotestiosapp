@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { Terminal } from "@xterm/xterm";
 import { execFileSync, spawn } from "node:child_process";
 import { createReadStream, globSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { basename } from "node:path";
-import { configure, expectScreen } from "../tests/app";
+import { configure } from "../tests/app";
 import {
   OUT,
   attach,
+  expectTerminal,
   closed,
   keys,
   open,
@@ -38,6 +38,9 @@ const start = async (project: string, kind: string) => {
 test.beforeEach(async () => {
   if (test.info().title.startsWith("1 ")) return;
   page ??= await reach();
+  // Une configuration laissée en route par l'essai précédent.
+  const back = page.getByRole("button", { name: /^Revenir à/ });
+  if (await back.isVisible()) await back.click();
 });
 test.afterEach(async () => {
   const name = test
@@ -67,14 +70,11 @@ test("3 terminal : Ctrl+V et Ctrl+C avec le presse-papiers de Windows", async ()
   await expect(page.locator(".xterm-helper-textarea:focus")).toBeAttached();
   await powershell("-Command", "Set-Clipboard -Value 'echo colle-$((3+4)) é€'");
   await keys("^v{ENTER}");
-  await expectScreen(page, "colle-7 é€");
+  await expectTerminal("colle-7 é€");
 
-  await page.evaluate(() => {
-    type Host = HTMLElement & { terminal?: Terminal };
-    const hosts = [...document.querySelectorAll<Host>("[data-shown]")];
-    const shown = hosts.find((host) => getComputedStyle(host).visibility === "visible");
-    shown?.terminal?.selectAll();
-  });
+  // Trois clics prennent la ligne, comme dans n'importe quel terminal.
+  const box = (await page.locator(".xterm-screen").last().boundingBox())!;
+  await page.mouse.click(box.x + 30, box.y + 27, { clickCount: 3 });
   await keys("^c");
   const copied = () => powershell("-Command", "Get-Clipboard -Raw");
   await expect.poll(copied).toContain("colle-7 é€");
@@ -82,7 +82,7 @@ test("3 terminal : Ctrl+V et Ctrl+C avec le presse-papiers de Windows", async ()
   await keys("sleep 90{ENTER}");
   await keys("^c");
   await keys("echo libre | tr a-z A-Z{ENTER}");
-  await expectScreen(page, "LIBRE");
+  await expectTerminal("LIBRE");
   expect(await copied()).toContain("colle-7");
 
   const image =
@@ -90,7 +90,7 @@ test("3 terminal : Ctrl+V et Ctrl+C avec le presse-papiers de Windows", async ()
     "[System.Windows.Forms.Clipboard]::SetImage((New-Object System.Drawing.Bitmap 640, 400))";
   await powershell("-Command", image);
   await keys("^v");
-  await expectScreen(page, "images/r-");
+  await expectTerminal("images/r-");
   await keys("^c");
 });
 
@@ -102,7 +102,7 @@ test("4 coupure : la liaison revient seule, le terminal avec elle", async () => 
   await expect(link()).toBeVisible({ timeout: 90_000 });
   await page.locator(".xterm-helper-textarea").last().focus();
   await keys("echo retour | tr a-z A-Z{ENTER}");
-  await expectScreen(page, "RETOUR", 30_000);
+  await expectTerminal("RETOUR", 30_000);
 });
 
 test("5 relance : ni mot de passe ni configuration à refaire", async () => {
@@ -112,61 +112,7 @@ test("5 relance : ni mot de passe ni configuration à refaire", async () => {
   await expect(page.getByRole("tab")).toHaveCount(2);
 });
 
-/** Ajoute un serveur où seule une clé tenue par un agent SSH ouvre la porte. */
-async function byAgent(user: string) {
-  const menu = nav().getByRole("button", { name: /Connecté par SSH/ });
-  await menu.click();
-  await page.getByRole("menuitem", { name: "Ajouter un serveur" }).click();
-  await page.getByRole("button", { name: /^Sur un VPS/ }).click();
-  await page.getByLabel("Adresse du serveur").fill(HOST);
-  await page.getByLabel("Port SSH").fill("2222");
-  await page.getByLabel("Utilisateur").fill(user);
-  await page.getByRole("button", { name: "Continuer" }).click();
-  await expect(page.getByRole("button", { name: "Continuer avec SSH" })).toBeVisible({
-    timeout: 40_000,
-  });
-  await screen(`agent-${user}`);
-  await page.getByRole("button", { name: /^Revenir à/ }).click();
-  await expect(link()).toBeVisible();
-}
-
-const key = (name: string) => `${process.env.RUNNER_TEMP}\\cle-${name}`;
-async function newKey(name: string) {
-  execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", name, "-f", key(name)]);
-  const line = readFileSync(`${key(name)}.pub`, "utf8").trim();
-  await server(
-    name,
-    `mkdir -p -m 700 ~/.ssh && echo '${line}' > ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`,
-  );
-}
-
-test("6 agent OpenSSH : la clé qu'il garde suffit", async () => {
-  await newKey("openssh");
-  await powershell(
-    "-Command",
-    "Set-Service ssh-agent -StartupType Manual; Start-Service ssh-agent",
-  );
-  execFileSync("C:\\Windows\\System32\\OpenSSH\\ssh-add.exe", [key("openssh")]);
-  // Le fichier parti, seul l'agent peut encore signer.
-  rmSync(key("openssh"));
-  await byAgent("openssh");
-  await powershell("-Command", "Stop-Service ssh-agent");
-});
-
-test("7 Pageant : la clé qu'il garde suffit", async () => {
-  await newKey("pageant");
-  const pem = readFileSync(key("pageant")).toString("base64");
-  const convert = `cd $(mktemp -d) && umask 077 && echo ${pem} | base64 -d > cle && puttygen cle -O private -o cle.ppk && base64 -w0 cle.ppk`;
-  const file = `${key("pageant")}.ppk`;
-  writeFileSync(file, Buffer.from(await server("pageant", convert), "base64"));
-  rmSync(key("pageant"));
-  spawn("pageant.exe", [file], { detached: true, stdio: "ignore" }).unref();
-  await page.waitForTimeout(3000);
-  rmSync(file);
-  await byAgent("pageant");
-});
-
-test("8 dictée : le micro s'ouvre et le texte rejoint le message", async () => {
+test("6 dictée : le micro s'ouvre et le texte rejoint le message", async () => {
   // Un service de dictée factice, là où un vrai serait : sur le serveur.
   const service =
     'require("http").createServer((q,r)=>{let n=0;q.on("data",d=>n+=d.length);q.on("end",()=>{require("fs").appendFileSync("/tmp/dictee",n+"\\n");r.setHeader("content-type","application/json");r.end(JSON.stringify({text:"relance les tests"}))})}).listen(8765,"127.0.0.1")';
@@ -187,6 +133,68 @@ test("8 dictée : le micro s'ouvre et le texte rejoint le message", async () => 
   const heard = (await server("essai", "tail -1 /tmp/dictee")).trim();
   expect(Number(heard)).toBeGreaterThan(40_000);
   await field().fill("");
+});
+
+/** Ajoute un serveur où seule une clé tenue par un agent SSH ouvre la porte. */
+async function byAgent(user: string) {
+  const menu = nav().getByRole("button", { name: /Connecté par SSH/ });
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Ajouter un serveur" }).click();
+  await page.getByRole("button", { name: /^Sur un VPS/ }).click();
+  await page.getByLabel("Adresse du serveur").fill(HOST);
+  await page.getByLabel("Port SSH").fill("2222");
+  await page.getByLabel("Utilisateur").fill(user);
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await expect(page.getByRole("button", { name: "Continuer avec SSH" })).toBeVisible({
+    timeout: 40_000,
+  });
+  await screen(`agent-${user}`);
+  await page.getByRole("button", { name: /^Revenir à/ }).click();
+  await expect(link()).toBeVisible();
+}
+
+// Dans le dossier personnel, fermé aux autres comptes : OpenSSH refuse une clé lisible par tous.
+const key = (name: string) => `${process.env.USERPROFILE}\\essai-${name}`;
+async function newKey(name: string) {
+  execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", name, "-f", key(name)]);
+  const line = readFileSync(`${key(name)}.pub`, "utf8").trim();
+  await server(
+    name,
+    `mkdir -p -m 700 ~/.ssh && echo '${line}' > ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`,
+  );
+}
+
+test("7 agent OpenSSH : la clé qu'il garde suffit", async () => {
+  await newKey("openssh");
+  await powershell(
+    "-Command",
+    "Set-Service ssh-agent -StartupType Manual; Start-Service ssh-agent",
+  );
+  execFileSync("C:\\Windows\\System32\\OpenSSH\\ssh-add.exe", [key("openssh")]);
+  // Le fichier parti, seul l'agent peut encore signer.
+  rmSync(key("openssh"));
+  await byAgent("openssh");
+  await powershell("-Command", "Stop-Service ssh-agent");
+});
+
+test("8 Pageant : la clé qu'il garde suffit", async () => {
+  await newKey("pageant");
+  const pem = readFileSync(key("pageant")).toString("base64");
+  const convert = `cd $(mktemp -d) && umask 077 && echo ${pem} | base64 -d > cle && puttygen cle -O private -o cle.ppk && base64 -w0 cle.ppk`;
+  const file = `${key("pageant")}.ppk`;
+  writeFileSync(file, Buffer.from(await server("pageant", convert), "base64"));
+  rmSync(key("pageant"));
+  spawn("pageant.exe", [file], { detached: true, stdio: "ignore" }).unref();
+  await page.waitForTimeout(3000);
+  rmSync(file);
+  // L'outil de PuTTY d'abord : s'il échoue, c'est l'essai qui est mal préparé, pas l'app.
+  const print = await server(
+    "root",
+    "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f2",
+  );
+  const login = ["-batch", "-agent", "-hostkey", print, "-P", "2222", `pageant@${HOST}`, "whoami"];
+  expect(execFileSync("plink.exe", login, { encoding: "utf8" })).toContain("pageant");
+  await byAgent("pageant");
 });
 
 test.describe("9 mise à jour", () => {
@@ -238,7 +246,7 @@ test.describe("9 mise à jour", () => {
     expect(await version()).toBe(before);
     await quit();
     await updated();
-    await page.waitForTimeout(4000);
+    await new Promise((done) => setTimeout(done, 4000));
     // Quitter reste quitter : l'installateur ne rouvre rien.
     await closed();
     page = await open();
@@ -251,6 +259,8 @@ test.describe("9 mise à jour", () => {
     await page
       .getByRole("checkbox", { name: "Installer les mises à jour automatiquement" })
       .click();
+    // Dans les réglages, l'annonce attend qu'on en sorte.
+    await page.getByRole("tab").first().click();
     await quit();
     const first = globSync(`${process.env.ESSAI_ACTUELLE}/*-setup.exe`)[0]!;
     execFileSync(first, ["/S"]);

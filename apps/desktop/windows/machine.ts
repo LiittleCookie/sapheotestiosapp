@@ -1,6 +1,6 @@
 import { chromium, expect, type Page } from "@playwright/test";
 import { execFile, spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, openSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -22,20 +22,29 @@ const act = (...args: string[]) => powershell("-File", `${ROOT}/scripts/windows-
 export const keys = (text: string) => act("-Keys", text);
 export const screen = (name: string) => act("-Save", `${OUT}/${name}.png`);
 
-/** Commande lancée sur le serveur Linux, à côté de l'app. */
+/** Commande lancée sur le serveur Linux, à côté de l'app. `-e` : aucun autre shell ne relit le texte. */
 export async function server(user: string, script: string): Promise<string> {
   const { stdout } = await run("wsl.exe", [
     "-d",
     "Ubuntu-24.04",
     "-u",
     user,
-    "--",
+    "-e",
     "bash",
     "-c",
     script,
   ]);
   return stdout.trimEnd();
 }
+
+/** Ce que montrent les terminaux de l'agent, lu sur le serveur : l'app livrée n'ouvre pas les siens aux essais. */
+const terminals = () =>
+  server(
+    "essai",
+    "s=$(find ~/.local -name tmux.sock | head -1); for p in $(tmux -S $s list-panes -a -F '#{pane_id}'); do tmux -S $s capture-pane -p -t $p; done",
+  );
+export const expectTerminal = (text: string, timeout = 20_000) =>
+  expect.poll(terminals, { timeout }).toContain(text);
 
 const answers = () =>
   fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`).then(
@@ -60,7 +69,12 @@ export async function attach(): Promise<Page> {
 
 /** Ouvre l'app installée. Son moteur accepte d'être piloté par un réglage de la machine : `windows.yml`. */
 export async function open(): Promise<Page> {
-  spawn(APP, [], { detached: true, stdio: "ignore" }).unref();
+  const log = openSync(`${OUT}/merja.log`, "a");
+  const env = {
+    ...process.env,
+    MERJA_LOG: "warn,merja_client=debug,merja_desktop=info,pageant=debug",
+  };
+  spawn(APP, [], { detached: true, stdio: ["ignore", log, log], env }).unref();
   return attach();
 }
 

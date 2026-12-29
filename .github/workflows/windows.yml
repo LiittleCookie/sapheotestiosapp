@@ -203,6 +203,10 @@ jobs:
         run: |
           export MERJA_UPDATE_PUBKEY="$(cat ../../essai/cle.pub)"
           npx playwright test --config playwright.windows.config.ts
+      - name: Journal du serveur
+        if: always()
+        shell: pwsh
+        run: wsl -d Ubuntu-24.04 -u root -e journalctl -t sshd -t sshd-session --no-pager | Set-Content preuve/sshd.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
