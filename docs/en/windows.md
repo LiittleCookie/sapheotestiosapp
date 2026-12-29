@@ -51,6 +51,7 @@ its icon and keeps the screenshots (`windows.yml`, `scripts/prove-windows.ps1`).
 ## Not verified yet
 
 - The app used by hand on a real PC, from setting up a server to a session.
+- The opening time on a real PC: 8 to 10 seconds on the GitHub machine, sometimes more at the very first launch.
 - Windows 10, a display at 125 or 150%, several displays, a taskbar at the top or on a side.
 - The microphone and dictation, sounds, choosing an image from the panel.
 - The OpenSSH agent, Pageant and Tailscale on Windows.

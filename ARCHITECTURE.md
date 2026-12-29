@@ -1073,7 +1073,7 @@ La même coque Tauri, la même page et le même `merja-client` que sur le Mac. C
 | Secrets | Trousseau | Gestionnaire d'identification, persistance `Local` | par défaut, Windows recopierait le secret sur les autres machines d'un domaine |
 | Données | `Application Support` | `%LOCALAPPDATA%` | le dossier itinérant suivrait l'utilisateur sans les secrets |
 | Fenêtre | verre du système, feux tricolores | fond peint, boutons dessinés par la page (`Caption.tsx`) | aucun matériau commun à Windows 10 et 11 |
-| Première ouverture | immédiate | quand la page est prête, dix secondes au plus (`frame.rs`) | WebView2 met des secondes à démarrer et montrerait un rectangle blanc |
+| Première ouverture | immédiate | quand la page est prête, ou dix secondes après le démarrage de la coque (`frame.rs`) | la fenêtre resterait blanche pendant que WebView2 se prépare |
 | Menu | barre de menus | aucun : raccourcis lus par la page, le reste au clic droit sur l'icône | un menu dans la fenêtre n'est plus l'usage |
 | Icône | teintée par macOS | peinte en clair ou en sombre d'après la barre des tâches, relue toutes les 5 secondes | Windows affiche l'image telle quelle |
 | Panneau | `NSPanel`, ouvert à l'appui | fenêtre sans bord, ouverte au relâchement | la barre des tâches prend le clavier pendant l'appui |
@@ -1085,3 +1085,7 @@ L'agent du serveur ne change pas et reste pour Linux.
 
 Le type et le lint de la coque se vérifient sous Linux pour les deux systèmes. Le reste se prouve sur un Windows de GitHub, où
 `scripts/prove-windows.ps1` installe l'app, la lance deux fois, clique sur son icône et la ferme.
+
+Mesuré là-bas le 29/12/2026, compilation de débogage : fenêtre montrée après 10,3 s au premier lancement et 7,9 s au second, après
+plus de 20 s lors d'un autre essai. La page est prête 0,2 s après la coque : tout le reste passe avant `setup`, quand Tauri crée
+les fenêtres. À mesurer sur un vrai PC.

@@ -44,7 +44,8 @@ pub fn greet(window: &WebviewWindow, events: &Channel<serde_json::Value>) {
 }
 
 /// Windows peut mettre des secondes à préparer la page, et montrerait d'ici là un rectangle blanc. La
-/// fenêtre attend donc sa page, mais pas sans fin : une page en panne doit se voir.
+/// fenêtre attend donc sa page, mais pas sans fin : une page en panne doit se voir. Le délai court à
+/// partir de `setup` : avant, Tauri crée les fenêtres et rien ne peut encore s'afficher.
 #[cfg(windows)]
 pub mod opening {
     use std::time::Duration;
