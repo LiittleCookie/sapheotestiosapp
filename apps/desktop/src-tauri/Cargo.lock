@@ -2467,7 +2467,7 @@ dependencies = [
 
 [[package]]
 name = "merja-client"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -2494,7 +2494,7 @@ dependencies = [
 
 [[package]]
 name = "merja-desktop"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "merja-client",
  "objc2",
@@ -2516,7 +2516,7 @@ dependencies = [
 
 [[package]]
 name = "merja-protocol"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "serde",
  "serde_json",
