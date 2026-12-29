@@ -20,6 +20,8 @@ export function Caption() {
     let gone = false;
     void transport().then((app) => {
       if (gone) return;
+      // La fenêtre attend sa page pour se montrer : Windows afficherait sinon un rectangle blanc.
+      void app.shell?.("window_ready");
       stop = app.onEvent((event) => {
         if (event.type === "window") setMaximized(event.maximized);
       });

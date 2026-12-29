@@ -93,7 +93,10 @@ export interface Transport {
   installUpdate: (progress: (fraction: number | null) => void, relaunch: boolean) => Promise<void>;
   relaunch: () => Promise<void>;
   /** Commande propre à la coque : le panneau, et les boutons de la fenêtre sur Windows. */
-  shell?: (command: "panel_hide" | "panel_open" | "window_gesture", args?: object) => Promise<void>;
+  shell?: (
+    command: "panel_hide" | "panel_open" | "window_gesture" | "window_ready",
+    args?: object,
+  ) => Promise<void>;
 }
 
 const OUTPUT = 1;

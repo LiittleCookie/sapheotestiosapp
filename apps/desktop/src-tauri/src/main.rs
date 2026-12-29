@@ -211,10 +211,19 @@ fn main() -> tauri::Result<()> {
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)));
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu::build);
+    #[cfg(windows)]
+    let builder = builder.manage(frame::opening::Opened::default());
+    let places = tauri_plugin_window_state::Builder::default();
+    // `frame::opening` décide quand montrer la fenêtre.
+    #[cfg(windows)]
+    let places = places.with_state_flags(
+        tauri_plugin_window_state::StateFlags::all()
+            - tauri_plugin_window_state::StateFlags::VISIBLE,
+    );
     let app = builder
         .plugin(tauri_plugin_dialog::init())
         // La place du panneau se calcule à chaque ouverture : la mémoriser n'aurait pas de sens.
-        .plugin(tauri_plugin_window_state::Builder::default().with_denylist(&[PANEL]).build())
+        .plugin(places.with_denylist(&[PANEL]).build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .on_menu_event(move |app, event| match event.id().as_ref() {
             tray::SHOW => tray::show(app),
@@ -236,6 +245,8 @@ fn main() -> tauri::Result<()> {
             app.manage(core);
             tray::start(app.handle(), pulses)?;
             panel::create(app.handle())?;
+            #[cfg(windows)]
+            frame::opening::limit(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -251,6 +262,8 @@ fn main() -> tauri::Result<()> {
             panel::panel_hide,
             panel::panel_open,
             frame::window_gesture,
+            #[cfg(windows)]
+            frame::opening::window_ready,
         ])
         .build(tauri::generate_context!())?;
 

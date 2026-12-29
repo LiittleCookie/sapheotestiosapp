@@ -43,6 +43,40 @@ pub fn greet(window: &WebviewWindow, events: &Channel<serde_json::Value>) {
     let _ = events.send(event(window.is_maximized().unwrap_or(false)));
 }
 
+/// Windows peut mettre des secondes à préparer la page, et montrerait d'ici là un rectangle blanc. La
+/// fenêtre attend donc sa page, mais pas sans fin : une page en panne doit se voir.
+#[cfg(windows)]
+pub mod opening {
+    use std::time::Duration;
+
+    use tauri::{AppHandle, Manager};
+
+    use crate::tray;
+
+    const LIMIT: Duration = Duration::from_secs(10);
+
+    /// La fenêtre a été montrée une première fois. Ensuite, seul l'utilisateur la montre ou la cache.
+    #[derive(Default)]
+    pub struct Opened(std::sync::Once);
+
+    fn open(app: &AppHandle) {
+        app.state::<Opened>().0.call_once(|| tray::show(app));
+    }
+
+    /// La page a dessiné son premier écran.
+    #[tauri::command]
+    pub fn window_ready(app: AppHandle) {
+        open(&app);
+    }
+
+    pub fn limit(app: AppHandle) {
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(LIMIT).await;
+            open(&app);
+        });
+    }
+}
+
 /// Après chaque changement de taille : ne prévient la page que si l'état a changé.
 pub fn resized(app: &AppHandle) {
     let Some(window) = app.get_webview_window(MAIN) else { return };

@@ -12,7 +12,8 @@
         "decorations": false,
         "shadow": true,
         "browserAcceleratorKeys": false,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "visible": false
       }
     ]
   },
