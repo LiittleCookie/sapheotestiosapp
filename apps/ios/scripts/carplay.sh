@@ -35,7 +35,7 @@ else:
 # Le prétraitement ne doit rien avoir mangé du reste.
 if app.get("NSAppTransportSecurity") != {
     "NSAllowsLocalNetworking": True,
-    "NSExceptionDomains": {net: {"NSExceptionAllowsInsecureHTTPLoads": True} for net in ("100.64.0.0/10", "fd7a:115c:a1e0::/48")},
+    "NSExceptionDomains": {net: {"NSExceptionAllowsInsecureHTTPLoads": True} for net in ("127.0.0.0/8", "100.64.0.0/10", "fd7a:115c:a1e0::/48")},
 }:
     problems.append("Info.plist a perdu ses règles réseau")
 if problems:
