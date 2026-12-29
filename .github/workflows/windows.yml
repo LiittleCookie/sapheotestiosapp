@@ -1,0 +1,82 @@
+name: App Windows
+
+# Ce que Linux ne peut pas prouver : l'app s'installe, s'ouvre, garde un secret et vit dans la zone de
+# notification. `git push origin HEAD:refs/heads/ci/windows`
+on:
+  push:
+    branches: ["ci/windows**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Assembleur déjà compilé pour la cryptographie : NASM n'est pas sur ces machines.
+  AWS_LC_SYS_PREBUILT_NASM: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    name: Contrôles et tests
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target
+            apps/desktop/src-tauri/target
+          key: windows-tests-${{ hashFiles('Cargo.lock', 'apps/desktop/src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
+      # La coque embarque les deux agents et la page. Ici, des fichiers vides suffisent.
+      - run: mkdir -p dist/agent apps/desktop/dist && touch dist/agent/x86_64 dist/agent/aarch64
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo test --locked -p merja-client --lib
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: apps/desktop/src-tauri
+      # Dont un secret écrit, relu et effacé dans le vrai Gestionnaire d'identification.
+      - run: cargo test --locked
+        working-directory: apps/desktop/src-tauri
+
+  app:
+    name: Installation et ouverture
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/desktop/src-tauri/target
+          key: windows-app-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
+      - run: mkdir -p dist/agent && touch dist/agent/x86_64 dist/agent/aarch64
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: npm ci --no-audit --no-fund
+        working-directory: apps/desktop
+      - run: npm run tauri build -- --debug --bundles nsis
+        working-directory: apps/desktop
+      - name: Preuve
+        shell: pwsh
+        run: scripts/prove-windows.ps1 -Bundle apps/desktop/src-tauri/target/debug/bundle/nsis -Out preuve
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: preuve-windows
+          path: preuve
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Merja-windows-essai
+          path: apps/desktop/src-tauri/target/debug/bundle/nsis/*.exe
+          retention-days: 7
