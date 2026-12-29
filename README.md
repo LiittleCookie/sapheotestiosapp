@@ -153,6 +153,8 @@ Détails : [architecture](ARCHITECTURE.md) et [limites sans root](ROOT-LIMITS.md
 
 Version à essayer.
 
+Une [version Windows](docs/fr/windows.md) est en préparation.
+
 Nos vérifications se font sous Linux : agent avec de vrais tmux et Git, interface dans Chromium, mise en page dans WebKit. Sur un Mac, l'app a été compilée et lancée sur un MacBook Air M1, jusqu'au bout de la configuration d'un serveur Debian 13 neuf.
 
 Pas encore vérifié :

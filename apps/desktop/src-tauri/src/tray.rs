@@ -150,7 +150,7 @@ mod taskbar {
     }
 
     pub async fn changed(_: bool) {
-        std::future::pending().await
+        std::future::pending::<()>().await;
     }
 }
 

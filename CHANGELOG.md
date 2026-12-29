@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Ajouté / Added
+
+- App Windows, en préparation : installateur sans droits d'administrateur, secrets dans le Gestionnaire d'identification, icône et panneau
+  dans la zone de notification, copier et coller dans le terminal. Installée et ouverte sur un Windows de GitHub, pas encore utilisée à la
+  main sur un PC.
+  / Windows app, in preparation: installer without administrator rights, secrets in the Credential Manager, icon and panel in the
+  notification area, copy and paste in the terminal. Installed and opened on a GitHub Windows machine, not yet used by hand on a PC.
+
 ## 1.1.0, 29/12/2026
 
 ### Ajouté / Added

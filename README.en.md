@@ -153,6 +153,8 @@ Details: [architecture (French)](ARCHITECTURE.md) and [limits without root](ROOT
 
 Ready to try.
 
+A [Windows version](docs/en/windows.md) is in preparation.
+
 Our checks run on Linux: the agent with real tmux and Git, the interface in Chromium, the layout in WebKit. On a Mac, the app was built and launched on a MacBook Air M1, through the whole setup of a new Debian 13 server.
 
 Not checked yet:

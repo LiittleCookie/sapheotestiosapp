@@ -1059,7 +1059,29 @@ Prouvé au jalon 1, le 22/12/2026 :
 ## 12. Après la V1 : ce qui est déjà prêt
 
 - **iPad** : même code, mise en page à concevoir.
-- **Windows** : `merja-client` ne dépend pas de macOS ; seul le stockage des secrets change.
 - **Modification des MCP** : nouvelles routes et `capabilities`, sans rupture.
 
-Rien de cette liste n'est codé.
+Rien de cette liste n'est codé. L'app Windows, qui en faisait partie, est la section 13.
+
+## 13. L'app Windows
+
+La même coque Tauri, la même page et le même `merja-client` que sur le Mac. Ce qui diffère tient dans des blocs `cfg(windows)` de
+`apps/desktop/src-tauri`, dans `tauri.windows.conf.json`, que Tauri ajoute à la configuration commune, et dans `lib/platform.ts`.
+
+| Sujet | Mac | Windows | Raison |
+|---|---|---|---|
+| Secrets | Trousseau | Gestionnaire d'identification, persistance `Local` | par défaut, Windows recopierait le secret sur les autres machines d'un domaine |
+| Données | `Application Support` | `%LOCALAPPDATA%` | le dossier itinérant suivrait l'utilisateur sans les secrets |
+| Fenêtre | verre du système, feux tricolores | fond peint, boutons dessinés par la page (`Caption.tsx`) | aucun matériau commun à Windows 10 et 11 |
+| Première ouverture | immédiate | quand la page est prête, dix secondes au plus (`frame.rs`) | WebView2 met des secondes à démarrer et montrerait un rectangle blanc |
+| Menu | barre de menus | aucun : raccourcis lus par la page, le reste au clic droit sur l'icône | un menu dans la fenêtre n'est plus l'usage |
+| Icône | teintée par macOS | peinte en clair ou en sombre d'après la barre des tâches, relue toutes les 5 secondes | Windows affiche l'image telle quelle |
+| Panneau | `NSPanel`, ouvert à l'appui | fenêtre sans bord, ouverte au relâchement | la barre des tâches prend le clavier pendant l'appui |
+| Seconde ouverture | macOS ramène l'app | `tauri-plugin-single-instance` | Windows lancerait une deuxième Merja |
+| Mise à jour | remplacée sur place | téléchargée, installée au redémarrage demandé | l'installateur ferme l'app |
+| Agent SSH | `SSH_AUTH_SOCK` | service OpenSSH, puis Pageant | |
+
+L'agent du serveur ne change pas et reste pour Linux.
+
+Le type et le lint de la coque se vérifient sous Linux pour les deux systèmes. Le reste se prouve sur un Windows de GitHub, où
+`scripts/prove-windows.ps1` installe l'app, la lance deux fois, clique sur son icône et la ferme.
