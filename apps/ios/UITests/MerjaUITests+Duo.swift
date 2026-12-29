@@ -4,7 +4,9 @@ extension MerjaUITests {
   /// iPhone Duo ouvert : la liste reste à gauche de ce qu'elle ouvre. À lancer avec `MERJA_DEVICE="iPhone Duo"`, déplié.
   func test70DeuxColonnes() throws {
     openDemo()
-    guard min(app.frame.width, app.frame.height) > 600 else { throw XCTSkip("Écran d'une seule colonne") }
+    shoot("70 à l'ouverture")
+    let size = app.frame.size
+    guard min(size.width, size.height) > 600 else { throw XCTSkip("Écran d'une seule colonne : \(Int(size.width)) × \(Int(size.height))") }
     let rows = app.cells.matching(NSPredicate(format: "label CONTAINS 'atelier-velo'"))
     expect(rows.firstMatch, "les sessions")
     rows.firstMatch.tap()

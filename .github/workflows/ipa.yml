@@ -13,23 +13,29 @@ concurrency:
   group: ipa-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   ipa:
-    runs-on: macos-26
+    # L'image « xcode-27 » de GitHub : macos-26 s'arrête à Xcode 26.6, qui ne connaît pas l'iPhone Duo.
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # L'iPhone Duo n'est rempli bord à bord que par une app compilée avec Xcode 27.1 ou plus récent.
-      - name: Choisir le Xcode le plus récent
+      # Une version publiée, pas la candidate. Sans Xcode 27.1 au moins, l'app ne remplit pas l'iPhone Duo ouvert.
+      - name: Choisir Xcode
         run: |
-          ls -d /Applications/Xcode*.app
-          newest="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)"
-          [ -z "$newest" ] || sudo xcode-select -s "$newest"
-          xcodebuild -version
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          echo "::notice::$(xcodebuild -version | tr '\n' ' ')"
       - name: Compiler
-        run: bash apps/ios/scripts/build.sh iphone
+        run: |
+          # Une annotation se lit sans compte GitHub, un journal non.
+          bash apps/ios/scripts/build.sh iphone 2>&1 | tee sortie.txt || { grep -E "error: " sortie.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+          echo "::notice::SDK de l'app : $(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' apps/ios/build/derived/Build/Products/Release-iphoneos/Merja.app/Info.plist)"
       - name: Ranger dans un .ipa
         run: bash apps/ios/scripts/ipa.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -44,3 +50,36 @@ jobs:
           name: journaux-ipa
           path: apps/ios/build/logs
           retention-days: 5
+
+  duo:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Une version publiée, pas la candidate. Sans Xcode 27.1 au moins, l'app ne remplit pas l'iPhone Duo ouvert.
+      - name: Choisir Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          echo "::notice::$(xcodebuild -version | tr '\n' ' ')"
+      - name: Compiler pour le simulateur
+        run: bash apps/ios/scripts/build.sh simulateur 2>&1 | tee sortie.txt || { grep -E "error: " sortie.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+      - name: Essayer sur l'iPhone Duo
+        env:
+          MERJA_DEVICE: iPhone Duo
+        run: |
+          status=0
+          bash apps/ios/scripts/try.sh light test70DeuxColonnes test91Ssh 2>&1 | tee sortie.txt || status=$?
+          grep -E "passed|failed|skipped|error: |Aucun simulateur" sortie.txt | head -9 | cut -c1-900 | sed 's/^/::notice::/' || true
+          grep -hoE "Écran d'une seule colonne.*" apps/ios/build/logs/essai-light.log | head -1 | sed 's/^/::notice::/' || true
+          exit "$status"
+      - name: Captures et journaux
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: captures-duo
+          path: |
+            apps/ios/build/logs
+            apps/ios/build/captures
+          retention-days: 14
