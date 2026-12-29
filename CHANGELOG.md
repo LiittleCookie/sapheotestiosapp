@@ -10,6 +10,15 @@
   / Windows app, in preparation: installer without administrator rights, secrets in the Credential Manager, icon and panel in the
   notification area, copy and paste in the terminal. Installed and opened on a GitHub Windows machine, not yet used by hand on a PC.
 
+## 1.1.1, 29/12/2026
+
+### Corrigé / Fixed
+
+- Agent : un sous-agent de Claude Code coupé pendant que l'agent principal travaille ne reste plus affiché « en cours ». La session
+  peut de nouveau être annoncée terminée sur l'iPhone.
+  / Agent: a Claude Code subagent stopped while the main agent is working no longer stays shown as running. The session can be
+  announced as finished on the iPhone again.
+
 ## 1.1.0, 29/12/2026
 
 ### Ajouté / Added

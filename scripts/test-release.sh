@@ -27,7 +27,10 @@ check "configuration de l'updater" "string true" "$(node -p "
 check "versions d'accord" "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" "$(scripts/version.sh)"
 
 node scripts/notes.mjs release "$(scripts/version.sh)" >"$work/notes.md"
-check "notes de la Release, texte commun compris" "2" "$(grep -cE '^## (Nouveautés|Installer)$' "$work/notes.md")"
+# Une version peut ne faire que corriger : une section par genre qu'elle contient, puis « Installer ».
+sections="$(node -p "new Set(JSON.parse(fs.readFileSync('releases/notes.json'))[0].items.map((item) => item.kind)).size + 1")"
+check "notes de la Release, texte commun compris" "$sections" \
+    "$(grep -cE '^## (Nouveautés|Amélioré|Corrigé|Sécurité|Installer)$' "$work/notes.md")"
 check "notes du manifeste" "$(scripts/version.sh)" \
     "$(node scripts/notes.mjs manifest "$(scripts/version.sh)" | node -p "JSON.parse(fs.readFileSync(0)).version")"
 printf '[{"version":"0.0.1","date":"2026-01-01","title":"Essai","items":[{"kind":"new","on":["mac"],"title":"Essai","body":"Essai."}]}]' >"$work/notes.json"
