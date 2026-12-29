@@ -12,6 +12,7 @@ public static class Win {
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w, out Rect rect);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint message, IntPtr a, IntPtr b);
+  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
   [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, IntPtr extra);
@@ -33,6 +34,8 @@ public static class Win {
   }
 }
 "@
+# Tout se mesure en points réels : sans cela, Windows ment sur la taille d'un écran agrandi.
+[void][Win]::SetThreadDpiAwarenessContext([IntPtr](-4))
 
 function Shot($name) { Save-Screen (Join-Path (Resolve-Path $Out) "$name.png") }
 function Save-Screen($path) {

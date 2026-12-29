@@ -193,6 +193,11 @@ jobs:
           choco install putty.portable --yes --no-progress --limit-output
           scripts/windows-display.ps1
           Start-Process (Get-ChildItem essai/actuelle -Filter *.exe).FullName -ArgumentList "/S" -Wait
+          # Le moteur de la page se laisse piloter, avec un micro factice qui émet un bip. Une variable ne suffit
+          # pas : devant une app lancée en administrateur, comme ici, il ne croit que le registre de la machine.
+          $key = "HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+          New-Item $key -Force | Out-Null
+          Set-ItemProperty $key "merja-desktop.exe" "--remote-debugging-port=9222 --use-fake-device-for-media-stream"
       - name: Parcours
         working-directory: apps/desktop
         run: |

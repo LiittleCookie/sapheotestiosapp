@@ -58,14 +58,9 @@ export async function attach(): Promise<Page> {
   return main!;
 }
 
-/** Ouvre l'app installée. Son moteur accepte d'être piloté, avec un micro factice qui émet un bip. */
+/** Ouvre l'app installée. Son moteur accepte d'être piloté par un réglage de la machine : `windows.yml`. */
 export async function open(): Promise<Page> {
-  const given = `--remote-debugging-port=${DEBUG_PORT} --use-fake-device-for-media-stream`;
-  spawn(APP, [], {
-    detached: true,
-    stdio: "ignore",
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: given },
-  }).unref();
+  spawn(APP, [], { detached: true, stdio: "ignore" }).unref();
   return attach();
 }
 
