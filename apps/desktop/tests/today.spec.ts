@@ -33,12 +33,13 @@ test("résumé du jour : la conversation, son commit, la veille, puis la reprise
   await page.getByRole("button", { name: "Jour précédent" }).click();
   await expect(row).toBeHidden();
   await shoot(page, "resume-veille");
-  for (let back = 0; back < 45; back++) {
+  // Le plus vieux commit de la démonstration a 45 jours et 1 h 10 : selon l'heure, il tombe le 45e ou le 46e jour.
+  for (let back = 0; back < 47; back++) {
     await page.getByRole("button", { name: "Jour précédent" }).click();
   }
   await expect(page.getByRole("heading", { name: "Rien ce jour-là" })).toBeVisible();
   await shoot(page, "resume-vide");
-  for (let ahead = 0; ahead < 46; ahead++) {
+  for (let ahead = 0; ahead < 48; ahead++) {
     await page.getByRole("button", { name: "Jour suivant" }).click();
   }
 
