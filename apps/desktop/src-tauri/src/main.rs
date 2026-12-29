@@ -227,7 +227,7 @@ fn main() -> tauri::Result<()> {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .on_menu_event(move |app, event| match event.id().as_ref() {
             tray::SHOW => tray::show(app),
-            tray::QUIT => app.exit(0),
+            tray::QUIT => update::leave(app),
             id => {
                 // Choisi dans l'icône, fenêtre peut-être fermée.
                 #[cfg(windows)]

@@ -7,6 +7,8 @@ use std::sync::{Mutex, PoisonError};
 
 use merja_client::failure::{Failure, Outcome};
 use serde::Serialize;
+#[cfg(windows)]
+use tauri::Manager;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
@@ -105,4 +107,26 @@ pub fn relaunch(app: AppHandle, pending: State<'_, Pending>) -> Outcome<()> {
         Some((update, bytes)) => update.install(bytes).map_err(failed),
         None => app.restart(),
     }
+}
+
+/// Quitter avec une mise à jour en attente l'installe : la prochaine ouverture est la nouvelle version. Une
+/// fermeture de session de Windows ne passe pas par ici, et n'est donc jamais retenue par un installateur.
+#[cfg(windows)]
+pub fn leave(app: &AppHandle) {
+    let ready = {
+        let pending = app.state::<Pending>();
+        let mut ready = pending.ready.lock().unwrap_or_else(PoisonError::into_inner);
+        ready.take()
+    };
+    if let Some((update, bytes)) = ready
+        && let Err(error) = update.restart_after_install(false).install(bytes)
+    {
+        tracing::warn!(%error, "the pending update could not be installed");
+    }
+    app.exit(0);
+}
+
+#[cfg(not(windows))]
+pub fn leave(app: &AppHandle) {
+    app.exit(0);
 }
