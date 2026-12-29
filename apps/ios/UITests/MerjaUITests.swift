@@ -110,8 +110,9 @@ import XCTest
     let edit = home.buttons["Edit"]
     tap({ home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).press(forDuration: 2) }, "l'écran d'accueil se modifie") { edit.exists }
     guard edit.waitForExistence(timeout: 5) else { shoot("ECHEC édition"); throw XCTSkip("L'écran d'accueil a changé") }
-    edit.tap()
-    home.buttons["Add Widget"].firstMatch.tap()
+    let add = home.buttons["Add Widget"].firstMatch
+    tap({ edit.tap() }, "le menu de l'écran d'accueil") { add.exists }
+    add.tap()
     settle(2)
     let search = home.searchFields.firstMatch
     guard search.waitForExistence(timeout: 5) else { shoot("ECHEC galerie"); throw XCTSkip("La galerie a changé") }

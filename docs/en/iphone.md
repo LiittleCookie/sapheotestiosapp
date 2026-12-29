@@ -429,10 +429,9 @@ and a half, `charge-*.log` what kept the Mac busy.
 - Finding the server on a real iPhone: the agent was tried with a fake phone at a real Tailscale address, the app in a
   simulator.
 - Announcing a new version, which opens TestFlight: the window was tried in a simulator, without TestFlight.
-- Reading the QR code with the camera, connecting through the real Tailscale tunnel, and resuming when moving from Wi-Fi
-  to mobile data. In the simulator, the connection goes through an address in the same range.
+- Resuming when moving from Wi-Fi to mobile data.
 - Real pushes through Apple: island with the app closed, notifications, restart before eight hours.
-- Face ID, haptics, gestures and smoothness under a real finger.
+- Haptics, gestures and smoothness under a real finger.
 - Keychain shared between the app and its extensions, which requires a signed app, and the fallback copy of the key.
 - Notification modes: background wake, notification written by the app, icon shortcuts, Control Center button, permission
   request on first launch.
@@ -443,13 +442,11 @@ and a half, `charge-*.log` what kept the Mac busy.
   through a fake agent.
 - Dictation: the microphone, the iPhone's own recognition and a real service. The simulator plays a sample dictation.
 - Installing with a free Apple account.
-- Hands-free: the microphone and silence detection, in a car too, Bluetooth, an incoming call, the voice, the proximity
-  sensor, coming back after locking.
-- Siri commands, locked iPhone included.
+- Hands-free: in a car, with Bluetooth, an incoming call, the proximity sensor and coming back after locking.
+- Siri commands, with the iPhone locked.
 - Daily summary, daily reminder, scheduled tasks, saved requests, search, rewind and issues on a real iPhone, with real
   agents.
 - Annotation: drawing with a finger then zooming with no stray stroke, sending after a zoom, real dictation, VoiceOver.
 - "Continuer" from a real notification, on the iPhone and on the watch.
-- Apple Watch: link with the iPhone, waking the iPhone app, delayed sending, dictation, approvals, signing.
 - CarPlay: everything, for lack of Apple's entitlement and of a car.
 - Picking an account, managing accounts, attached files and the conversation of an agent started by hand, on a real iPhone.

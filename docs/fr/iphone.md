@@ -433,10 +433,9 @@ s'est figé plus d'une seconde et demie, `charge-*.log` ce qui occupait le Mac.
 - Serveur trouvé tout seul sur un vrai iPhone : l'agent a été essayé avec un faux téléphone à une vraie adresse Tailscale,
   l'app dans un simulateur.
 - Annonce d'une nouvelle version, qui ouvre TestFlight : la fenêtre est essayée dans un simulateur, sans TestFlight.
-- Lecture du QR code par l'appareil photo, liaison à travers le vrai tunnel de Tailscale et reprise en passant du Wi-Fi
-  au réseau mobile. Dans le simulateur, la liaison passe par une adresse de la même plage.
+- Reprise en passant du Wi-Fi au réseau mobile.
 - Envois réels par Apple : île app fermée, notifications, relance avant huit heures.
-- Face ID, retour haptique, gestes et fluidité sous un vrai doigt.
+- Retour haptique, gestes et fluidité sous un vrai doigt.
 - Trousseau partagé entre l'app et ses extensions, qui demande une app signée, et la copie de secours de la clé.
 - Modes de notification : réveil en arrière-plan, notification écrite par l'app, raccourcis de l'icône, bouton du centre de
   contrôle, demande d'autorisation au premier lancement.
@@ -446,14 +445,12 @@ s'est figé plus d'une seconde et demie, `charge-*.log` ce qui occupait le Mac.
 - Une app en développement ouverte sur un vrai iPhone, en réseau mobile, avec un gros projet. Dans le simulateur, la page
   passe par un faux agent.
 - Dictée : le micro, la reconnaissance de l'iPhone et un vrai service. Le simulateur joue une dictée d'exemple.
-- Mains libres : le micro et la détection du silence, en voiture compris, le Bluetooth, un appel entrant, la voix, le
-  capteur de proximité, le retour après verrouillage.
-- Commandes Siri, iPhone verrouillé compris.
+- Mains libres : en voiture, avec le Bluetooth, un appel entrant, le capteur de proximité et le retour après verrouillage.
+- Commandes Siri, iPhone verrouillé.
 - Résumé du jour, rappel quotidien, tâches programmées, demandes enregistrées, recherche, retour en arrière et tickets sur un
   vrai iPhone, avec de vrais agents.
 - Annotation : dessin au doigt puis zoom sans trait parasite, envoi après un zoom, vraie dictée, VoiceOver.
 - « Continuer » depuis une vraie notification, sur l'iPhone et sur la montre.
-- Apple Watch : liaison avec l'iPhone, app de l'iPhone réveillée, envoi différé, dictée, autorisations, signature.
 - CarPlay : tout, faute du droit d'Apple et d'une voiture.
 - Installation avec un compte Apple gratuit.
 - Choix du compte, gestion des comptes, fichiers joints et conversation d'un agent lancé à la main, sur un vrai iPhone.

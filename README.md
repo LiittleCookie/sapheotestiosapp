@@ -164,8 +164,8 @@ Pas encore vérifié :
 - l'ouverture d'un `.dmg` téléchargé
 - l'icône de la barre de menus sur un vrai Mac, et son panneau utilisé à la main (son ouverture est constatée sur un Mac de GitHub)
 - les tâches programmées, le retour en arrière et les tickets avec de vrais agents et un vrai dépôt GitHub
-- la conversation mains libres et les commandes Siri sur un vrai iPhone
-- la montre, l'annotation et les nouveaux écrans iPhone sur de vrais appareils ; CarPlay, préparé mais inactif
+- la conversation mains libres en voiture, et Siri avec l'iPhone verrouillé
+- l'annotation et les nouveaux écrans iPhone sur de vrais appareils ; CarPlay, préparé mais inactif
 - l'annonce d'une panne pendant un vrai incident : elle est essayée avec un incident passé, rejoué
 - l'agent sur une machine ARM64
 

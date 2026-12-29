@@ -5,7 +5,8 @@ extension MerjaUITests {
   func test96Tickets() {
     openDemo()
     app.tabBars.buttons["Relectures"].tap()
-    app.buttons["Tickets"].tap()
+    let tab = app.buttons["Tickets"]
+    tap({ tab.tap() }, "l'onglet des tickets") { tab.isSelected }
     let ticket = app.cells.containing(NSPredicate(format: "label CONTAINS 'créneau du samedi'")).firstMatch
     expect(ticket, "les tickets")
     settle()

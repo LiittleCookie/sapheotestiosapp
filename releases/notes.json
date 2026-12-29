@@ -1,5 +1,62 @@
 [
   {
+    "version": "1.1.0",
+    "date": "2026-12-29",
+    "title": "De meilleurs agents, avec moins de tokens",
+    "items": [
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "La bonne réflexion au départ",
+        "body": "Merja conseille un niveau d’après votre demande, et dit pourquoi. Votre réglage enregistré reste choisi.",
+        "open": "new-session"
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Attendre sans tourner en rond",
+        "body": "Un agent qui attend des contrôles, un port ou un autre agent rend la main. Merja le relance quand c’est prêt."
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Continuer dans une nouvelle session",
+        "body": "L’agent écrit une reprise, vous la relisez, et une session neuve repart de là. Avec la même IA ou une autre."
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Le texte de vos PDF",
+        "body": "L’IA reçoit le texte d’un PDF joint, avec l’original pour les tableaux et les schémas. Elle répond plus vite."
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Voir ce qui a été contrôlé",
+        "body": "Après une modification, une ligne dit quels tests et contrôles ont vraiment tourné. Un bouton lance ceux qui manquent."
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Le poids d’une session",
+        "body": "La page d’un projet montre ce que l’IA charge avant tout travail. Coupez ici une skill ou un serveur MCP inutile."
+      },
+      {
+        "kind": "new",
+        "on": ["mac", "iphone"],
+        "title": "Des captures d’écran plus légères",
+        "body": "Claude Code et Codex lisent les captures en plus petit quand leur modèle y voit aussi bien. Vos fichiers ne changent pas.",
+        "open": "settings"
+      },
+      {
+        "kind": "fixed",
+        "on": ["mac", "iphone"],
+        "title": "Les commandes de Mistral Vibe",
+        "body": "La conversation montre de nouveau ce qu’ont répondu les commandes terminées."
+      }
+    ]
+  },
+  {
     "version": "0.8.0",
     "date": "2026-12-28",
     "title": "Des notifications sans rien régler",
